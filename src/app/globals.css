@@ -80,7 +80,7 @@
   --shadow-header: 0 8px 30px -18px rgb(var(--ink-rgb) / 0.35);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --header-h: clamp(68px, 7vw, 86px);
+  --header-h: clamp(64px, 5vw, 68px);
   /* Vertical rhythm of a marketing section: 36px phone, 64px wide desktop. */
   --section-y: clamp(36px, 5.2vw, 64px);
   --section-y-tight: clamp(28px, 3.6vw, 48px);
@@ -587,6 +587,13 @@ body.demo-video-active {
   }
 }
 
+/* Header email icon: closing its dialog hands focus back to it. After a mouse
+   or touch visit that must not leave a ring on screen; keyboard visits keep it. */
+.tc-nav-quiet[data-pointer-focus]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* ── Illustrative hero phone (src/components/ui/receptionist-call-phone.tsx) ──
    Each step is a [data-wf-beat] that is on or off. Only opacity and transforms
    change, so the sequence never triggers layout. The server renders the
@@ -929,39 +936,26 @@ body.demo-video-active {
   transform: scaleY(0);
 }
 
-/* Segmented controls and tabs (before/after toggle, demo tabs). */
-.tc-lr-option,
-.tc-tab {
+/* Segmented control (before/after toggle). */
+.tc-lr-option {
   transition:
     background-color 0.25s var(--ease-out),
     color 0.25s var(--ease-out),
     box-shadow 0.25s var(--ease-out);
 }
-.tc-lr-option[aria-pressed="true"],
-.tc-tab[aria-selected="true"] {
+.tc-lr-option[aria-pressed="true"] {
   background: var(--color-navy);
   color: #fff;
   box-shadow: 0 6px 14px -8px rgb(var(--ink-rgb) / 0.6);
 }
 @media (hover: hover) {
-  .tc-lr-option[aria-pressed="false"]:hover,
-  .tc-tab[aria-selected="false"]:hover {
+  .tc-lr-option[aria-pressed="false"]:hover {
     color: var(--color-heading);
   }
 }
 @media (scripting: none) {
-  .tc-lr-toggle,
-  .tc-tabs-list {
+  .tc-lr-toggle {
     display: none;
-  }
-}
-.tc-tabs[data-touched] .tc-tab-panel:not([hidden]) {
-  animation: tc-tab-in 0.35s var(--ease-out);
-}
-@keyframes tc-tab-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
   }
 }
 

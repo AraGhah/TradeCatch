@@ -122,7 +122,7 @@ export default async function HomePage({
         </section>
 
         {/* 3b. The one public demo video */}
-        <StoryDemos locale={locale} id="on-the-job" simulator />
+        <StoryDemos locale={locale} id="on-the-job" />
 
         {/* 4. The two plans (full detail lives on /pricing) */}
         <section
