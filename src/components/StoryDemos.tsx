@@ -10,12 +10,6 @@ import {
   STORY_MEDIA,
   formatRunTime,
 } from "@/components/demo-video/stories";
-import { DemoTabs } from "@/components/home/DemoTabs";
-import {
-  MissedCallSimulator,
-  type SimulatorCopy,
-} from "@/components/home/MissedCallSimulator";
-import { schedulingVerified } from "@/lib/launch-flags";
 
 function PlayGlyph() {
   return (
@@ -43,14 +37,11 @@ export async function StoryDemos({
   locale,
   id,
   compact = false,
-  simulator = false,
 }: {
   locale: string;
   id?: string;
   /** Tighter vertical rhythm for the mobile homepage composition. */
   compact?: boolean;
-  /** Adds a second tab where the visitor simulates a missed call (home page). */
-  simulator?: boolean;
 }) {
   const t = await getTranslations("demoStories");
   const cta = await getTranslations("cta");
@@ -59,7 +50,6 @@ export async function StoryDemos({
   const media = STORY_MEDIA[DEFAULT_STORY_ID];
   const title = t(`cards.${key}.title`);
   const benefits = t.raw("benefits") as string[];
-  const sim = simulator ? await simulatorCopy() : null;
 
   const story = (
     <div
@@ -152,80 +142,8 @@ export async function StoryDemos({
       style={compact ? undefined : { padding: "var(--section-y) 0" }}
     >
       <Container>
-        {sim ? (
-          <DemoTabs
-            label={sim.tabsLabel}
-            tabs={[sim.tabWatch, sim.tabTry]}
-            panels={[
-              story,
-              <MissedCallSimulator
-                key="simulator"
-                copy={sim.copy}
-                booked={sim.booked}
-              />,
-            ]}
-          />
-        ) : (
-          story
-        )}
+        {story}
       </Container>
     </section>
   );
-}
-
-/** The simulator's strings, resolved here so the client part needs no namespace. */
-async function simulatorCopy() {
-  const t = await getTranslations("demoStories.simulator");
-  const p = await getTranslations("productPreview");
-  const booked = schedulingVerified();
-  const copy: SimulatorCopy = {
-    badge: t("badge"),
-    title: t("title"),
-    intro: t("intro"),
-    tradeLabel: t("tradeLabel"),
-    trades: t.raw("trades") as SimulatorCopy["trades"],
-    start: t("start"),
-    again: t("again"),
-    skip: t("skip"),
-    note: t("note"),
-    appTitle: t("appTitle"),
-    today: t("today"),
-    newToday: t("newToday"),
-    empty: t("empty"),
-    newCustomer: t("newCustomer"),
-    line: p("line"),
-    textBack: t("textBack"),
-    reply: p("sms4"),
-    confirm: booked ? p("sms7Booked") : p("sms7Request"),
-    threadLabel: t("threadLabel"),
-    fieldService: t("fieldService"),
-    fieldName: t("fieldName"),
-    fieldAddress: t("fieldAddress"),
-    fieldWhen: booked ? t("fieldBooked") : t("fieldRequest"),
-    name: t("name"),
-    address: t("address"),
-    when: booked ? p("slotThu") : t("prefers"),
-    weekLabel: t("weekLabel"),
-    days: t.raw("days") as string[],
-    otherJob: t("otherJob"),
-    tentative: t("tentative"),
-    notifyTitle: booked ? p("notifyBookedTitle") : p("notifyRequestTitle"),
-    resultFrom: p("resultFrom"),
-    resultTo: booked ? p("resultBooked") : p("resultRequest"),
-    status: {
-      ringing: t("status.ringing"),
-      missed: t("status.missed"),
-      texted: t("status.texted"),
-      replied: t("status.replied"),
-      captured: t("status.captured"),
-      scheduled: booked ? t("status.booked") : t("status.request"),
-    },
-  };
-  return {
-    booked,
-    copy,
-    tabsLabel: t("tabsLabel"),
-    tabWatch: t("tabWatch"),
-    tabTry: t("tabTry"),
-  };
 }
