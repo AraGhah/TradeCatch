@@ -137,7 +137,7 @@ export function MobileNav({
 
       <div className="px-[clamp(20px,4vw,40px)] pb-10 pt-6">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <LocaleSwitcher inverted />
+          <LocaleSwitcher inverted placement="top" />
         </div>
         <a
           href={`mailto:${email}`}
@@ -149,9 +149,23 @@ export function MobileNav({
         <Link
           href="/book-audit"
           onClick={close}
-          className={`flex w-full items-center justify-center gap-2.5 rounded-[12px] bg-orange px-6 py-4 text-[16px] font-bold text-navy shadow-cta ${FOCUS_RING}`}
+          className={`flex w-full items-center justify-center gap-2.5 rounded-[var(--radius-sm)] bg-orange px-6 py-4 text-[16px] font-bold text-navy transition-colors hover:bg-orange-dark ${FOCUS_RING}`}
         >
           {ctaLabel}
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M3 8h10M9 4l4 4-4 4" />
+          </svg>
           <LinkPendingHint />
         </Link>
       </div>
@@ -166,7 +180,7 @@ export function MobileNav({
         aria-label={open ? t("closeMenu") : t("menu")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-[42px] w-[42px] flex-col items-center justify-center gap-[6px] rounded-[10px] border border-[rgb(var(--ink-rgb)/0.14)] ${FOCUS_RING}`}
+        className={`flex h-[42px] w-[42px] flex-col items-center justify-center gap-[6px] rounded-[var(--radius-sm)] transition-colors hover:bg-[rgb(var(--ink-rgb)/0.05)] ${FOCUS_RING}`}
       >
         <span className="block h-[1.8px] w-[17px] rounded-full bg-navy" />
         <span className="block h-[1.8px] w-[17px] rounded-full bg-navy" />
