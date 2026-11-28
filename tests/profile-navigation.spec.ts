@@ -133,7 +133,7 @@ function trackVisits(page: Page): string[] {
 test.describe("profile icon: where it sends each kind of visitor", () => {
   test("NAV-01 a signed-out visitor who clicks the icon reaches the sign-in page (English and French)", async ({ page }) => {
     await page.goto("/");
-    const icon = await expectIcon(page, "anonymous", "Login", "/login");
+    const icon = await expectIcon(page, "anonymous", "Log in", "/login");
     await icon.click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
@@ -382,7 +382,7 @@ test.describe("authorization and sign-in redirects", () => {
     expect(await cookieNames(page)).not.toContain("tc_session");
 
     await page.goto("/");
-    const icon = await expectIcon(page, "anonymous", "Login", "/login");
+    const icon = await expectIcon(page, "anonymous", "Log in", "/login");
     await icon.click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
@@ -398,7 +398,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
     test(`NAV-10 one icon, inside the screen and clear of its neighbours, at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/");
-      const icon = await expectIcon(page, "anonymous", "Login", "/login");
+      const icon = await expectIcon(page, "anonymous", "Log in", "/login");
       // Exactly one control, never a second one hidden or visible somewhere else.
       await expect(page.locator("a[data-account-state]")).toHaveCount(1);
       await expect(icon).toBeVisible();
@@ -448,7 +448,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
         }
       }
       // A comfortable touch target.
-      const mine = boxes.controls.find((control) => control.label === "Login")!;
+      const mine = boxes.controls.find((control) => control.label === "Log in")!;
       expect(mine.w).toBeGreaterThanOrEqual(40);
       expect(mine.h).toBeGreaterThanOrEqual(40);
 
@@ -474,12 +474,12 @@ test.describe("profile icon on a phone and on a desktop", () => {
   test("NAV-10 the mobile menu has one account entry, and it matches the icon", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
-    await expectIcon(page, "anonymous", "Login", "/login");
+    await expectIcon(page, "anonymous", "Log in", "/login");
     await page.getByRole("button", { name: "Menu" }).click();
     const menu = page.getByRole("dialog");
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Login", exact: true })).toHaveCount(1);
-    await menu.getByRole("link", { name: "Login", exact: true }).click();
+    await expect(menu.getByRole("link", { name: "Log in", exact: true })).toHaveCount(1);
+    await menu.getByRole("link", { name: "Log in", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
 
     await workspaceSession(page);
@@ -487,8 +487,8 @@ test.describe("profile icon on a phone and on a desktop", () => {
     await expectIcon(page, "signed_in", "My dashboard", "/app");
     await page.getByRole("button", { name: "Menu" }).click();
     const signedInMenu = page.getByRole("dialog");
-    // A signed-in person is not offered "Login" anywhere.
-    await expect(signedInMenu.getByRole("link", { name: "Login", exact: true })).toHaveCount(0);
+    // A signed-in person is not offered "Log in" anywhere.
+    await expect(signedInMenu.getByRole("link", { name: "Log in", exact: true })).toHaveCount(0);
     await expect(signedInMenu.getByRole("link", { name: "My dashboard", exact: true })).toHaveCount(1);
     await signedInMenu.getByRole("link", { name: "My dashboard", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/?$/);
@@ -504,7 +504,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
   test("NAV-11 the icon can be reached and used with the keyboard alone, with a visible focus ring and a name", async ({ page }) => {
     await page.goto("/");
     await rejectCookiesIfVisible(page);
-    const icon = await expectIcon(page, "anonymous", "Login", "/login");
+    const icon = await expectIcon(page, "anonymous", "Log in", "/login");
     expect(await icon.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none");
 
     for (let presses = 0; presses < 40; presses += 1) {
@@ -518,7 +518,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
     expect(ring).toMatch(/rgba?\(/);
 
     // Role and name, as a screen reader gets them.
-    await expect(page.getByRole("link", { name: "Login", exact: true })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Log in", exact: true })).toBeFocused();
 
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/login$/);
@@ -546,7 +546,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
     test(`NAV-11 the header passes an automated accessibility scan on ${label}`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.goto("/");
-      await expectIcon(page, "anonymous", "Login", "/login");
+      await expectIcon(page, "anonymous", "Log in", "/login");
       const results = await new AxeBuilder({ page })
         .include("header")
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -584,7 +584,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
     const visited = trackVisits(page);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
-    const icon = await expectIcon(page, "anonymous", "Login", "/login");
+    const icon = await expectIcon(page, "anonymous", "Log in", "/login");
     await icon.evaluate((el) => {
       for (let i = 0; i < 40; i += 1) (el as HTMLElement).click();
     });
