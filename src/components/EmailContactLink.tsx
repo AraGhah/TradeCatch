@@ -8,10 +8,13 @@ export function EmailContactLink({
   email,
   children,
   className,
+  label,
 }: {
   email: string;
   children: ReactNode;
   className?: string;
+  /** Accessible name and tooltip, for an icon-only link. */
+  label?: string;
 }) {
   const t = useTranslations("emailContact");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,8 +45,21 @@ export function EmailContactLink({
         target="_blank"
         rel="noopener noreferrer"
         className={className}
+        aria-label={label}
+        title={label}
         aria-haspopup="dialog"
+        onKeyDown={(event) => {
+          delete event.currentTarget.dataset.pointerFocus;
+        }}
+        onBlur={(event) => {
+          // Opening the dialog also blurs the link; keep the mark until focus
+          // has really moved on.
+          if (!dialog.current?.open)
+            delete event.currentTarget.dataset.pointerFocus;
+        }}
         onClick={(event) => {
+          // detail is 0 when a keyboard "clicks" the link.
+          if (event.detail > 0) event.currentTarget.dataset.pointerFocus = "";
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
             return;
           if (!dialog.current?.showModal) return;
