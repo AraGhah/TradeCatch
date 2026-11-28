@@ -187,18 +187,16 @@ test.describe("first-demo journeys", () => {
     );
     expect(consent).toMatchObject({ version: 1, analytics: false });
 
-    await page
-      .locator('button[aria-label="FR, passer au français"]:visible')
-      .click();
+    await page.locator("button[data-locale-trigger]:visible").click();
+    await page.locator('button[data-locale-option="fr"]:visible').click();
     await expect(page).toHaveURL(/\/fr\/?$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
     await expect(
       page.getByRole("button", { name: "Refuser les non essentiels" }),
     ).toHaveCount(0);
 
-    await page
-      .locator('button[aria-label="EN, switch to English"]:visible')
-      .click();
+    await page.locator("button[data-locale-trigger]:visible").click();
+    await page.locator('button[data-locale-option="en"]:visible').click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });
