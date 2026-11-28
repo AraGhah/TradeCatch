@@ -109,7 +109,7 @@ export async function HomeMobile({ locale }: { locale: string }) {
   return (
     <div className="lg:hidden">
       {/* Story demos remain below the hero for mobile conversion. */}
-      <StoryDemos locale={locale} compact simulator />
+      <StoryDemos locale={locale} compact />
 
       {/* 3. The problem, told as the same three moments with and without TradeCatch. */}
       <SplitSection

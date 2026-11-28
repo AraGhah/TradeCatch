@@ -14,6 +14,8 @@ export type AccountNav = {
   state: AccountSnapshot["view"]["state"];
   /** What the control does, as words: "Login", "My dashboard", "Admin dashboard". */
   label: string;
+  /** The words shown in the header bar. Always part of `label`. */
+  shortLabel: string;
   /** The best address known now. A real link, so new tab, copy link and no-script all work. */
   href: string;
   /** The icon was activated and the session is being verified. */
@@ -71,6 +73,14 @@ export function useAccountNav(): AccountNav {
       : view.state === "anonymous"
         ? t("login")
         : t("account");
+  const shortLabel =
+    view.state !== "signed_in"
+      ? label
+      : view.role === "admin"
+        ? t("accountAdminShort")
+        : view.role === "billing"
+          ? label
+          : t("accountDashboardShort");
   const href =
     view.state === "signed_in" || view.state === "anonymous"
       ? view.destination
@@ -95,5 +105,5 @@ export function useAccountNav(): AccountNav {
     void session.open();
   }
 
-  return { state: view.state, label, href, busy, onActivate };
+  return { state: view.state, label, shortLabel, href, busy, onActivate };
 }
