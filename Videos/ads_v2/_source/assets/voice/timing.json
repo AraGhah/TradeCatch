@@ -64,20 +64,20 @@
   "text": "45 Laurier, in Laval. Tomorrow morning, around ten?"
  },
  "en/A_r3": {
-  "key": "02bdcfc0a3c2",
+  "key": "d89b9afb8c6c",
   "role": "recep",
-  "dur": 4.098,
-  "lufs": -16.7,
-  "tp": -1.2,
-  "text": "Perfect. I've sent your request to the team. They'll text you to confirm."
+  "dur": 2.152,
+  "lufs": -19.1,
+  "tp": -1.1,
+  "text": "Perfect. Let me check the calendar."
  },
  "en/A_vo4": {
-  "key": "1bf4a312b6cb",
+  "key": "6b71b16e4b15",
   "role": "narr",
-  "dur": 3.899,
-  "lufs": -19.1,
-  "tp": -0.8,
-  "text": "You stay on the job. TradeCatch answers, and hands you the details."
+  "dur": 3.84,
+  "lufs": -18.8,
+  "tp": -0.9,
+  "text": "You stay on the job. TradeCatch checks your calendar, and books the visit."
  },
  "en/B_vo1": {
   "key": "221719903eec",
@@ -216,20 +216,20 @@
   "text": "Au 45, avenue Laurier, à Laval. Demain matin, vers dix heures?"
  },
  "fr/A_r3": {
-  "key": "f10f8f049fcd",
+  "key": "80a1d727bd3c",
   "role": "recep",
-  "dur": 4.4,
-  "lufs": -16.6,
-  "tp": -0.6,
-  "text": "Parfait. J'ai transmis votre demande à l'équipe. Elle vous écrira pour confirmer."
+  "dur": 3.12,
+  "lufs": -17.1,
+  "tp": -1.3,
+  "text": "Parfait. Je vérifie le calendrier."
  },
  "fr/A_vo4": {
-  "key": "6655deea8f36",
+  "key": "3f2dc6856db6",
   "role": "narr",
-  "dur": 4.791,
-  "lufs": -15.1,
-  "tp": -0.5,
-  "text": "Tu restes sur ton chantier. Tréïd Catch répond, et te remet les détails."
+  "dur": 5.68,
+  "lufs": -14.8,
+  "tp": -0.6,
+  "text": "Tu restes sur ton chantier. Tréïd Catch vérifie ton calendrier, et réserve la visite."
  },
  "fr/B_vo1": {
   "key": "b2a916008555",
@@ -334,5 +334,37 @@
   "lufs": -14.9,
   "tp": -0.5,
   "text": "Réserve ta démo gratuite sur tradecatch point C A."
+ },
+ "en/A_r4": {
+  "key": "74072d733ecc",
+  "role": "recep",
+  "dur": 2.507,
+  "lufs": -14.7,
+  "tp": -2.2,
+  "text": "Tomorrow at ten is open. You're booked!"
+ },
+ "en/A_c3": {
+  "key": "840ae59f7ff3",
+  "role": "custF",
+  "dur": 1.5,
+  "lufs": -12.6,
+  "tp": -0.8,
+  "text": "Amazing, thank you!"
+ },
+ "fr/A_r4": {
+  "key": "0de48cdc2387",
+  "role": "recep",
+  "dur": 4.56,
+  "lufs": -11.6,
+  "tp": -0.2,
+  "text": "Demain à dix heures, c'est libre. Votre rendez-vous est réservé!"
+ },
+ "fr/A_c3": {
+  "key": "9edb775f6abc",
+  "role": "custF",
+  "dur": 1.36,
+  "lufs": -18.8,
+  "tp": -3.3,
+  "text": "Super, merci beaucoup!"
  }
 }
