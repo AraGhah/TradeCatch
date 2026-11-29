@@ -2,8 +2,10 @@
 
 Everything here is a DRAMATIZATION with a fictional business. No real customer,
 testimonial or result is depicted. Product behaviour mirrors the site copy and
-docs/CAPABILITY_MATRIX.md (the receptionist is a founder-configured pilot; the
-caller's appointment is a REQUEST that the team confirms).
+docs/CAPABILITY_MATRIX.md. In ad A ("Under the sink") the receptionist checks the
+calendar and books the visit during the call, which is Professional-plan behaviour
+(src/product/saas/entitlements.ts). Ads B and C still describe the older flow where
+the appointment is a request the team confirms.
 """
 import os, tempfile
 from pathlib import Path
@@ -57,10 +59,12 @@ LINES = {
         "A_vo3":  ("narr",  "Same job. This time, TradeCatch picks up."),
         "A_r1":   ("recep", "Thanks for calling NorthStar Plumbing. How can I help?"),
         "A_c1":   ("custF", "Hi - my kitchen sink is leaking. Do you cover Laval?"),
-        "A_r2":   ("recep", "We do. What's your address, and when works best?"),
+        "A_r2":   ("recep", "We do. What's your address, and when works best for you?"),
         "A_c2":   ("custF", "45 Laurier, in Laval. Tomorrow morning, around ten?"),
-        "A_r3":   ("recep", "Perfect. I've sent your request to the team. They'll text you to confirm."),
-        "A_vo4":  ("narr",  "You stay on the job. TradeCatch answers, and hands you the details."),
+        "A_r3":   ("recep", "Perfect. Let me check the calendar."),
+        "A_r4":   ("recep", "Tomorrow at ten is open. You're booked!"),
+        "A_c3":   ("custF", "Amazing, thank you!"),
+        "A_vo4":  ("narr",  "You stay on the job. TradeCatch checks your calendar, and books the visit."),
         # AD B  "The Ladder"
         "B_vo1":  ("narr",  "You're an electrician. Not a receptionist."),
         "B_vo2":  ("narr",  "Plenty of callers won't leave a voicemail. They'll just call someone else."),
@@ -85,8 +89,10 @@ LINES = {
         "A_c1":   ("custF", "Bonjour, l'évier de ma cuisine fuit. Vous desservez Laval?"),
         "A_r2":   ("recep", "Oui, nous desservons Laval. Quelle est votre adresse, et quel moment vous conviendrait?"),
         "A_c2":   ("custF", "Au 45, avenue Laurier, à Laval. Demain matin, vers dix heures?"),
-        "A_r3":   ("recep", "Parfait. J'ai transmis votre demande à l'équipe. Elle vous écrira pour confirmer."),
-        "A_vo4":  ("narr",  "Tu restes sur ton chantier. Tréïd Catch répond, et te remet les détails."),
+        "A_r3":   ("recep", "Parfait. Je vérifie le calendrier."),
+        "A_r4":   ("recep", "Demain à dix heures, c'est libre. Votre rendez-vous est réservé!"),
+        "A_c3":   ("custF", "Super, merci beaucoup!"),
+        "A_vo4":  ("narr",  "Tu restes sur ton chantier. Tréïd Catch vérifie ton calendrier, et réserve la visite."),
         "B_vo1":  ("narr",  "Tu es électricien. Pas réceptionniste."),
         "B_vo2":  ("narr",  "Bien des gens ne laissent pas de message. Ils appellent quelqu'un d'autre."),
         "B_vo3":  ("narr",  "Avec Tréïd Catch, un appel manqué reçoit un texto tout de suite, au nom de ton entreprise."),
