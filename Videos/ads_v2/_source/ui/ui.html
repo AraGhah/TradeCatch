@@ -259,9 +259,11 @@ SC.lead=(sp)=>{ // contractor phone: notification -> call summary sheet
     rows.push(row)});
   const cardH=card.getBoundingClientRect().height; const outTop=Math.min(V(1330,1030),CARDTOP+cardH+V(48,28)); const CBTOP=Math.min(V(1610,1170),outTop+V(190,152)), CBH=V(148,118);
   const outc=el('div','abs',sh);S(outc,{left:'44px',right:'44px',top:outTop+'px',borderRadius:V(48,40)+'px',background:'rgba(228,118,43,.12)',border:'2px solid rgba(228,118,43,.55)',padding:V('34px 44px','22px 38px'),display:'flex',alignItems:'center',gap:V(28,22)+'px'});
-  outc.innerHTML=`${ico(P.clock,V(70,56),'#f08b45')}<div><div style="font-size:${V(30,25)}px;letter-spacing:1.4px;text-transform:uppercase;color:#f2a46c;font-weight:600">${sp.outcomeLabel}</div><div style="font-size:${V(44,37)}px;font-weight:600;margin-top:6px;line-height:1.15">${sp.outcome}</div></div>`;
+  if(sp.outcomeDone){outc.style.background='rgba(52,199,89,.14)';outc.style.borderColor='rgba(52,199,89,.65)'}
+  outc.innerHTML=`${ico(sp.outcomeDone?P.check:P.clock,V(70,56),sp.outcomeDone?'#4cd964':'#f08b45')}<div><div style="font-size:${V(30,25)}px;letter-spacing:1.4px;text-transform:uppercase;color:${sp.outcomeDone?'#7be495':'#f2a46c'};font-weight:600">${sp.outcomeLabel}</div><div style="font-size:${V(44,37)}px;font-weight:600;margin-top:6px;line-height:1.15">${sp.outcome}</div></div>`;
   const cbtn=el('div','abs',sh);S(cbtn,{left:'44px',right:'44px',top:CBTOP+'px',height:CBH+'px',borderRadius:CBH/2+'px',background:'#e4762b',display:'flex',alignItems:'center',justifyContent:'center',gap:'22px',fontSize:V(54,45)+'px',fontWeight:'700',color:'#0c141e'});
-  cbtn.innerHTML=`<span class="lab" style="display:flex;align-items:center;gap:20px">${sp.confirm}</span>`;
+  cbtn.innerHTML=`<span class="lab" style="display:flex;align-items:center;gap:20px">${sp.confirm||''}</span>`;
+  if(!sp.confirm) cbtn.style.display='none';
   el('div','homebar',sh);
   const C0=sp.cardAt;
   anim(sh,[{transform:`translateY(${PH}px)`},{transform:'translateY(0)'}],{at:C0,dur:.62,ease:'cubic-bezier(.2,.9,.2,1)'});
@@ -271,6 +273,50 @@ SC.lead=(sp)=>{ // contractor phone: notification -> call summary sheet
   if(sp.confirmTapAt){tap(sp.confirmTapAt,540,CBTOP+CBH/2);
     anim(cbtn,[{transform:'scale(1)',background:'#e4762b'},{transform:'scale(.96)',background:'#e4762b',offset:.4},{transform:'scale(1)',background:'#34c759'}],{at:sp.confirmTapAt,dur:.5,ease:LIN});
     dyn.push(t=>{const l=cbtn.querySelector('.lab');l.innerHTML=t>=sp.confirmTapAt+.2?`${ico(P.check,V(64,52),'#04210f')}<span>${sp.confirmed}</span>`:sp.confirm;});}
+};
+
+SC.calendar=(sp)=>{ // the receptionist checks tomorrow's calendar, finds a free slot and books it
+  const root=el('div','abs');S(root,{inset:0});
+  el('div','wall cool',root);statusBar(root,sp.time);
+  const top=el('div','abs',root);S(top,{left:'56px',right:'56px',top:V(170,138)+'px',display:'flex',alignItems:'center',gap:'26px'});
+  top.innerHTML=`${MARK(V(104,92))}<div><div style="font-size:${V(56,50)}px;font-weight:700;line-height:1.1">${sp.title}</div><div style="font-size:${V(38,33)}px;color:var(--mut);margin-top:6px">${sp.day}</div></div>`;
+  const badge=el('div','abs',root,sp.badge);badge.style.cssText=`left:56px;top:${V(320,264)}px;padding:${V('14px 26px','10px 22px')};border-radius:14px;border:2px solid rgba(228,118,43,.75);color:#f2a46c;font-size:${V(30,26)}px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase`;
+  const status=el('div','abs glass',root);S(status,{left:'44px',right:'44px',top:V(430,350)+'px',height:V(150,128)+'px',borderRadius:V(75,64)+'px',display:'flex',alignItems:'center',justifyContent:'center',gap:'24px',fontSize:V(52,46)+'px',fontWeight:'700'});
+  const TOP=V(640,522), H=V(172,134), GAP=V(24,18);
+  const rows=sp.slots.map((slot,i)=>{
+    const free=!slot[1];
+    const row=el('div','abs',root);S(row,{left:'44px',right:'44px',top:TOP+i*(H+GAP)+'px',height:H+'px',borderRadius:V(40,32)+'px',background:'#16222f',border:'3px solid rgba(255,255,255,.08)',display:'flex',alignItems:'center',gap:'28px',padding:'0 40px'});
+    el('div','num',row,slot[0]).style.cssText=`flex:0 0 ${V(170,150)}px;font-size:${V(50,44)}px;font-weight:700`;
+    const name=el('div','',row,slot[1]||sp.free);name.style.cssText=`flex:1;min-width:0;font-size:${V(44,37)}px;font-weight:500;line-height:1.15;color:rgba(255,255,255,.55)`;
+    const tag=el('div','',row,free?'':sp.taken);tag.style.cssText=`flex:0 0 auto;font-size:${V(32,28)}px;color:rgba(255,255,255,.4);font-weight:600`;
+    anim(row,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{at:.1+i*.09,dur:.45});
+    return {row,name,tag,free};
+  });
+  el('div','homebar',root);
+  const SA=sp.scanAt, OA=sp.openAt, BA=sp.bookAt, target=rows.findIndex(r=>r.free);
+  dyn.push(t=>{
+    const state=t>=BA?'booked':(t>=OA?'open':'checking');
+    // the highlight steps down the day, one slot at a time, until it reaches the free one
+    const k=t<SA?-1:Math.min(target,Math.floor((t-SA)/Math.max(.01,(OA-SA)/(target+1))));
+    rows.forEach((r,i)=>{
+      const scanning=state==='checking'&&i===k;
+      r.row.style.borderColor=scanning?'#e4762b':'rgba(255,255,255,.08)';
+      r.row.style.background=scanning?'#22303f':'#16222f';
+    });
+    const hit=rows[target];
+    if(state==='open'){hit.row.style.borderColor='#f08b45';hit.row.style.background='rgba(228,118,43,.20)'}
+    if(state==='booked'){hit.row.style.borderColor='#34c759';hit.row.style.background='rgba(52,199,89,.22)'}
+    hit.name.style.color=state==='checking'?'rgba(255,255,255,.55)':'#fff';
+    hit.name.style.fontWeight=state==='checking'?'500':'700';
+    // written from the time alone, so any frame can be rendered on its own (parallel workers)
+    hit.name.textContent=state==='booked'?sp.newJob:sp.free;
+    hit.tag.innerHTML=state==='booked'?`<span style="display:flex;align-items:center;gap:10px;color:#7be495">${ico(P.check,V(46,40),'#7be495')}${sp.booked}</span>`:'';
+    const dots='.'.repeat(Math.floor(t*3)%4);
+    status.innerHTML=state==='checking'
+      ?`${ico(P.clock,V(62,54),'#f08b45')}<span>${sp.checking}<span style="display:inline-block;width:1.1em;text-align:left">${dots}</span></span>`
+      :`${ico(P.check,V(62,54),state==='booked'?'#4cd964':'#f08b45')}<span>${state==='booked'?sp.bookedStatus:sp.openStatus}</span>`;
+    status.style.background=state==='booked'?'rgba(52,199,89,.22)':'rgba(255,255,255,.13)';
+  });
 };
 
 SC.transfer=(sp)=>{ // contractor phone: emergency transfer comes in, answered
