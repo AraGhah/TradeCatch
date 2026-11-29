@@ -9,9 +9,9 @@ What it does, in order, for each language:
 Outputs go to ../../../public/demo-video/stories/ (video + captions/). Intermediates and the 9:16 master are left in the
 scratch folder (config.WORK / "site_demo"); the LinkedIn masters in Videos/ads_v2/ are NOT touched.
 
-The only difference from the LinkedIn masters is the on-screen disclosure: the site shows "Dramatization with a fictional
-business." (the launch plans are no longer described as a pilot), while the LinkedIn masters keep their longer line. Requires
-the voice assets (gen_voice.py) and words.json (gen_words.py) to be current."""
+The on-screen disclosure differs from the LinkedIn masters: the site shows SITE_LEGAL (fictional business, and the plan the
+booking needs) because the launch plans are no longer described as a pilot. Requires the voice assets (gen_voice.py) and
+words.json (gen_words.py) to be current."""
 import sys, subprocess
 from pathlib import Path
 import config as C
@@ -19,9 +19,9 @@ import build_ads as B
 import captions as CAP
 from audio_util import FF
 
-SITE_LEGAL = {
-    "en": "Dramatization with a fictional business.",
-    "fr": "Mise en scène avec une entreprise fictive.",
+SITE_LEGAL = {                     # the video books a visit, which only Professional does, so the end card says so
+    "en": "Dramatization with a fictional business. Booking requires the Professional plan and Google Calendar.",
+    "fr": "Mise en scène avec une entreprise fictive. La réservation exige le forfait Professional et Google Agenda.",
 }
 STORIES = C.REPO / "public" / "demo-video" / "stories"
 OUT = C.WORK / "site_demo"
