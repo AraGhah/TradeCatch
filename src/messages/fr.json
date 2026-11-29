@@ -1558,27 +1558,27 @@
     },
     "underTheSink": {
       "playerTitle": "Sous l'évier : la réceptionniste répond",
-      "transcript": "Les mains sous l’évier. Le téléphone qui sonne. Et tu ne peux pas répondre. Ce client-là ne laissera pas de message. Il va appeler le prochain plombier. Client : [soupir] Ah, voyons donc… Même chantier. Cette fois, TradeCatch décroche. Réceptionniste : Merci d’avoir appelé Plomberie NorthStar. Comment puis-je vous aider? Client : Bonjour, l’évier de ma cuisine fuit. Vous desservez Laval? Réceptionniste : Oui, nous desservons Laval. Quelle est votre adresse, et quel moment vous conviendrait? Client : Au 45, avenue Laurier, à Laval. Demain matin, vers dix heures? Réceptionniste : Parfait. J’ai transmis votre demande à l’équipe. Elle vous écrira pour confirmer. Tu restes sur ton chantier. TradeCatch répond, et te remet les détails. TradeCatch. Chaque appel compte. Réserve ta démo gratuite sur tradecatch.ca.",
-      "disclosure": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. La réceptionniste répond et prend la demande. Votre équipe confirme le rendez-vous."
+      "transcript": "Les mains sous l’évier. Le téléphone qui sonne. Et tu ne peux pas répondre. Ce client-là ne laissera pas de message. Il va appeler le prochain plombier. Client : [soupir] Ah, voyons donc… Même chantier. Cette fois, TradeCatch décroche. Réceptionniste : Merci d’avoir appelé Plomberie NorthStar. Comment puis-je vous aider? Client : Bonjour, l’évier de ma cuisine fuit. Vous desservez Laval? Réceptionniste : Oui, nous desservons Laval. Quelle est votre adresse, et quel moment vous conviendrait? Client : Au 45, avenue Laurier, à Laval. Demain matin, vers dix heures? Réceptionniste : Parfait. Je vérifie le calendrier. Réceptionniste : Demain à dix heures, c’est libre. Votre rendez-vous est réservé! Client : Super, merci beaucoup! Tu restes sur ton chantier. TradeCatch vérifie ton calendrier, et réserve la visite. TradeCatch. Chaque appel compte. Réserve ta démo gratuite sur tradecatch.ca.",
+      "disclosure": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. La réceptionniste vérifie le calendrier et réserve la visite pendant l’appel. La réservation fait partie du forfait Professional et fonctionne avec Google Agenda, une fois testée avec vous pendant l’installation. Avec le forfait Essential, votre équipe confirme l’heure."
     }
   },
   "demoStories": {
     "eyebrow": "Voyez-le à l’œuvre",
     "headline": "Un appel que vous ne pouvez pas prendre. Voici la suite.",
     "intro": "Une courte mise en scène avec une entreprise de plomberie fictive. Elle est sous-titrée, et le son ne joue que si vous appuyez sur lecture.",
-    "note": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. Elle montre la réceptionniste qui répond et prend la demande. Votre équipe confirme le rendez-vous.",
+    "note": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. La réservation pendant l’appel fait partie du forfait Professional, avec Google Agenda. Avec Essential, votre équipe confirme l’heure.",
     "watchLabel": "Regarder la vidéo :",
     "cards": {
       "underTheSink": {
         "tag": "Réceptionniste",
         "title": "Sous l’évier",
-        "blurb": "Vous avez les mains prises. La réceptionniste répond, note les détails de l’appelant et transmet la demande à votre équipe."
+        "blurb": "Vous avez les mains prises. La réceptionniste répond, vérifie votre calendrier et réserve la visite pendant l’appel."
       }
     },
     "benefits": [
       "Répond en français ou en anglais, sous le nom de votre entreprise.",
       "Recueille le nom, l’adresse, le service demandé et l’urgence.",
-      "Vous transmet la demande pour que vous rappeliez quand vous êtes libre."
+      "Avec Professional, vérifie votre calendrier et réserve la visite pendant l’appel."
     ],
     "simulator": {
       "tabsLabel": "Démo",

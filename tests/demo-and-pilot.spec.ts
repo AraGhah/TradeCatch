@@ -47,10 +47,13 @@ test.describe("first-demo journeys", () => {
       "A dramatization with a fictional business, not a customer story",
     );
 
-    // The receptionist takes a request; the team confirms. It never books a slot itself.
+    // The receptionist checks the calendar and books during the call, and the page says which plan does that.
+    await expect(dialog).toContainText("Booking is part of the Professional plan");
+    await expect(dialog).toContainText("On Essential, your team confirms the time");
     await dialog.getByText("Transcript", { exact: true }).click();
-    await expect(dialog).toContainText("I’ve sent your request to the team");
-    await expect(dialog).not.toContainText("I’ve booked");
+    await expect(dialog).toContainText("Let me check the calendar");
+    await expect(dialog).toContainText("Tomorrow at ten is open. You’re booked!");
+    await expect(dialog).not.toContainText("I’ve sent your request to the team");
     await expect(dialog).not.toContainText("transfer");
 
     await page.keyboard.press("Escape");
