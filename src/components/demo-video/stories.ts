@@ -5,10 +5,12 @@
  * timings (Videos/ads_v2/_source/captions.py). Captions are a separate track
  * the viewer can switch off; nothing is burned into the picture.
  *
- * Why this one: it shows exactly what Essential does (the receptionist answers,
- * takes the caller's details and sends the team an appointment request that
- * the team confirms). It does not show a call transfer, voice cloning or any
- * feature that is not part of the launch plans.
+ * What it shows: the receptionist answers, takes the caller's details, checks
+ * the calendar and books the visit during the call. Booking is a Professional
+ * feature (Google Calendar, tested with the customer at setup), so the end card,
+ * the note beside the card and the player's disclosure all say so; Essential
+ * only takes a request that the team confirms. It does not show a call
+ * transfer, voice cloning or any feature that is not part of the launch plans.
  *
  * "The ladder" and "After hours" (and the 16:9 platform and missed-call cuts in
  * cuts.ts) stay in the repository but are not offered on the public site:
@@ -59,7 +61,7 @@ function story(id: StoryId, seconds: Record<DemoLocale, number>): StoryMedia {
 }
 
 export const STORY_MEDIA: Record<StoryId, StoryMedia> = {
-  "under-the-sink": story("under-the-sink", { en: 53, fr: 56 }),
+  "under-the-sink": story("under-the-sink", { en: 84, fr: 84 }),
 };
 
 export function isStoryId(value: string): value is StoryId {

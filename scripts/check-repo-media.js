@@ -179,7 +179,7 @@ for (const [cut, locales] of Object.entries(media)) {
 // its MP4, WebVTT captions that end inside the video (the end card runs a little
 // past the last spoken line) and a poster. Captions are spoken-word only, so the
 // honesty label is checked in the message files by tests/demo-and-pilot.spec.ts.
-for (const story of ["under-the-sink", "the-ladder", "after-hours"]) {
+for (const story of ["under-the-sink"]) {
   const base = path.join(ROOT, "public/demo-video/stories");
   const poster = path.join(base, `${story}-poster.jpg`);
   if (!fs.existsSync(poster)) errors.push(`${story}: poster is missing`);

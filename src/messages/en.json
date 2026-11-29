@@ -1558,27 +1558,27 @@
     },
     "underTheSink": {
       "playerTitle": "Under the sink: the Receptionist answers",
-      "transcript": "You’re under a sink. Your phone’s ringing. And you can’t answer. That caller isn’t leaving a voicemail. They’re calling the next plumber. Caller: [sighs] Come on… Same job. This time, TradeCatch picks up. Receptionist: Thanks for calling NorthStar Plumbing. How can I help? Caller: Hi, my kitchen sink is leaking. Do you cover Laval? Receptionist: We do. What’s your address, and when works best? Caller: 45 Laurier, in Laval. Tomorrow morning, around ten? Receptionist: Perfect. I’ve sent your request to the team. They’ll text you to confirm. You stay on the job. TradeCatch answers, and hands you the details. TradeCatch. Every call counts. Book a free demo at tradecatch.ca.",
-      "disclosure": "A dramatization with a fictional business, not a customer story. The receptionist answers and takes the request. Your team confirms the appointment."
+      "transcript": "You’re under a sink. Your phone’s ringing. And you can’t answer. That caller isn’t leaving a voicemail. They’re calling the next plumber. Caller: [sighs] Come on… Same job. This time, TradeCatch picks up. Receptionist: Thanks for calling NorthStar Plumbing. How can I help? Caller: Hi, my kitchen sink is leaking. Do you cover Laval? Receptionist: We do. What’s your address, and when works best for you? Caller: 45 Laurier, in Laval. Tomorrow morning, around ten? Receptionist: Perfect. Let me check the calendar. Receptionist: Tomorrow at ten is open. You’re booked! Caller: Amazing, thank you! You stay on the job. TradeCatch checks your calendar, and books the visit. TradeCatch. Every call counts. Book a free demo at tradecatch.ca.",
+      "disclosure": "A dramatization with a fictional business, not a customer story. The receptionist checks the calendar and books the visit during the call. Booking is part of the Professional plan and works with Google Calendar, once it has been tested with you during setup. On Essential, your team confirms the time."
     }
   },
   "demoStories": {
     "eyebrow": "See it on the job",
     "headline": "A call you can’t take. Here is what happens next.",
     "intro": "A short dramatization with a fictional plumbing company. It has captions, and sound plays only when you press play.",
-    "note": "A dramatization with a fictional business, not a customer story. It shows the receptionist answering and taking the request. Your team confirms the appointment.",
+    "note": "A dramatization with a fictional business, not a customer story. Booking during the call is part of the Professional plan, with Google Calendar. On Essential, your team confirms the time.",
     "watchLabel": "Watch the video:",
     "cards": {
       "underTheSink": {
         "tag": "Receptionist",
         "title": "Under the sink",
-        "blurb": "Your hands are full. The receptionist answers, takes the caller’s details and sends your team the request."
+        "blurb": "Your hands are full. The receptionist answers, checks your calendar and books the visit during the call."
       }
     },
     "benefits": [
       "Answers in French or English, under your business name.",
       "Captures the name, address, service needed and how urgent it is.",
-      "Sends you the request so you can call back when you are free."
+      "On Professional, checks your calendar and books the visit during the call."
     ],
     "simulator": {
       "tabsLabel": "Demo",
