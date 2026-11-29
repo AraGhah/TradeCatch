@@ -147,7 +147,7 @@ export function Header() {
               demo button stays on ONE line by giving way: below 385px it leaves
               the bar (the menu still has the full-width one), and a signed-in
               visitor's longer account label takes its place below 480px. */}
-          <div className="flex items-center gap-1 pl-3 min-[1080px]:pl-0 max-[420px]:gap-0.5 max-[420px]:pl-1">
+          <div className="flex items-center gap-1 pl-3 min-[1080px]:pl-0 max-[430px]:gap-0.5 max-[430px]:pl-1">
             <div className="hidden items-center gap-0.5 min-[1080px]:flex">
               <span
                 aria-hidden="true"
@@ -198,17 +198,17 @@ export function Header() {
               href="/book-audit"
               variant="ink"
               size="sm"
-              className={`${DEMO_BUTTON} ml-1 min-w-[80px] !gap-1.5 !px-3.5 !text-[13.5px] max-[420px]:!px-2.5 max-[420px]:!text-[12.5px] max-[385px]:!hidden min-[1080px]:!hidden ${
+              className={`${DEMO_BUTTON} ml-1 min-w-[80px] !gap-1.5 !px-3.5 !text-[13.5px] max-[430px]:!px-2.5 max-[430px]:!text-[12.5px] max-[385px]:!hidden min-[1080px]:!hidden ${
                 account.state === "signed_in" ? "max-[480px]:!hidden" : ""
               }`}
             >
               <span>{cta("bookAuditShort")}</span>
-              <span className="contents max-[420px]:hidden">
+              <span className="contents max-[430px]:hidden">
                 <Arrow />
               </span>
             </CTAButton>
 
-            <div className="ml-1 max-[420px]:ml-0.5 min-[1080px]:hidden">
+            <div className="ml-1 max-[430px]:ml-0.5 min-[1080px]:hidden">
               <MobileNav
                 links={mobileLinks}
                 account={account}
