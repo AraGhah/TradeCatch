@@ -16,12 +16,7 @@ const LOCALES = [
   ["en", en],
   ["fr", fr],
 ] as const;
-const FLAGS = [
-  { booking: false, transfer: false },
-  { booking: true, transfer: false },
-  { booking: false, transfer: true },
-  { booking: true, transfer: true },
-];
+const FLAGS = [{ booking: false }, { booking: true }];
 
 function translator(messages: unknown, used: Set<string>) {
   const block = (messages as Record<string, unknown>).productPreview;
@@ -62,7 +57,7 @@ for (const [locale, messages] of LOCALES) {
     });
 
     for (const flags of FLAGS) {
-      const name = `booking ${flags.booking ? "on" : "off"}, transfer ${flags.transfer ? "on" : "off"}`;
+      const name = `booking ${flags.booking ? "on" : "off"}`;
 
       test(`${name}: every string resolves and the story is in order`, () => {
         const copy = receptionistCallCopy(translator(messages, new Set()), flags);
@@ -86,14 +81,14 @@ for (const [locale, messages] of LOCALES) {
       test(`${name}: promises only what the flags allow`, () => {
         const used = new Set<string>();
         const all = strings(receptionistCallCopy(translator(messages, used), flags));
-        const transferKeys = [...used].filter((key) => key.startsWith("voice.transfer."));
-        const transferText = strings(messages.productPreview.voice.transfer);
-        if (flags.transfer) {
-          assert.ok(transferKeys.length >= 5, "transfer flag on shows the transfer");
-        } else {
-          assert.deepEqual(transferKeys, [], "transfer flag off: no transfer strings");
-          for (const text of transferText) assert.ok(!all.includes(text), text);
-        }
+        // Transfers to a person were removed: the caller always gets a callback.
+        assert.deepEqual(
+          [...used].filter((key) => /transfer|onHold/i.test(key)),
+          [],
+          "no transfer strings",
+        );
+        assert.ok(used.has("voice.lineCallback"));
+        assert.ok(all.length > 0);
         const bookingKeys = [...used].filter((key) =>
           /^voice\.(cal[A-Z]|slot|line(Check|Offer|Pick|Confirm)Booked|notifyBodyBooked|rowOutcomeBooked|summaryBooked|chipConfirmation)/.test(key),
         );
@@ -107,5 +102,5 @@ for (const [locale, messages] of LOCALES) {
 test("the home page passes the operator's launch flags to the hero phone", () => {
   const page = readFileSync(new URL("../../src/app/[locale]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /showScheduling=\{schedulingVerified\(\)\}/);
-  assert.match(page, /showTransfer=\{launchFlagEnabled\("callTransfer"\)\}/);
+  assert.doesNotMatch(page, /showTransfer/);
 });
