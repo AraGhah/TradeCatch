@@ -141,8 +141,20 @@ export function searchHelp(query: string, locale: "en" | "fr") {
     id: article.id,
     category: article.category,
     title: article.title[locale],
-    excerpt: article.body[locale].slice(0, 180),
+    excerpt: helpExcerpt(article.body[locale]),
   }));
+}
+
+/**
+ * A short preview of an article for the list. It ends on a whole word with an
+ * ellipsis, never part-way through one ("…before then. O").
+ */
+export function helpExcerpt(body: string, max = 180): string {
+  if (body.length <= max) return body;
+  const cut = body.slice(0, max + 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  const head = (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : body.slice(0, max)).replace(/[\s,;:.]+$/u, "");
+  return `${head}…`;
 }
 
 export function getHelpArticle(id: string, locale: "en" | "fr") {

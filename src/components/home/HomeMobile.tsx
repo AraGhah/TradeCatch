@@ -166,7 +166,7 @@ export async function HomeMobile({ locale }: { locale: string }) {
         title={t("mobile.useCases.headline")}
         intro={t("mobile.useCases.intro")}
         action={
-          <CTAButton href="/industries" variant="link">
+          <CTAButton href="/industries" variant="link" className="min-h-11">
             {t("mobile.useCases.cta")} →
           </CTAButton>
         }

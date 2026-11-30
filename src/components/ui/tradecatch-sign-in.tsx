@@ -77,7 +77,7 @@ export function TradeCatchSignIn({
             <Link
               href="/"
               className={cn(
-                "mb-3 inline-flex min-h-8 items-center gap-1.5 text-[14px] font-medium text-secondary hover:text-heading",
+                "mb-1 -mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-secondary hover:text-heading",
                 FOCUS,
               )}
             >
@@ -119,7 +119,7 @@ export function TradeCatchSignIn({
               {t("help")}{" "}
               <a
                 href={`mailto:${PUBLIC_CONTACT_EMAIL}`}
-                className={cn("font-semibold text-heading underline underline-offset-2", FOCUS)}
+                className={cn("py-3 font-semibold text-heading underline underline-offset-2", FOCUS)}
               >
                 {t("contact")}
               </a>
@@ -129,10 +129,10 @@ export function TradeCatchSignIn({
 
         <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
           <span>© {new Date().getFullYear()} TradeCatch</span>
-          <Link href="/privacy-policy" className={cn("inline-flex min-h-6 items-center hover:underline", FOCUS)}>
+          <Link href="/privacy-policy" className={cn("inline-flex min-h-11 items-center hover:underline", FOCUS)}>
             {t("privacy")}
           </Link>
-          <Link href="/terms-of-service" className={cn("inline-flex min-h-6 items-center hover:underline", FOCUS)}>
+          <Link href="/terms-of-service" className={cn("inline-flex min-h-11 items-center hover:underline", FOCUS)}>
             {t("terms")}
           </Link>
         </footer>

@@ -81,17 +81,17 @@ export default async function AppReceptionistPage({
         {/* The voice page exists only on plans that include a custom voice. */}
         {orgHasFeature(organization.plan, "AI_CUSTOM_VOICE") ? (
           <>
-            <Link href="/app/receptionist/voice" className="mt-3 inline-block text-sm font-semibold text-navy underline">
+            <Link href="/app/receptionist/voice" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline">
               {t("voice.headline")}
             </Link>
             {" · "}
           </>
         ) : null}
-        <Link href="/app/receptionist/fallback" className="mt-3 inline-block text-sm font-semibold text-navy underline">
+        <Link href="/app/receptionist/fallback" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline">
           {t("monitoring.fallbackTitle")}
         </Link>
         {" · "}
-        <Link href="/app/receptionist/privacy" className="mt-3 inline-block text-sm font-semibold text-navy underline">
+        <Link href="/app/receptionist/privacy" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline">
           {t("privacy.headline")}
         </Link>
       </header>

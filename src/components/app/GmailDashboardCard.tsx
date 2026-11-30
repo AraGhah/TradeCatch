@@ -145,7 +145,7 @@ export async function GmailDashboardCard({
       {account ? (
         <Link
           href="/app/mail"
-          className="mt-3 inline-block text-sm font-semibold text-navy underline"
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline"
         >
           {t("openInbox")}
         </Link>

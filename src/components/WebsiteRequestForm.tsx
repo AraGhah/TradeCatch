@@ -412,7 +412,7 @@ export function WebsiteRequestForm({
           {WEBSITE_FOCUS_AREAS.map((area) => (
             <label
               key={area}
-              className="flex cursor-pointer items-center gap-3 py-1 text-[15px] text-heading"
+              className="flex min-h-11 cursor-pointer items-center gap-3 py-1 text-[15px] text-heading sm:min-h-0"
             >
               <input
                 type="checkbox"

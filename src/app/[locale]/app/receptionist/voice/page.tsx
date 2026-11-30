@@ -52,7 +52,7 @@ export default async function AppReceptionistVoicePage({
         <p className="mt-2 max-w-[44em] text-navy/70">{t("intro")}</p>
         <Link
           href="/app/receptionist"
-          className="mt-3 inline-block text-sm font-semibold text-navy underline"
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline"
         >
           {t("back")}
         </Link>
