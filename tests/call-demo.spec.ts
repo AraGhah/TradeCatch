@@ -126,7 +126,8 @@ test("CALLDEMO-03: switching language stops the sound", async ({ page }) => {
   await sim.scrollIntoViewIfNeeded();
   await panel.getByRole("button", { name: m.ui.listen }).click();
   await expect.poll(() => playing(page)).toHaveLength(1);
-  await page.getByRole("button", { name: "FR, passer au français" }).first().click();
+  await page.getByRole("button", { name: "EN, change language" }).first().click();
+  await page.locator("[data-locale-option=fr]:visible").first().click();
   await page.waitForURL(/\/fr\/?$/);
   await expect(views(page, "fr").hero).toBeVisible();
   await expect.poll(() => playing(page)).toEqual([]);
