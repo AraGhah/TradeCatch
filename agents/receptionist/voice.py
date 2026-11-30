@@ -63,6 +63,9 @@ ALLOWED_MODELS = (
     "eleven_v4_turbo",
 )
 DEFAULT_MODEL = "eleven_flash_v2_5"
+# What ElevenLabs streams back: 24 kHz raw PCM. A phone line carries less than that,
+# so nothing audible is lost, and there is no MP3 to decode on the way.
+VOICE_ENCODING = "pcm_24000"
 
 DEFAULT_STT = "deepgram/nova-3"
 # "multi" lets the speech-to-text follow a caller who switches between French and English.

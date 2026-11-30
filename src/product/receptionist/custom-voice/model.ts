@@ -51,6 +51,23 @@ export const MAX_SAMPLE_BYTES = 10 * 1024 * 1024;
 /** The spoken challenge sentence alone is about this many words: fewer is too short to clone well. */
 export const MIN_SAMPLE_WORDS = 20;
 
+/**
+ * How the browser records the sample. A clone reproduces its sample, artifacts
+ * included: the browser's call-oriented processing (noise suppression, echo
+ * cancellation, automatic gain) smears consonants and pumps the level, and the
+ * cloned voice then sounds like a bad video call on every phone call. So the
+ * microphone is captured as it is, in mono, at a generous bitrate, and the
+ * provider isolates the voice from room noise instead (removeBackgroundNoise).
+ */
+export const SAMPLE_CAPTURE_CONSTRAINTS = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+  channelCount: 1,
+} as const;
+/** Opus at this rate is transparent for speech; three minutes stay well under 10 MB. */
+export const SAMPLE_CAPTURE_BITS_PER_SECOND = 128_000;
+
 export type ConsentRecord = {
   statementVersion: string;
   /** The name the owner typed when accepting: who says this is their voice. */

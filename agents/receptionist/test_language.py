@@ -166,14 +166,39 @@ class HysteresisTests(unittest.TestCase):
         self.assertIsNone(lang.observe(short("fr", words=1)))
         self.assertEqual(lang.observe(clear("en", words=5)).action, "switch")
 
-    def test_one_long_confident_sentence_switches_on_its_own(self):
+    def test_one_sentence_never_switches_on_its_own_however_long_and_confident(self):
+        # A French sentence mislabelled as English on a phone line must not flip
+        # the call: the caller would then be answered in English for two turns.
         lang = self.decided("fr")
-        verdict = lang.observe(Heard("en", 12, 0.95))
-        self.assertEqual((verdict.action, verdict.language), ("switch", "en"))
+        self.assertIsNone(lang.observe(Heard("en", 25, 0.99)))
+        self.assertEqual(lang.language, "fr")
+        self.assertIsNone(lang.observe(clear("fr")))
+        self.assertIsNone(lang.observe(Heard("en", 25, 0.99)))
+        self.assertEqual(lang.language, "fr")
 
-    def test_a_long_but_unsure_sentence_does_not(self):
+    def test_unsure_sentences_do_not_count_towards_a_switch(self):
         lang = self.decided("fr")
-        self.assertIsNone(lang.observe(Heard("en", 12, 0.7)))
+        for _ in range(4):
+            self.assertIsNone(lang.observe(Heard("en", 12, 0.7)))
+        self.assertEqual(lang.language, "fr")
+
+    def test_three_word_sentences_do_not_count_towards_a_switch(self):
+        lang = self.decided("fr")
+        for _ in range(4):
+            self.assertIsNone(lang.observe(Heard("en", 3, 0.95)))
+        self.assertEqual(lang.language, "fr")
+
+    def test_thin_sentences_neither_count_nor_break_a_streak(self):
+        lang = self.decided("fr")
+        lang.observe(clear("en", words=5))
+        self.assertIsNone(lang.observe(Heard("en", 3, 0.95)))
+        self.assertEqual(lang.observe(clear("en", words=5)).action, "switch")
+
+    def test_a_caller_who_really_changes_language_is_followed_on_the_second_sentence(self):
+        lang = self.decided("fr")
+        self.assertIsNone(lang.observe(Heard("en", 9, 0.92)))
+        verdict = lang.observe(Heard("en", 7, 0.9))
+        self.assertEqual((verdict.action, verdict.language), ("switch", "en"))
 
     def test_an_unoffered_language_never_switches_a_decided_call(self):
         lang = self.decided("fr")
