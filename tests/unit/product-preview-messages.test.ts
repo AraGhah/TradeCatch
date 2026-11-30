@@ -34,10 +34,10 @@ for (const [locale, messages] of LOCALES) {
   });
 }
 
-test("the home page passes the operator's launch flags to the hero", () => {
+test("the home page enables booking by launch flag and keeps transfers disabled", () => {
   const page = readFileSync(new URL("../../src/app/[locale]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /showScheduling=\{schedulingVerified\(\)\}/);
-  assert.match(page, /showTransfer=\{launchFlagEnabled\("callTransfer"\)\}/);
+  assert.match(page, /showTransfer=\{false\}/);
 });
 
 test("the hero offers the phone call first and the SMS conversation second", () => {
