@@ -6,7 +6,7 @@ import { ReceptionistCallPhone } from "@/components/ui/receptionist-call-phone";
 /**
  * What TradeCatch does, shown on a phone: a customer calls, the receptionist
  * answers and holds the conversation, captures the job, books it or prepares
- * it for the team, handles a request for a person, and the call ends as a
+ * it for the team, takes a callback request for the owner, and the call ends as a
  * summary on the contractor's dashboard. Everything is an illustration with a
  * fictional business (the one in the demo video); no real names or numbers.
  *
@@ -17,22 +17,16 @@ import { ReceptionistCallPhone } from "@/components/ui/receptionist-call-phone";
 export function TradeCatchProductPreview({
   className,
   showScheduling = false,
-  showTransfer = false,
   showCaption = false,
 }: {
   className?: string;
   /** Pass the operator's launch flag: booking is advertised only once verified. */
   showScheduling?: boolean;
-  /** Pass the operator's call-transfer launch flag. Off at launch. */
-  showTransfer?: boolean;
   /** The headline and line under the phone, for places that have none of their own. */
   showCaption?: boolean;
 }) {
   const t = useTranslations("productPreview");
-  const copy = receptionistCallCopy(t, {
-    booking: showScheduling,
-    transfer: showTransfer,
-  });
+  const copy = receptionistCallCopy(t, { booking: showScheduling });
 
   return (
     <figure
@@ -58,11 +52,7 @@ export function TradeCatchProductPreview({
       </p>
 
       <div className="mt-3">
-        <ReceptionistCallPhone
-          copy={copy}
-          booking={showScheduling}
-          transfer={showTransfer}
-        />
+        <ReceptionistCallPhone copy={copy} booking={showScheduling} />
       </div>
 
       {showCaption ? (

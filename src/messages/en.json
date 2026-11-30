@@ -243,7 +243,7 @@
         },
         {
           "q": "What happens during an emergency?",
-          "a": "TradeCatch does not transfer calls. For an urgent request, the receptionist records the details and flags it so you see it first. It never diagnoses a problem or gives safety instructions, and in an emergency the caller should always contact emergency services."
+          "a": "For an urgent request, the receptionist records the details and flags it so you see it first. It never diagnoses a problem or gives safety instructions, and in an emergency the caller should always contact emergency services."
         },
         {
           "q": "Can it work with our current phone number?",
@@ -1209,7 +1209,7 @@
       },
       {
         "q": "What happens during an emergency?",
-        "a": "TradeCatch does not transfer calls. For an urgent request, the receptionist tells the caller to dial 9-1-1 if anyone is in danger, records the details and flags the call so you see it first. It never diagnoses a problem or gives safety instructions you have not signed off on."
+        "a": "For an urgent request, the receptionist tells the caller to dial 9-1-1 if anyone is in danger, records the details and flags the call so you see it first. It never diagnoses a problem or gives safety instructions you have not signed off on."
       },
       {
         "q": "Can it work with our current phone number?",
@@ -1343,7 +1343,7 @@
       "sections": [
         {
           "heading": "Services",
-          "body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers calls in French and English, captures customer requests, and follows up by text. Professional includes everything in Essential and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Call transfer, voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service."
+          "body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers calls in French and English, captures customer requests, and follows up by text. Professional includes everything in Essential and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service."
         },
         {
           "heading": "Client responsibilities",
@@ -1355,7 +1355,7 @@
         },
         {
           "heading": "Emergency handling",
-          "body": "The system flags urgent calls using rules the client approves in advance and tells callers to contact emergency services when anyone may be in danger. It does not transfer calls and does not itself assess or respond to emergencies. Handling of urgent or safety-related situations remains the responsibility of the contractor and their qualified personnel at all times, and clients must maintain their own emergency-response process independent of this system."
+          "body": "The system flags urgent calls using rules the client approves in advance and tells callers to contact emergency services when anyone may be in danger. It does not itself assess or respond to emergencies. Handling of urgent or safety-related situations remains the responsibility of the contractor and their qualified personnel at all times, and clients must maintain their own emergency-response process independent of this system."
         },
         {
           "heading": "Fees and payment",
@@ -1467,7 +1467,7 @@
         },
         {
           "heading": "Approved urgent-call rules only",
-          "body": "Messages and urgent-call flags follow templates and rules you signed off on. TradeCatch does not transfer calls. Change those rules with us in writing before they go live."
+          "body": "Messages and urgent-call flags follow templates and rules you signed off on. Change those rules with us in writing before they go live."
         },
         {
           "heading": "Customer-facing clarity",
@@ -1513,7 +1513,6 @@
     ],
     "doesNotTitle": "What it does not do",
     "doesNot": [
-      "Transfer calls to a person",
       "Diagnose plumbing, electrical, HVAC or safety problems",
       "Give emergency instructions you did not approve",
       "Guarantee revenue or that every caller will respond",
@@ -1548,10 +1547,6 @@
     "timelineProgress": "Timeline progress",
     "play": "Play",
     "pause": "Pause",
-    "platform": {
-      "playerTitle": "TradeCatch demo",
-      "transcript": "You're busy on the job. Your phone rings, but you can't answer. And just like that, a customer can move on to your competitor. Meet the TradeCatch Receptionist. It answers your calls as your business, in French or English, even when you can't pick up. Receptionist: Thank you for calling NorthStar Plumbing! How can I help you today? Caller: Hi, my kitchen sink is leaking. Do you do repairs in Laval? Receptionist: Yes, we serve Laval and the surrounding area. Is the leak causing any flooding? Caller: No, but I'd like someone to come by tomorrow. Receptionist: Of course. What time works best for you? Caller: Around ten in the morning. Receptionist: Perfect. I've sent your request for tomorrow at 10 a.m. to the team. They'll text you shortly to confirm. Caller: My basement is flooding! I need to speak to someone right now. Receptionist: I understand, this is urgent. I'm connecting you to the on-call technician right away. Emergencies you define go straight to your on-call line. Every call lands in one workspace: the lead, the call summary and the appointment request. Your team confirms the visit in one click, without leaving the job. And when a call goes unanswered or a quote goes quiet, automatic follow-ups keep the conversation moving. Stop letting opportunities slip away. TradeCatch: every call counts. Illustrative demo with a fictional business. The Receptionist is a founder-configured pilot; features vary by plan."
-    },
     "missedCall": {
       "playerTitle": "TradeCatch missed-call demo",
       "transcript": "You're working. A customer calls. You miss it. And that customer might already be calling your competitor. With TradeCatch, an eligible missed call triggers a text back under your company's name, so you reconnect before the opportunity disappears. TradeCatch captures the conversation, organizes the lead, and keeps you informed, all in one workspace. Sent a quote and heard nothing back? TradeCatch follows up automatically, and a reply stops the sequence. Less chasing. More opportunities. TradeCatch: every call counts. Illustrative demo with a fictional business. Missed-call recovery runs as a controlled pilot."
@@ -2354,8 +2349,8 @@
         "message_taken": "Message taken",
         "appointment_requested": "Appointment requested",
         "appointment_booked": "Appointment booked",
-        "transferred": "Transferred",
-        "emergency_transferred": "Emergency transferred",
+        "transferred": "Passed to you",
+        "emergency_transferred": "Emergency call",
         "faq_answered": "Question answered",
         "voicemail": "Voicemail",
         "caller_hung_up": "Caller hung up",
@@ -2994,7 +2989,7 @@
         "appointments": "Appointments",
         "replies": "Customer replies, including Gmail",
         "quote_accepted": "Accepted quotes",
-        "transfer_failed": "Failed transfers",
+        "transfer_failed": "Calls not answered on your phone",
         "automation_failures": "Automation problems",
         "daily_summary": "Where to send the daily summary",
         "outages": "Receptionist outages",
@@ -3537,21 +3532,12 @@
       "personalityHelp": "Optional, e.g. warm, brief and professional. Only used when the advanced conversation mode is enabled.",
       "facts": "Business facts",
       "factsHelp": "Services, service area, minimum job size, anything a caller may ask. It will not invent anything that is not here or in the FAQ.",
-      "routingTitle": "Departments and people",
-      "routingIntro": "When a caller asks for one of these during business hours, the call is transferred.",
-      "deptName": "Name",
-      "deptPhone": "Phone",
-      "deptKeywords": "Words callers use (comma-separated)",
-      "addDept": "Add a department",
       "faqTitle": "Answers to common questions",
       "faqIntro": "The receptionist answers only from these approved answers.",
       "faqKeywords": "Trigger words (comma-separated)",
       "faqAnswerFr": "Answer (French)",
       "faqAnswerEn": "Answer (English)",
       "addFaq": "Add a question",
-      "emergencyTitle": "Emergency and fallback lines",
-      "emergencyIntro": "A gas smell, fire, flooding or electrical hazard is always bridged to the emergency line, even after hours. The fallback line takes over if something goes wrong.",
-      "emergencyPhone": "Emergency (on-call) line",
       "fallbackPhone": "Fallback line",
       "linesBlank": "Blank = your technician / owner from your account.",
       "notifyTitle": "Call summaries",
@@ -3603,12 +3589,6 @@
       "promptPreviewTimezone": "your account timezone",
       "promptSafety": "Safety limits are enforced by the phone system whatever is written here: emergencies, no invented prices or times, and no booking confirmation before a time is really reserved. These instructions apply when the receptionist uses an AI model; without one it follows its built-in script.",
       "faqQuestion": "Question",
-      "transferTitle": "Call transfers & human escalation",
-      "transferIntro": "Authorized numbers and what happens if nobody answers.",
-      "primaryTransfer": "Primary transfer number",
-      "secondaryTransfer": "Secondary transfer number",
-      "transferTimeout": "Transfer timeout (seconds)",
-      "failedTransfer": "If transfer fails",
       "appointmentTitle": "Appointment management",
       "appointmentIntro": "Whether the receptionist books during the call. It only offers times your calendar has open.",
       "duration": "Duration (minutes)",
@@ -3630,7 +3610,6 @@
         "calls": "Calls handled",
         "appointments": "Appointments booked",
         "appointmentsRequested": "Appointment requests",
-        "transfers": "Transfers",
         "lastActivity": "Last activity",
         "mode": "Call mode"
       },
@@ -3667,11 +3646,6 @@
         "normal": "Normal",
         "fast": "Fast"
       },
-      "failed": {
-        "take_message": "Take a message",
-        "urgent_lead": "Create urgent lead",
-        "voicemail": "Voicemail"
-      },
       "test": {
         "title": "Test Receptionist",
         "badge": "Simulated conversation. No real calls, SMS, or email.",
@@ -3699,10 +3673,8 @@
         "duration": "Duration",
         "outcome": "Outcome",
         "urgency": "Urgency",
-        "transfer": "Transfer",
         "yes": "Yes"
       },
-      "plusOnlyTransfer": "Calls are not transferred. The receptionist takes the details and sends them to your team.",
       "plusOnlyBooking": "Booking a time during the call comes with Professional. On Essential, the receptionist captures the preferred times and your team confirms them.",
       "notifySmsEnabled": "Text me call summaries",
       "notifyEmailEnabled": "Email me call summaries",
@@ -3715,7 +3687,7 @@
         "faqAnswers": "Question {n}: write the answer in both French and English.",
         "faqKeywords": "Question {n}: each trigger word needs 2 to 40 characters, with 8 words at most.",
         "faqQuestion": "Question {n}: the question is too long (200 characters at most).",
-        "transferLoop": "A transfer number cannot be the number your receptionist answers.",
+        "transferLoop": "A saved phone number cannot be the number your receptionist answers.",
         "duplicateDepartment": "Two departments have the same name. Give each one a different name.",
         "notifySms": "The number for text summaries is not valid. Write it in international form, for example +14385551234.",
         "notifyEmail": "The email address for summaries is not valid.",
@@ -3763,7 +3735,7 @@
         "missed_call": "Missed call (contractor phone not answered)",
         "caller_hangup": "Caller hangs up",
         "receptionist_response": "Receptionist answers a question",
-        "routing_failure": "Routing failure (ring or transfer fails)",
+        "routing_failure": "Routing failure (your phone does not answer)",
         "transfer_request": "Caller asks for a person",
         "appointment_request": "Appointment request"
       },
@@ -3788,7 +3760,7 @@
         "ai": "The receptionist answers right away.",
         "reject": "The call would be rejected. Check AI Call Handling.",
         "afterHours": "It is currently outside business hours.",
-        "limitedByPlan": "Your settings ring the contractor’s phone first, but your plan does not include live call transfer, so the receptionist answers right away, in a real call as well. Upgrade the plan to have your phone ring first."
+        "limitedByPlan": "Your settings ring the contractor’s phone first, but your plan does not ring your phone first with this older setting, so the receptionist answers right away, in a real call as well. Choose a mode again in AI Call Handling, or upgrade the plan."
       },
       "expected": {
         "title": "What you should hear",
@@ -3836,7 +3808,7 @@
       "simulatedBadge": "Simulation",
       "status": {
         "completed": "Completed",
-        "transferred": "Transferred to a person",
+        "transferred": "Answered on your phone",
         "caller_hung_up": "Caller hung up",
         "voicemail": "Voicemail",
         "failed": "Failed"
@@ -3877,8 +3849,8 @@
         "missed": "Not answered",
         "ai_started": "Receptionist answers",
         "ai_turn": "Conversation turn",
-        "transfer_attempt": "Transfer attempted",
-        "transfer_result": "Transfer result",
+        "transfer_attempt": "Ringing your phone",
+        "transfer_result": "Ring result",
         "status": "Call status",
         "relay_ended": "Voice session ended",
         "finalized": "Call recorded",
@@ -3887,7 +3859,7 @@
       "notes": {
         "voice_engine_conversation_relay": "This line uses the streaming voice engine on real calls. The simulation runs the built-in rules receptionist, so wording can differ.",
         "voice_engine_livekit": "This line uses the voice agent on real calls. The simulation runs the built-in rules receptionist, so wording can differ.",
-        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not include live call transfer, so the receptionist answered right away. A real call behaves the same way."
+        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not ring your phone first with this older setting, so the receptionist answered right away. A real call behaves the same way."
       },
       "errors": {
         "receptionist_not_activated": "The receptionist is not activated, so real calls would not reach it. Activate it in Receptionist settings.",
@@ -3898,8 +3870,8 @@
         "routing_rejected": "The saved routing rejects this call: AI answering is off and no phone is set to ring. Turn AI answering on or add a phone to ring.",
         "language_not_enabled": "The receptionist is not set up for that language. Pick one of its enabled languages.",
         "scenario_not_applicable": "This scenario needs the contractor’s phone to ring first, but calls currently go straight to the receptionist. Choose “Contractor phone rings first” in AI Call Handling.",
-        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not include live call transfer, so a call goes straight to the receptionist and a missed call cannot be shown. Upgrade the plan, or run another scenario.",
-        "no_transfer_destination": "No phone is available to transfer a call to (no transfer number, no live transfer on your plan, or outside transfer hours). Add one in Transfer settings.",
+        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not ring your phone first with this older setting, so a call goes straight to the receptionist and a missed call cannot be shown. Choose a mode again in AI Call Handling, or run another scenario.",
+        "no_transfer_destination": "This scenario cannot be shown with your current settings. Run another scenario.",
         "voice_engine_not_simulatable": "Calls to this business are handed to the voice agent, which a simulation cannot run. Use the live test instead.",
         "test_caller_is_personal_contact": "The simulated caller number is in your personal contacts list, so it would not reach the receptionist.",
         "persistence_failed": "The simulation ran but could not be saved, so it is not shown. Try again in a moment.",
@@ -4135,7 +4107,7 @@
         "livekit_handoff_not_configured": "The advanced voice is not connected for this routing; the standard voice answers instead.",
         "missing_forwarding_phone": "Add the business number your carrier forwards from.",
         "carrier_forwarding_unverifiable": "With carrier forwarding, your carrier decides which calls reach TradeCatch. Changing this setting does not change your carrier's forwarding.",
-        "transfer_target_is_forwarding_phone": "A transfer number is the phone that forwards to TradeCatch. It is skipped, because the call would loop back.",
+        "transfer_target_is_forwarding_phone": "A saved phone number is the phone that forwards to TradeCatch. It is skipped, because the call would loop back.",
         "no_test_call_yet": "No test call has confirmed this setup yet.",
         "test_call_took_other_path": "The last test call did not take the expected route."
       },
@@ -4184,14 +4156,11 @@
         "policy": "When they call",
         "policies": {
           "message": "Play a short message, then end the call",
-          "transfer": "Ring another phone I choose",
           "end": "End the call"
         },
         "messageFr": "Message in French",
         "messageEn": "Message in English",
         "messagePlaceholder": "Leave empty for the default message.",
-        "transferTo": "Phone to ring",
-        "transferHelp": "Must not be your TradeCatch number or a phone that forwards to it.",
         "unknownPolicy": "When the caller hides their number",
         "unknownPolicies": {
           "ai": "Answer normally",
@@ -4356,7 +4325,7 @@
       "agentLabel": "Receptionist",
       "callerLabel": "You",
       "systemLabel": "Demo",
-      "afterHoursNote": "Outside business hours the receptionist takes a message for a callback. A gas smell or fire is flagged as urgent and the caller is told to dial 9-1-1. Calls are never transferred.",
+      "afterHoursNote": "Outside business hours the receptionist takes a message for a callback. A gas smell or fire is flagged as urgent and the caller is told to dial 9-1-1.",
       "ended": "The call has ended.",
       "restart": "Start another call",
       "error": "The demo is unavailable right now. Please try again in a moment.",
@@ -4456,7 +4425,7 @@
         },
         {
           "title": "An urgent call",
-          "body": "It tells the caller to dial 9-1-1 if anyone is in danger, flags the call as urgent and alerts you first. It never transfers the call."
+          "body": "It tells the caller to dial 9-1-1 if anyone is in danger, flags the call as urgent and alerts you first."
         }
       ],
       "outcomeLabel": "Every path ends the same way",
@@ -4548,7 +4517,7 @@
         "You are alerted first",
         "Details and conversation saved"
       ],
-      "note": "TradeCatch is not an emergency dispatch service and does not transfer calls. Safety decisions and licensed work stay with your team and the emergency services."
+      "note": "TradeCatch is not an emergency dispatch service. Safety decisions and licensed work stay with your team and the emergency services."
     },
     "summary": {
       "eyebrow": "After the call",
@@ -5470,7 +5439,6 @@
       "answering": "Your receptionist is picking up",
       "answered": "Answered automatically",
       "onCall": "Receptionist on the line",
-      "onHold": "On hold",
       "callEnded": "Call ended",
       "speakerAgent": "Receptionist",
       "speakerCaller": "Customer",
@@ -5519,16 +5487,6 @@
       "callbackTopic": "About the price",
       "callbackNumber": "Callback on this number",
       "callbackFlag": "Added to the call summary",
-      "transfer": {
-        "line": "Of course. Please hold while I reach them.",
-        "title": "Reaching you",
-        "done": "Connected to you",
-        "ringing": "Calling your phone, customer on hold",
-        "briefing": "Briefing you before connecting",
-        "connected": "You accepted, call connected",
-        "summary": "When the customer asks for the owner, it rings you, briefs you while they hold and connects the call once you accept.",
-        "next": "Connected to you during the call"
-      },
       "notifyApp": "TradeCatch",
       "notifyNow": "now",
       "notifyTitle": "New call summary",
