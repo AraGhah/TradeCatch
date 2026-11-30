@@ -11,6 +11,8 @@ exact text*, with the language each line must be spoken in.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import Any, Mapping
 
 from persona import receptionist_name
@@ -125,6 +127,60 @@ def spoken_ask(text: str | None) -> bool:
     return any(marker in lowered for marker in ASK_MARKERS)
 
 
+# Words a caller uses to name a language, accents and case folded away. A request
+# for another language names it ("in English please", "parlez-vous anglais?").
+_LANGUAGE_NAMES_SPOKEN = {
+    "en": ("english", "anglais"),
+    "fr": ("french", "francais"),
+}
+# Short, frequent words that tell French from English in a sentence the agent said.
+_FR_WORDS = frozenset(
+    "le la les des du un une est et vous votre vos je nous notre pour avec que qui "
+    "pas ne dans sur au aux ce cette ces il elle sont merci bonjour oui non mais "
+    "ou quel quelle quand comment pouvez peux puis tres bien aussi chez avez "
+    "etes sera serait voici".split()
+)
+_EN_WORDS = frozenset(
+    "the a an is are you your we our i my for with that this what which when how "
+    "can could will would to and it of have has be do does please thank thanks "
+    "hello yes no but or there here at in from just get".split()
+)
+# A reply needs this many telltale words, and twice as many as the other language's,
+# before it counts as spoken in one language. "OK", names and addresses count for nothing.
+_REPLY_MIN_HITS = 3
+
+
+def _fold(text: str) -> str:
+    folded = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in folded if not unicodedata.combining(c))
+
+
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[a-z]+", _fold(text).replace("'", " ").replace("’", " "))
+
+
+def languages_named(text: str | None) -> set[str]:
+    """The languages a sentence names ("anglais", "French"...)."""
+    words = set(_tokens(text or ""))
+    return {code for code, names in _LANGUAGE_NAMES_SPOKEN.items() if words & set(names)}
+
+
+def reply_language(text: str | None) -> str | None:
+    """"fr" or "en" when a sentence the agent said is plainly in that language, else
+    None (too short, mixed, or only names and numbers)."""
+    raw = text or ""
+    tokens = _tokens(raw)
+    fr = sum(1 for t in tokens if t in _FR_WORDS)
+    en = sum(1 for t in tokens if t in _EN_WORDS)
+    # Accented letters are French evidence the word lists cannot see.
+    fr += min(2, len(re.findall(r"[éèêàçùûôîï]", raw.lower())))
+    if fr >= _REPLY_MIN_HITS and fr >= 2 * max(en, 1):
+        return "fr"
+    if en >= _REPLY_MIN_HITS and en >= 2 * max(fr, 1):
+        return "en"
+    return None
+
+
 def language_directive(language: str | None, *, detecting: bool = True) -> str:
     """Appended to the business instructions; replaced when the language changes.
 
@@ -147,8 +203,11 @@ def language_directive(language: str | None, *, detecting: bool = True) -> str:
     return (
         "# LANGUAGE OF THIS CALL\n"
         f"The call is in {name}. This current selection overrides any starting language "
-        f"in the business prompt. Speak only {name}. "
+        f"in the business prompt. Speak only {name}, in every reply, including after a "
+        "tool result, a pause or a hard question. "
         "Do not switch because of an accent, a borrowed word or a name. "
+        "Speech recognition sometimes writes one of the caller's sentences in the wrong "
+        "language: that alone is not the caller changing language. "
         + _tool_rule(detecting)
         + "If the caller speaks a language this line does not offer, say in French and in "
         "English that you can help in either, and ask which they prefer. "
@@ -179,6 +238,17 @@ def language_update(language: str) -> str:
         "earlier language update and any starting language in the business prompt. "
         f"From now on speak only {name}, in every reply, including the business details "
         "you read from your instructions. Do not greet again."
+    )
+
+
+def language_drift_update(language: str) -> str:
+    """A standing rule added when the voice model answered in the wrong language."""
+    name = LANGUAGE_NAMES.get(language, language)
+    return (
+        "# LANGUAGE CORRECTION\n"
+        f"Your last reply was not in {name}, but the call is in {name} and the caller "
+        f"has not asked to change. Speak only {name} from your next reply on. Do not "
+        "apologise for it or mention languages; just carry on with the conversation."
     )
 
 
