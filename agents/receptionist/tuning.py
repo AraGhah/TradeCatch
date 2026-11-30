@@ -1,7 +1,8 @@
 """Turn-taking and voice settings read from the environment (pure, no LiveKit imports).
 
 Nothing here changes LiveKit's own defaults unless the operator sets a variable,
-so a deployment behaves exactly as tested until someone deliberately tunes it.
+except the phone-line interruption defaults of the ElevenLabs pipeline
+(`cascade_turn_handling`), which keep line echo and noise from cutting the voice off.
 Values are clamped to sane ranges: a typo must not make the line cut callers off
 or wait half a minute before answering.
 
@@ -14,6 +15,8 @@ or wait half a minute before answering.
   AGENT_INTERRUPTION_MIN_DURATION   seconds of speech that count as an interruption (0.1-2)
   AGENT_INTERRUPTION_MIN_WORDS      words that count as an interruption (0-5)
   AGENT_PREEMPTIVE_GENERATION       "true"/"false": start replying before the turn ends
+  AGENT_HANG_UP_TAIL_SECONDS        line kept open after the goodbye has played (0-3,
+                                    default 0.9) so its last words reach the phone
   AGENT_DELEGATION_REASONING        gpt-live backend reasoning effort before a tool call
                                     ("minimal", "low", "medium", "high"; default "low";
                                     "default" leaves it to the service)
@@ -157,4 +160,44 @@ def turn_handling_from_env(env: Mapping[str, str]) -> dict[str, Any]:
     preemptive = _flag(env, "AGENT_PREEMPTIVE_GENERATION")
     if preemptive is not None:
         options["preemptive_generation"] = {"enabled": preemptive}
+    return options
+
+
+# On a phone line the receptionist hears a lot that is not the caller talking to her:
+# her own voice coming back through the handset, a cough, a truck, a "mm-hm". With
+# LiveKit's defaults half a second of any of that stops her mid-sentence, and when
+# speech recognition turns the noise into a word the sentence is dropped for good.
+# These defaults ask for two real words before she yields, and resume her sentence
+# quickly when the "interruption" turns out to be nothing. A caller who actually
+# speaks over her still stops her. Any AGENT_INTERRUPTION_* variable overrides them.
+PHONE_LINE_INTERRUPTION: dict[str, Any] = {
+    "min_duration": 0.6,
+    "min_words": 2,
+    "resume_false_interruption": True,
+    "false_interruption_timeout": 1.5,
+}
+
+
+DEFAULT_HANG_UP_TAIL = 0.9
+
+
+def hang_up_tail_seconds(env: Mapping[str, str]) -> float:
+    """How long the line stays open after the last word has left the agent
+    (AGENT_HANG_UP_TAIL_SECONDS, 0-3). The audio still has LiveKit, the SIP trunk and
+    the carrier's buffers to cross; hanging up at once clips the end of the goodbye."""
+    value = _number(env, "AGENT_HANG_UP_TAIL_SECONDS", 0.0, 3.0)
+    return DEFAULT_HANG_UP_TAIL if value is None else value
+
+
+def cascade_turn_handling(turn_handling: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Turn handling for the ElevenLabs pipeline: the operator's settings on top of the
+    phone-line interruption defaults. Word counting needs speech-to-text, which only
+    this pipeline has, so the realtime voice never gets these."""
+    options = dict(turn_handling or {})
+    interruption = dict(PHONE_LINE_INTERRUPTION)
+    interruption.update(options.get("interruption") or {})
+    if interruption.get("enabled") is False:
+        # Interruptions switched off: nothing to gate.
+        interruption = {"enabled": False}
+    options["interruption"] = interruption
     return options

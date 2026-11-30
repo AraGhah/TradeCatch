@@ -38,9 +38,17 @@ TradeCatch (`/app/receptionist`, or `/admin/businesses/<id>`), not in this folde
    * the first clear sentence (3+ words, confidence 0.6+) sets the language, in French
      (`fr`, `fr-CA`) or English; one or two short words ("allô", "hello") only count if
      two of them agree;
-   * once set, the other language must be spoken in two clear sentences in a row (three
-     right after the caller asked for a language out loud), or in one long confident one
-     (8+ words, confidence 0.85+); a borrowed word, a name or a short reply never flips the call;
+   * once set, the other language must be spoken in two substantial sentences in a row
+     (4+ words, confidence 0.75+; three right after the caller asked for a language out
+     loud). One sentence never flips the call, however long: on a phone line the
+     recogniser sometimes labels a whole French sentence as English. A borrowed word, a
+     name or a short reply never counts;
+   * the voice model may call `set_language` only when the caller named that language in
+     their last two turns or is already speaking it; otherwise the tool refuses and tells
+     it to keep the current language;
+   * every reply is checked: an English reply on a French call (or the reverse) adds a
+     standing `LANGUAGE CORRECTION` rule at once (at most every 15 s), unless the caller
+     just asked for that language, in which case the call switches;
    * if two utterances do not settle it, the agent asks once, in both languages:
      "Français ou anglais? French or English?". The caller's next answer decides, however
      short. If that does not settle it either, the call stays in the line's start language;
@@ -207,7 +215,13 @@ Everything else is optional tuning — see `.env.example` for the full list with
 ranges: `AGENT_VOICE`, `AGENT_REALTIME_MODEL`, `AGENT_ENDPOINTING_MODE`,
 `AGENT_MIN_ENDPOINTING_DELAY`, `AGENT_MAX_ENDPOINTING_DELAY`, `AGENT_INTERRUPTIONS`,
 `AGENT_INTERRUPTION_MIN_DURATION`, `AGENT_INTERRUPTION_MIN_WORDS`,
-`AGENT_PREEMPTIVE_GENERATION`, and `AGENT_{CONFIG,AVAILABILITY,BOOK}_TIMEOUT_SECONDS`.
+`AGENT_PREEMPTIVE_GENERATION`, `AGENT_HANG_UP_TAIL_SECONDS` (default 0.9: the line stays
+open that long after the goodbye has left the agent, so its last words reach the phone),
+and `AGENT_{CONFIG,AVAILABILITY,BOOK}_TIMEOUT_SECONDS`.
+ElevenLabs-voice calls default to phone-line interruption settings (two words and 0.6 s of
+speech before the voice yields, quick resume after a false interruption); any
+`AGENT_INTERRUPTION_*` variable overrides them. The voice streams 24 kHz PCM and is told the
+call's language once it is known, so the owner's clone pronounces French as French.
 The standard gpt-live voice takes its own turns, so the endpointing, interruption and
 preemptive settings only affect ElevenLabs-voice calls (cloned, or `AGENT_STANDARD_VOICE=elevenlabs`).
 For gpt-live, `AGENT_DELEGATION_REASONING` and `AGENT_DELEGATION_VERBOSITY` set how hard the

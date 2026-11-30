@@ -2,6 +2,10 @@ import unittest
 
 from routing import call_id_from_room, caller_number
 from tuning import (
+    DEFAULT_HANG_UP_TAIL,
+    PHONE_LINE_INTERRUPTION,
+    cascade_turn_handling,
+    hang_up_tail_seconds,
     DEFAULT_MODEL,
     DEFAULT_VOICE,
     DEFAULT_VOICE_FEMALE,
@@ -11,6 +15,39 @@ from tuning import (
     turn_handling_from_env,
     voice_settings,
 )
+
+
+class PhoneLineTests(unittest.TestCase):
+    def test_the_cascade_waits_for_two_real_words_before_yielding(self):
+        options = cascade_turn_handling({})
+        self.assertEqual(options["interruption"]["min_words"], 2)
+        self.assertGreaterEqual(options["interruption"]["min_duration"], 0.5)
+        self.assertTrue(options["interruption"]["resume_false_interruption"])
+        self.assertEqual(options["interruption"], PHONE_LINE_INTERRUPTION)
+        self.assertEqual(cascade_turn_handling(None), options)
+
+    def test_operator_settings_win_and_the_rest_is_kept(self):
+        env = {"AGENT_INTERRUPTION_MIN_WORDS": "0", "AGENT_MIN_ENDPOINTING_DELAY": "0.4"}
+        options = cascade_turn_handling(turn_handling_from_env(env))
+        self.assertEqual(options["interruption"]["min_words"], 0)
+        self.assertEqual(options["interruption"]["min_duration"], 0.6)
+        self.assertEqual(options["endpointing"], {"min_delay": 0.4})
+
+    def test_interruptions_switched_off_stay_off(self):
+        options = cascade_turn_handling(turn_handling_from_env({"AGENT_INTERRUPTIONS": "false"}))
+        self.assertEqual(options["interruption"], {"enabled": False})
+
+    def test_the_input_is_not_modified(self):
+        given = {"interruption": {"min_duration": 0.3}}
+        cascade_turn_handling(given)
+        self.assertEqual(given, {"interruption": {"min_duration": 0.3}})
+
+    def test_the_line_stays_open_briefly_after_the_goodbye(self):
+        self.assertEqual(hang_up_tail_seconds({}), DEFAULT_HANG_UP_TAIL)
+        self.assertGreater(DEFAULT_HANG_UP_TAIL, 0.5)
+        self.assertEqual(hang_up_tail_seconds({"AGENT_HANG_UP_TAIL_SECONDS": "0"}), 0.0)
+        self.assertEqual(hang_up_tail_seconds({"AGENT_HANG_UP_TAIL_SECONDS": "30"}), 3.0)
+        self.assertEqual(hang_up_tail_seconds({"AGENT_HANG_UP_TAIL_SECONDS": "soon"}), DEFAULT_HANG_UP_TAIL)
 
 
 class TurnHandlingTests(unittest.TestCase):
