@@ -16,6 +16,10 @@ import {
 } from "../../src/product/receptionist/runtime";
 import type { ReceptionistConfig } from "../../src/product/receptionist/types";
 
+// These suites save transfer and emergency numbers on Professional, which
+// only includes live transfer once it is launched.
+process.env.LAUNCH_ENABLE_CALL_TRANSFER = "1";
+
 /**
  * Every setting an owner edits on the receptionist page must change what the
  * voice agent receives (or what the server does on the call). These cases were
@@ -120,6 +124,7 @@ describe("saving does not undo another page's settings", () => {
       organizationId: ORG,
       client,
       role: "owner",
+      plan: "professional",
       userEmail: "owner@example.com",
       body: {
         fallbackTransferE164: "+14389957350",
@@ -156,6 +161,7 @@ describe("saving does not undo another page's settings", () => {
       organizationId: ORG,
       client,
       role: "owner",
+      plan: "professional",
       userEmail: "owner@example.com",
       body: {
         transferSettings: { ...TRANSFER, transferHours: "business_hours" },
@@ -187,7 +193,7 @@ describe("saving does not undo another page's settings", () => {
         refresh: async () => {},
       },
       {
-        organization: { id: ORG, missedCallClientId: client.id },
+        organization: { id: ORG, missedCallClientId: client.id, plan: "professional" },
         role: "owner",
         userEmail: "owner@example.com",
         body: { receptionistName: "Camille", knowledge: { companyName: "Nord Plomberie" } },

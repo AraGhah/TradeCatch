@@ -41,7 +41,7 @@ function harness(opts: { answeringAfterRefresh?: boolean } = {}) {
     // Deactivation must never need these; they fail loudly if it does.
     getOrganization: async () => {
       calls.push("getOrganization");
-      return { id: ORG, missedCallClientId: client.id };
+      return { id: ORG, missedCallClientId: client.id, plan: "professional" as const };
     },
     getClient: async () => {
       calls.push("getClient");
@@ -157,7 +157,7 @@ describe("owner switches the receptionist off", () => {
     const again = await ownerToggleActivation(
       {
         profiles: h.profiles,
-        getOrganization: async () => ({ id: ORG, missedCallClientId: client.id }),
+        getOrganization: async () => ({ id: ORG, missedCallClientId: client.id, plan: "professional" as const }),
         getClient: async () => client,
         refresh: async () => undefined,
         isAnswering: () => true,
