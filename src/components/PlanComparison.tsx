@@ -58,7 +58,9 @@ export function PlanComparison({ data }: { data: PlanComparisonData }) {
               <th
                 key={column}
                 scope="col"
-                className={`w-[52px] py-3 pl-1 text-center align-bottom font-heading text-[11.5px] leading-[1.25] font-bold tracking-[-0.01em] break-words sm:w-[110px] sm:text-[14px] ${
+                // 68px fits "Professional" on one line at 11.5px (it needs
+                // ~65px with the padding); at 52px it broke as "Profession/al".
+                className={`w-[68px] py-3 pl-1 text-center align-bottom font-heading text-[11.5px] leading-[1.25] font-bold tracking-[-0.01em] break-words sm:w-[110px] sm:text-[14px] ${
                   i === data.columns.length - 1 ? "text-ember-text" : "text-heading"
                 }`}
               >

@@ -146,7 +146,9 @@ export default async function PricingPage({
       footnote: (
         <a
           href="#website-service"
-          className="underline decoration-1 underline-offset-[3px] transition-colors hover:text-heading"
+          // Vertical padding on an inline link widens the tap area without
+          // moving the text around it.
+          className="py-3.5 underline decoration-1 underline-offset-[3px] transition-colors hover:text-heading"
         >
           {t("websiteMention")}
         </a>
