@@ -41,6 +41,12 @@ export type VoiceProvider = {
     description: string;
     labels: Record<string, string>;
     sample: SampleFile;
+    /**
+     * Let the provider isolate the voice from room noise before cloning. A clone
+     * reproduces everything in its sample, hum and echo included, so a cleaner
+     * sample is a cleaner voice on every call. Defaults to true.
+     */
+    removeBackgroundNoise?: boolean;
   }): Promise<{ voiceId: string }>;
   /** Idempotent: a voice that is already gone counts as deleted. */
   deleteVoice(voiceId: string): Promise<void>;
@@ -48,6 +54,8 @@ export type VoiceProvider = {
     voiceId: string;
     text: string;
     model?: TtsModel;
+    /** Pronounce the text as this language (and normalize numbers and times for it). */
+    language?: "en" | "fr";
   }): Promise<{ audio: Uint8Array; contentType: string }>;
   transcribe(sample: SampleFile): Promise<{ text: string }>;
 };
@@ -125,11 +133,12 @@ export function createElevenLabsClient(options: ElevenLabsOptions): VoiceProvide
   }
 
   return {
-    async createVoice({ name, description, labels, sample }) {
+    async createVoice({ name, description, labels, sample, removeBackgroundNoise = true }) {
       const form = new FormData();
       form.append("name", name);
       form.append("description", description);
       form.append("labels", JSON.stringify(labels));
+      form.append("remove_background_noise", removeBackgroundNoise ? "true" : "false");
       sampleForm(sample, "files", form);
       const response = await call("/v1/voices/add", { method: "POST", body: form });
       const data = (await response.json().catch(() => null)) as {
@@ -151,13 +160,17 @@ export function createElevenLabsClient(options: ElevenLabsOptions): VoiceProvide
       }
     },
 
-    async synthesize({ voiceId, text, model = DEFAULT_TTS_MODEL }) {
+    async synthesize({ voiceId, text, model = DEFAULT_TTS_MODEL, language }) {
       const response = await call(
         `/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_64`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "audio/mpeg" },
-          body: JSON.stringify({ text, model_id: model }),
+          body: JSON.stringify({
+            text,
+            model_id: model,
+            ...(language ? { language_code: language } : {}),
+          }),
         },
       );
       const audio = new Uint8Array(await response.arrayBuffer());

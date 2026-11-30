@@ -28,7 +28,10 @@ import {
 } from "../../src/product/receptionist/custom-voice/elevenlabs";
 import {
   CONSENT_STATEMENT_VERSION,
+  MAX_SAMPLE_BYTES,
   MIN_SAMPLE_BYTES,
+  SAMPLE_CAPTURE_BITS_PER_SECOND,
+  SAMPLE_CAPTURE_CONSTRAINTS,
   emptyVoiceRecord,
 } from "../../src/product/receptionist/custom-voice/model";
 import { createPostgresVoiceStore } from "../../src/product/receptionist/custom-voice/postgres-store";
@@ -211,6 +214,40 @@ describe("ElevenLabs client", () => {
     assert.equal((calls[0]!.init.headers as Record<string, string>)["xi-api-key"], "xi-secret");
   });
 
+  it("asks the provider to isolate the voice from room noise before cloning", async () => {
+    const { calls, fetchImpl } = recorder(
+      () => new Response(JSON.stringify({ voice_id: "abcDEF1234567890" }), { status: 200 }),
+    );
+    const client = createElevenLabsClient({ apiKey: "k", fetchImpl });
+    await client.createVoice({ name: "n", description: "d", labels: { language: "fr" }, sample });
+    const form = calls[0]!.init.body as FormData;
+    assert.equal(form.get("remove_background_noise"), "true");
+    assert.equal(form.get("labels"), JSON.stringify({ language: "fr" }));
+
+    await client.createVoice({
+      name: "n",
+      description: "d",
+      labels: {},
+      sample,
+      removeBackgroundNoise: false,
+    });
+    assert.equal((calls[1]!.init.body as FormData).get("remove_background_noise"), "false");
+  });
+
+  it("pins the preview pronunciation to the language asked for", async () => {
+    const { calls, fetchImpl } = recorder(
+      () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }),
+    );
+    const client = createElevenLabsClient({ apiKey: "k", fetchImpl });
+    await client.synthesize({ voiceId: "abcDEF1234567890", text: "Bonjour", language: "fr" });
+    await client.synthesize({ voiceId: "abcDEF1234567890", text: "Hi" });
+    const first = JSON.parse(calls[0]!.init.body as string);
+    const second = JSON.parse(calls[1]!.init.body as string);
+    assert.equal(first.language_code, "fr");
+    assert.equal(first.model_id, "eleven_flash_v2_5");
+    assert.equal("language_code" in second, false);
+  });
+
   it("treats an already-deleted voice as deleted, but surfaces other failures", async () => {
     const gone = createElevenLabsClient({
       apiKey: "k",
@@ -287,6 +324,8 @@ type FakeProvider = VoiceProvider & {
   deleted: string[];
   failNext: Partial<Record<"transcribe" | "createVoice" | "deleteVoice" | "synthesize", boolean>>;
   transcript: string;
+  createInputs: Parameters<VoiceProvider["createVoice"]>[0][];
+  synthesizeInputs: Parameters<VoiceProvider["synthesize"]>[0][];
 };
 
 function fakeProvider(transcript = ""): FakeProvider {
@@ -296,7 +335,10 @@ function fakeProvider(transcript = ""): FakeProvider {
     deleted: [],
     failNext: {},
     transcript,
-    async createVoice() {
+    createInputs: [],
+    synthesizeInputs: [],
+    async createVoice(input) {
+      p.createInputs.push(input);
       if (p.failNext.createVoice) throw new ProviderError("unavailable");
       counter += 1;
       const voiceId = `voiceAbc${String(counter).padStart(8, "0")}`;
@@ -307,7 +349,8 @@ function fakeProvider(transcript = ""): FakeProvider {
       if (p.failNext.deleteVoice) throw new ProviderError("unavailable");
       p.deleted.push(voiceId);
     },
-    async synthesize() {
+    async synthesize(input) {
+      p.synthesizeInputs.push(input);
       if (p.failNext.synthesize) throw new ProviderError("unavailable");
       return { audio: new Uint8Array([1, 2, 3]), contentType: "audio/mpeg" };
     },
@@ -621,6 +664,25 @@ describe("custom voice service — preview and activation", () => {
     const ctx = setup();
     assert.deepEqual(await ctx.service.setMode(plus, "custom"), { ok: false, error: "no_voice" });
     assert.deepEqual(await ctx.service.preview(plus, "en"), { ok: false, error: "no_voice" });
+  });
+
+  it("clones a cleaned sample labelled with the language the owner read in", async () => {
+    const ctx = setup();
+    assert.ok((await cloneOk(ctx, plus, "fr")).ok);
+    const input = ctx.provider!.createInputs[0]!;
+    assert.equal(input.removeBackgroundNoise, true);
+    assert.deepEqual(input.labels, { source: "tradecatch", language: "fr" });
+  });
+
+  it("the preview is pronounced in the language the owner is looking at", async () => {
+    const ctx = setup();
+    assert.ok((await cloneOk(ctx)).ok);
+    await ctx.service.preview(plus, "fr");
+    await ctx.service.preview(plus, "en");
+    assert.deepEqual(
+      ctx.provider!.synthesizeInputs.map((i) => i.language),
+      ["fr", "en"],
+    );
   });
 
   it("a failed preview does not count as previewed", async () => {
@@ -1014,5 +1076,19 @@ describe("custom voice Postgres store", () => {
     assert.equal(got.providerVoiceId, null);
     assert.equal(got.version, 2);
     assert.equal(got.createdAt, "2026-11-01T12:00:00.000Z");
+  });
+});
+
+describe("custom voice sample capture", () => {
+  it("records the microphone as it is: no call processing for the clone to copy", () => {
+    assert.equal(SAMPLE_CAPTURE_CONSTRAINTS.noiseSuppression, false);
+    assert.equal(SAMPLE_CAPTURE_CONSTRAINTS.echoCancellation, false);
+    assert.equal(SAMPLE_CAPTURE_CONSTRAINTS.autoGainControl, false);
+    assert.equal(SAMPLE_CAPTURE_CONSTRAINTS.channelCount, 1);
+  });
+
+  it("the longest recording at that bitrate still fits the upload limit", () => {
+    const longestSeconds = 180; // VoiceRecorder MAX_SECONDS
+    assert.ok((SAMPLE_CAPTURE_BITS_PER_SECOND / 8) * longestSeconds < MAX_SAMPLE_BYTES);
   });
 });
