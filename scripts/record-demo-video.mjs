@@ -1,7 +1,7 @@
 /**
  * Records /demo-video to a downloadable MP4 with narration + a subtle music bed.
  *
- * Usage: node scripts/record-demo-video.mjs <platform|missed-call> [en|fr] [baseUrl] [--publish]
+ * Usage: node scripts/record-demo-video.mjs missed-call [en|fr] [baseUrl] [--publish]
  *
  * The page is loaded with ?record=1&voice=0, which renders the demo with no
  * player chrome and no in-page audio. Narration is muxed afterwards from the
@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 
 const positional = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const publish = process.argv.includes("--publish");
-const cut = positional[0] === "missed-call" ? "missed-call" : "platform";
+const cut = "missed-call";
 const locale = (positional[1] || "en").toLowerCase() === "fr" ? "fr" : "en";
 const baseUrl = positional[2] || "http://localhost:3003";
 const pagePath = `${locale === "fr" ? "/fr" : ""}/demo-video?record=1&voice=0&cut=${cut}`;

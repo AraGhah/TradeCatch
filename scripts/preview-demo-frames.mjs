@@ -2,13 +2,13 @@
  * Screenshots the demo at chosen timestamps so layout can be checked without
  * waiting for a full recording pass.
  *
- * Usage: node scripts/preview-demo-frames.mjs <platform|missed-call> [en|fr] [t1,t2,...] [baseUrl]
+ * Usage: node scripts/preview-demo-frames.mjs missed-call [en|fr] [t1,t2,...] [baseUrl]
  */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const cut = process.argv[2] === "missed-call" ? "missed-call" : "platform";
+const cut = "missed-call";
 const locale = (process.argv[3] || "en").toLowerCase() === "fr" ? "fr" : "en";
 const baseUrl = process.argv[5] || "http://localhost:3003";
 const times = (process.argv[4] || "1,5,12,20,28,34,42,48,58,66,72")

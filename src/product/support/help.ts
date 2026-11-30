@@ -42,19 +42,6 @@ const ALL_HELP_ARTICLES: HelpArticle[] = [
     },
   },
   {
-    id: "transfers",
-    flag: "callTransfer",
-    category: "phone",
-    title: {
-      en: "Set up a human transfer",
-      fr: "Configurer un transfert humain",
-    },
-    body: {
-      en: "Add the contractor number in fallback settings. If nobody answers, the call should go to voicemail instead of ending silently.",
-      fr: "Ajoutez le numéro de l’entrepreneur dans les paramètres de repli. Sans réponse, l’appel doit aller vers la messagerie.",
-    },
-  },
-  {
     id: "calendar",
     category: "appointments",
     title: {

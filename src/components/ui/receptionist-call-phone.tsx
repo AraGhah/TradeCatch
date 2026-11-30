@@ -12,7 +12,6 @@ import {
   Pause,
   Phone,
   PhoneCall,
-  PhoneForwarded,
   PhoneIncoming,
   Play,
   Signal,
@@ -33,9 +32,8 @@ import { cn } from "@/lib/cn";
 /**
  * Every line the phone shows, already translated and already chosen for the
  * launch flags by the server parent, so this file never decides what the
- * product promises. `transfer` is present only when the operator has switched
- * live transfer on; otherwise the caller who asks for a person gets the
- * callback the product really offers.
+ * product promises. The caller who asks for a person gets the callback the
+ * product really offers (transfers to a person were removed).
  */
 export type ReceptionistCallCopy = {
   screenLabel: string;
@@ -47,7 +45,6 @@ export type ReceptionistCallCopy = {
   answering: string;
   answered: string;
   onCall: string;
-  onHold: string;
   callEnded: string;
   speakerAgent: string;
   speakerCaller: string;
@@ -103,10 +100,7 @@ export type ReceptionistCallCopy = {
 };
 
 type Stage = "ring" | "talk" | "ended" | "summary";
-/** hold: the caller waits while the owner's phone rings; brief: the receptionist
- *  briefs the owner while the caller still waits. Once connected, the caller
- *  talks with the owner and the receptionist is quiet. */
-type Voice = "agent" | "caller" | "none" | "hold" | "brief";
+type Voice = "agent" | "caller" | "none";
 type Beat = {
   stage: Stage;
   /** The last transcript line shown (-1: none yet). */
@@ -130,7 +124,7 @@ function readMs(text: string) {
  * The call, beat by beat, from the copy the server chose. One loop runs about
  * 40 s: long enough to read every line, with a rest on the summary.
  */
-function script(copy: ReceptionistCallCopy, booking: boolean, transfer: boolean): Beat[] {
+function script(copy: ReceptionistCallCopy, booking: boolean): Beat[] {
   const { marks, lines } = copy;
   const beats: Beat[] = [
     { stage: "ring", line: -1, voice: "none", fields: 0, dock: "details", step: 0, phase: "call", ms: 2200 },
@@ -171,19 +165,11 @@ function script(copy: ReceptionistCallCopy, booking: boolean, transfer: boolean)
   });
   const last = lines.length - 1;
   const base = { line: last, fields, dock: "handoff" as const, phase: "card" as const };
-  if (transfer) {
-    beats.push(
-      { ...base, stage: "talk", voice: "hold", step: 1, ms: 1700 },
-      { ...base, stage: "talk", voice: "brief", step: 2, ms: 1900 },
-      { ...base, stage: "talk", voice: "caller", step: 3, ms: 2000 },
-    );
-  } else {
-    beats.push({ ...base, stage: "talk", voice: "none", step: 1, ms: 1400 });
-  }
   beats.push(
-    { ...base, stage: "ended", voice: "none", step: transfer ? 3 : 1, ms: 1100 },
-    { ...base, stage: "summary", voice: "none", step: transfer ? 3 : 1, phase: "notify", ms: 1300 },
-    { ...base, stage: "summary", voice: "none", step: transfer ? 3 : 1, phase: "notify", ms: 5200 },
+    { ...base, stage: "talk", voice: "none", step: 1, ms: 1400 },
+    { ...base, stage: "ended", voice: "none", step: 1, ms: 1100 },
+    { ...base, stage: "summary", voice: "none", step: 1, phase: "notify", ms: 1300 },
+    { ...base, stage: "summary", voice: "none", step: 1, phase: "notify", ms: 5200 },
   );
   return beats;
 }
@@ -225,15 +211,12 @@ function clock(seconds: number) {
 export function ReceptionistCallPhone({
   copy,
   booking,
-  transfer,
 }: {
   copy: ReceptionistCallCopy;
   /** The scheduling flag: true checks the calendar and books a time. */
   booking: boolean;
-  /** The live-transfer flag: true connects the caller to the owner. */
-  transfer: boolean;
 }) {
-  const beats = useMemo(() => script(copy, booking, transfer), [copy, booking, transfer]);
+  const beats = useMemo(() => script(copy, booking), [copy, booking]);
   const FINAL = beats.length - 1;
   /** Call length shown at the end: the beats from the answer to the hang-up. */
   const total = useMemo(() => {
@@ -338,13 +321,7 @@ export function ReceptionistCallPhone({
   }, [live, beat.line]);
 
   const talking = (who: "agent" | "caller") =>
-    !live || beat.stage !== "talk"
-      ? "off"
-      : beat.voice === who || (who === "agent" && beat.voice === "brief")
-        ? "1"
-        : "0";
-  const onHold = beat.voice === "hold" || beat.voice === "brief";
-  const connected = transfer && beat.dock === "handoff" && beat.step >= 3;
+    !live || beat.stage !== "talk" ? "off" : beat.voice === who ? "1" : "0";
   const ended = beat.stage === "ended" || beat.stage === "summary";
 
   return (
@@ -438,12 +415,11 @@ export function ReceptionistCallPhone({
                         aria-hidden
                         className={cn(
                           "h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300",
-                          connected ? "bg-[#4ade80]" : ended ? "bg-[#ff9b8f]" : onHold ? "bg-orange" : "bg-[#4ade80]",
+                          ended ? "bg-[#ff9b8f]" : "bg-[#4ade80]",
                         )}
                       />
                       <span className="truncate">
-                        {/* After a transfer the caller stays on with the owner. */}
-                        {connected ? copy.handoff.title[1] : ended ? copy.callEnded : onHold ? copy.onHold : copy.onCall}
+                        {ended ? copy.callEnded : copy.onCall}
                       </span>
                       <span aria-hidden className="ml-auto shrink-0 tabular-nums">{clock(shownSeconds)}</span>
                     </span>
@@ -453,7 +429,7 @@ export function ReceptionistCallPhone({
                 {/* Both voices, always moving: the one speaking rises. */}
                 <div aria-hidden className="mt-2 space-y-1 rounded-[16px] bg-white/[0.04] px-2.5 py-1.5">
                   <Lane label={copy.speakerAgent} voice={talking("agent")} tone="agent" />
-                  <Lane label={copy.speakerCaller} voice={talking("caller")} tone="caller" note={onHold ? copy.onHold : undefined} />
+                  <Lane label={copy.speakerCaller} voice={talking("caller")} tone="caller" />
                 </div>
 
                 {/* The transcript, newest line at the bottom. */}
@@ -485,7 +461,7 @@ export function ReceptionistCallPhone({
                     <WorkCard copy={copy} booking={booking} step={beat.dock === "work" ? beat.step : booking ? 3 : 2} spin={running} />
                   </Beat>
                   <Beat on={beat.dock === "handoff"} className="tc-wf-fade absolute inset-0">
-                    <HandoffCard copy={copy} transfer={transfer} step={beat.step} spin={running} />
+                    <HandoffCard copy={copy} step={beat.step} />
                   </Beat>
                 </div>
               </div>
@@ -638,12 +614,10 @@ function Lane({
   label,
   voice,
   tone,
-  note,
 }: {
   label: string;
   voice: "1" | "0" | "off";
   tone: "agent" | "caller";
-  note?: string;
 }) {
   return (
     <div className="flex h-[22px] items-center gap-2">
@@ -659,7 +633,7 @@ function Lane({
             tone === "agent" ? "bg-orange" : "bg-[#9cc7ff]",
           )}
         />
-        {note ?? label}
+        {label}
       </span>
       <span data-voice={voice} className="tc-voice flex h-full min-w-0 flex-1 items-center justify-between">
         {BARS.map(([height, speed], index) => (
@@ -869,33 +843,24 @@ function WorkCard({
 }
 
 /**
- * The caller asks for a person. With live transfer switched on: the owner's
- * phone rings while the caller holds, the receptionist briefs whoever answers,
- * and the call is connected once they accept. Otherwise: a callback request,
- * flagged for the owner.
+ * The caller asks for a person: a callback request, flagged for the owner.
+ * (Transfers to a person were removed.)
  */
 function HandoffCard({
   copy,
-  transfer,
   step,
-  spin,
 }: {
   copy: ReceptionistCallCopy;
-  transfer: boolean;
   step: number;
-  spin: boolean;
 }) {
-  const done = transfer ? step >= 3 : step >= 1;
-  const Icon = transfer ? PhoneForwarded : PhoneCall;
+  const done = step >= 1;
   return (
     <div className={CARD}>
       <p className="m-0 flex items-center gap-1.5 text-[11.5px] font-bold">
         {done ? (
           <Check className="h-3.5 w-3.5 text-signal-text" strokeWidth={2.8} />
-        ) : transfer && step > 0 ? (
-          <LoaderCircle className={cn("h-3.5 w-3.5 text-ember-text", spin && "tc-wf-spin")} strokeWidth={2.2} />
         ) : (
-          <Icon className="h-3.5 w-3.5 text-ember-text" strokeWidth={2.2} />
+          <PhoneCall className="h-3.5 w-3.5 text-ember-text" strokeWidth={2.2} />
         )}
         <span className={cn("truncate", done && "text-signal-text")}>
           {done ? copy.handoff.title[1] : copy.handoff.title[0]}
@@ -903,18 +868,15 @@ function HandoffCard({
       </p>
       <ul className="m-0 mt-1.5 list-none space-y-[3px] p-0">
         {copy.handoff.rows.map((row, index) => {
-          // Transfer: one row per stage (ringing at step 1, briefing at 2,
-          // connected at 3), each ticked once the next begins.
-          // Callback: the first two are known at once, the last when flagged.
-          const ok = transfer ? step >= 3 || step > index + 1 : index < 2 || step >= 1;
-          const active = transfer && step === index + 1 && !ok;
+          // The first two are known at once, the last when flagged.
+          const ok = index < 2 || step >= 1;
           return (
             <li key={row} className="flex items-center gap-2 text-[10.5px] leading-[14px]">
               <Tick on={ok} />
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate font-semibold transition-opacity duration-300",
-                  ok || active ? "opacity-100" : "opacity-35",
+                  ok ? "opacity-100" : "opacity-35",
                 )}
               >
                 {row}

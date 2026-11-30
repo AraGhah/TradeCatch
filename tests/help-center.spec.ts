@@ -79,7 +79,6 @@ for (const locale of ["en", "fr"] as const) {
       "getting-started": "/app/settings/account",
       receptionist: "/app/test-center",
       phone: "/app/calls/settings",
-      transfers: "/app/calls/settings",
       calendar: "/app/settings/calendar",
       leads: "/app/leads",
       automations: "/app/automations",
@@ -121,8 +120,6 @@ for (const locale of ["en", "fr"] as const) {
           locale === "fr" ? "En attente d’examen" : "Awaiting review",
         );
         await history.scrollIntoViewIfNeeded();
-      } else if (id === "transfers") {
-        await page.locator("fieldset").nth(2).scrollIntoViewIfNeeded();
       }
       const workspace = page.locator("aside + div.min-w-0");
       const target =
@@ -130,9 +127,7 @@ for (const locale of ["en", "fr"] as const) {
           ? page.locator("section").first()
           : id === "phone"
             ? page.locator("fieldset").first()
-            : id === "transfers"
-              ? page.locator("fieldset").nth(2)
-              : id === "calendar"
+            : id === "calendar"
                 ? page.getByTestId("calendar-availability")
                 : id === "leads"
                   ? page.locator("form").last()

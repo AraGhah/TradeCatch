@@ -243,7 +243,7 @@
         },
         {
           "q": "Que se passe-t-il en cas d’urgence?",
-          "a": "TradeCatch ne transfère pas les appels. Pour une demande urgente, la réceptionniste note les détails et la signale pour que vous la voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité, et en cas d’urgence, l’appelant doit toujours joindre les services d’urgence."
+          "a": "Pour une demande urgente, la réceptionniste note les détails et la signale pour que vous la voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité, et en cas d’urgence, l’appelant doit toujours joindre les services d’urgence."
         },
         {
           "q": "Peut-il fonctionner avec notre numéro actuel?",
@@ -1209,7 +1209,7 @@
       },
       {
         "q": "Que se passe-t-il en cas d’urgence?",
-        "a": "TradeCatch ne transfère pas les appels. Pour une demande urgente, la réceptionniste dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, note les détails et signale l’appel pour que vous le voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité que vous n’avez pas approuvée."
+        "a": "Pour une demande urgente, la réceptionniste dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, note les détails et signale l’appel pour que vous le voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité que vous n’avez pas approuvée."
       },
       {
         "q": "Peut-il fonctionner avec notre numéro actuel?",
@@ -1343,7 +1343,7 @@
       "sections": [
         {
           "heading": "Services",
-          "body": "TradeCatch conçoit, installe et gère des processus de communication automatisés pour les entreprises de service. Deux forfaits sont offerts. Essential répond aux appels en français et en anglais, saisit les demandes des clients et assure le suivi par texto. Professional comprend tout ce qu’inclut Essential et ajoute la prise de rendez-vous, y compris avec Google Agenda, activée pour votre entreprise une fois testée avec vous. Les deux forfaits sont configurés pour votre entreprise pendant l’intégration. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de votre forfait, et l’utilisation au-delà n’est pas facturée sans votre confirmation. Le transfert d’appels, le clonage de voix, les envois en masse et les intégrations CRM ne sont pas offerts. Le service de site web en option est un projet distinct, payé une seule fois. Rien dans les présentes conditions ne constitue une garantie de résultats ou de service ininterrompu."
+          "body": "TradeCatch conçoit, installe et gère des processus de communication automatisés pour les entreprises de service. Deux forfaits sont offerts. Essential répond aux appels en français et en anglais, saisit les demandes des clients et assure le suivi par texto. Professional comprend tout ce qu’inclut Essential et ajoute la prise de rendez-vous, y compris avec Google Agenda, activée pour votre entreprise une fois testée avec vous. Les deux forfaits sont configurés pour votre entreprise pendant l’intégration. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de votre forfait, et l’utilisation au-delà n’est pas facturée sans votre confirmation. Le clonage de voix, les envois en masse et les intégrations CRM ne sont pas offerts. Le service de site web en option est un projet distinct, payé une seule fois. Rien dans les présentes conditions ne constitue une garantie de résultats ou de service ininterrompu."
         },
         {
           "heading": "Responsabilités du client",
@@ -1355,7 +1355,7 @@
         },
         {
           "heading": "Gestion des urgences",
-          "body": "Le système signale les appels urgents selon des règles approuvées à l’avance par le client et invite les appelants à joindre les services d’urgence lorsque quelqu’un peut être en danger. Il ne transfère pas les appels et n’évalue ni ne traite lui-même les urgences. La gestion des situations urgentes ou liées à la sécurité demeure en tout temps la responsabilité de l’entrepreneur et de son personnel qualifié, et le client doit maintenir son propre processus de gestion des urgences, indépendant de ce système."
+          "body": "Le système signale les appels urgents selon des règles approuvées à l’avance par le client et invite les appelants à joindre les services d’urgence lorsque quelqu’un peut être en danger. Il n’évalue ni ne traite lui-même les urgences. La gestion des situations urgentes ou liées à la sécurité demeure en tout temps la responsabilité de l’entrepreneur et de son personnel qualifié, et le client doit maintenir son propre processus de gestion des urgences, indépendant de ce système."
         },
         {
           "heading": "Frais et paiement",
@@ -1467,7 +1467,7 @@
         },
         {
           "heading": "Seulement selon vos règles pour les appels urgents",
-          "body": "Les messages et les signalements d’appels urgents suivent les modèles et les règles que vous avez validés. TradeCatch ne transfère pas les appels. Modifiez ces règles avec nous par écrit avant qu’elles ne soient en ligne."
+          "body": "Les messages et les signalements d’appels urgents suivent les modèles et les règles que vous avez validés. Modifiez ces règles avec nous par écrit avant qu’elles ne soient en ligne."
         },
         {
           "heading": "Clarté côté client",
@@ -1513,7 +1513,6 @@
     ],
     "doesNotTitle": "Ce que ça ne fait pas",
     "doesNot": [
-      "Transférer les appels à une personne",
       "Poser un diagnostic de plomberie, d’électricité, de CVC ou de sécurité",
       "Donner des consignes d’urgence que vous n’avez pas approuvées",
       "Garantir des revenus ou que chaque appelant répondra",
@@ -1548,10 +1547,6 @@
     "timelineProgress": "Progression de la timeline",
     "play": "Lecture",
     "pause": "Pause",
-    "platform": {
-      "playerTitle": "Démo TradeCatch",
-      "transcript": "Vous êtes sur un chantier. Le téléphone sonne, mais vous ne pouvez pas répondre. Et ce client peut se tourner vers un concurrent. Voici la réceptionniste TradeCatch. Elle répond à vos appels au nom de votre entreprise, en français ou en anglais, même quand vous ne pouvez pas décrocher. Réceptionniste: Merci d'avoir appelé Plomberie NorthStar! Comment puis-je vous aider? Client: Bonjour, l'évier de ma cuisine fuit. Faites-vous des réparations à Laval? Réceptionniste: Oui, nous desservons Laval et les environs. Est-ce que la fuite cause une inondation? Client: Non, mais j'aimerais que quelqu'un passe demain. Réceptionniste: Bien sûr. Quelle heure vous conviendrait le mieux? Client: Vers dix heures du matin. Réceptionniste: Parfait. J'ai transmis votre demande pour demain à 10 h à l'équipe. Elle vous écrira sous peu pour confirmer. Client: Mon sous-sol est inondé! Je dois parler à quelqu'un tout de suite. Réceptionniste: Je comprends, c'est urgent. Je vous transfère immédiatement au technicien de garde. Les urgences que vous définissez vont directement à votre ligne de garde. Chaque appel arrive dans un seul espace de travail : la demande, le résumé de l'appel et la demande de rendez-vous. Votre équipe confirme la visite en un clic, sans quitter le chantier. Et quand un appel reste sans réponse ou qu'une soumission reste en suspens, les relances automatiques gardent la conversation active. Ne laissez plus filer les occasions. TradeCatch : chaque appel compte. Démonstration illustrative avec une entreprise fictive. La réceptionniste est un pilote configuré par le fondateur; les fonctions varient selon le forfait."
-    },
     "missedCall": {
       "playerTitle": "Démo TradeCatch des appels manqués",
       "transcript": "Vous travaillez. Un client appelle. Vous manquez l'appel. Et ce client est peut-être déjà en train d'appeler votre concurrent. Avec TradeCatch, un appel manqué admissible déclenche un texto au nom de votre entreprise, pour reprendre contact avant que l'occasion disparaisse. TradeCatch enregistre la conversation, organise la demande et vous tient informé, dans un seul espace de travail. Une soumission envoyée, mais aucune nouvelle? TradeCatch relance automatiquement, et une réponse arrête la séquence. Moins de temps à courir après les clients. Plus d'occasions. TradeCatch : chaque appel compte. Démonstration illustrative avec une entreprise fictive. La récupération des appels manqués fonctionne en pilote contrôlé."
@@ -2354,8 +2349,8 @@
         "message_taken": "Message pris",
         "appointment_requested": "Rendez-vous demandé",
         "appointment_booked": "Rendez-vous réservé",
-        "transferred": "Transféré",
-        "emergency_transferred": "Urgence transférée",
+        "transferred": "Passé à vous",
+        "emergency_transferred": "Appel d’urgence",
         "faq_answered": "Question répondue",
         "voicemail": "Message vocal",
         "caller_hung_up": "L’appelant a raccroché",
@@ -2994,7 +2989,7 @@
         "appointments": "Rendez-vous",
         "replies": "Réponses clients, y compris Gmail",
         "quote_accepted": "Soumissions acceptées",
-        "transfer_failed": "Transferts échoués",
+        "transfer_failed": "Appels sans réponse sur votre téléphone",
         "automation_failures": "Problèmes d’automatisation",
         "daily_summary": "Où envoyer le résumé quotidien",
         "outages": "Pannes de la réceptionniste",
@@ -3537,21 +3532,12 @@
       "personalityHelp": "Facultatif, p. ex. chaleureuse, brève et professionnelle. Utilisé seulement lorsque le mode de conversation avancé est activé.",
       "facts": "Faits sur l’entreprise",
       "factsHelp": "Services, zone desservie, taille minimale des travaux, tout ce qu’un appelant peut demander. Elle n’inventera rien qui ne soit pas ici ou dans la FAQ.",
-      "routingTitle": "Départements et personnes",
-      "routingIntro": "Quand un appelant en demande un pendant les heures d’ouverture, l’appel est transféré.",
-      "deptName": "Nom",
-      "deptPhone": "Téléphone",
-      "deptKeywords": "Mots utilisés par les appelants (séparés par des virgules)",
-      "addDept": "Ajouter un département",
       "faqTitle": "Réponses aux questions courantes",
       "faqIntro": "La réceptionniste répond seulement à partir de ces réponses approuvées.",
       "faqKeywords": "Mots déclencheurs (séparés par des virgules)",
       "faqAnswerFr": "Réponse (français)",
       "faqAnswerEn": "Réponse (anglais)",
       "addFaq": "Ajouter une question",
-      "emergencyTitle": "Lignes d’urgence et de secours",
-      "emergencyIntro": "Une odeur de gaz, un feu, une inondation ou un danger électrique est toujours acheminé à la ligne d’urgence, même hors des heures. La ligne de secours prend le relais en cas de problème.",
-      "emergencyPhone": "Ligne d’urgence (garde)",
       "fallbackPhone": "Ligne de secours",
       "linesBlank": "Vide = votre technicien / propriétaire du compte.",
       "notifyTitle": "Résumés d’appel",
@@ -3603,12 +3589,6 @@
       "promptPreviewTimezone": "le fuseau horaire de votre compte",
       "promptSafety": "Les limites de sécurité sont appliquées par le système téléphonique quoi qu'il y ait d'écrit ici : urgences, aucun prix ni horaire inventé, aucune confirmation de rendez-vous avant qu'une plage soit réellement réservée. Ces instructions s'appliquent lorsque la réceptionniste utilise un modèle d'IA; sans modèle, elle suit son script intégré.",
       "faqQuestion": "Question",
-      "transferTitle": "Transferts et escalade humaine",
-      "transferIntro": "Numéros autorisés et comportement si personne ne répond.",
-      "primaryTransfer": "Numéro de transfert principal",
-      "secondaryTransfer": "Numéro de transfert secondaire",
-      "transferTimeout": "Délai de transfert (secondes)",
-      "failedTransfer": "Si le transfert échoue",
       "appointmentTitle": "Gestion des rendez-vous",
       "appointmentIntro": "Si la réceptionniste réserve pendant l’appel. Elle propose seulement les plages libres de votre calendrier.",
       "duration": "Durée (minutes)",
@@ -3630,7 +3610,6 @@
         "calls": "Appels traités",
         "appointments": "Rendez-vous pris",
         "appointmentsRequested": "Demandes de rendez-vous",
-        "transfers": "Transferts",
         "lastActivity": "Dernière activité",
         "mode": "Mode d'appel"
       },
@@ -3667,11 +3646,6 @@
         "normal": "Normal",
         "fast": "Rapide"
       },
-      "failed": {
-        "take_message": "Prendre un message",
-        "urgent_lead": "Créer une piste urgente",
-        "voicemail": "Messagerie vocale"
-      },
       "test": {
         "title": "Test de la réceptionniste",
         "badge": "Conversation simulée. Aucun appel réel, SMS ou courriel.",
@@ -3699,10 +3673,8 @@
         "duration": "Durée",
         "outcome": "Résultat",
         "urgency": "Urgence",
-        "transfer": "Transfert",
         "yes": "Oui"
       },
-      "plusOnlyTransfer": "Les appels ne sont pas transférés. La réceptionniste note les détails et les transmet à votre équipe.",
       "plusOnlyBooking": "La prise de rendez-vous pendant l’appel est incluse avec Professional. Avec Essential, la réceptionniste note les moments souhaités et votre équipe les confirme.",
       "notifySmsEnabled": "M’envoyer les résumés d’appel par texto",
       "notifyEmailEnabled": "M’envoyer les résumés d’appel par courriel",
@@ -3715,7 +3687,7 @@
         "faqAnswers": "Question {n} : écrivez la réponse en français et en anglais.",
         "faqKeywords": "Question {n} : chaque mot déclencheur doit compter de 2 à 40 caractères, avec 8 mots au maximum.",
         "faqQuestion": "Question {n} : la question est trop longue (200 caractères au maximum).",
-        "transferLoop": "Un numéro de transfert ne peut pas être le numéro auquel votre réceptionniste répond.",
+        "transferLoop": "Un numéro enregistré ne peut pas être le numéro auquel votre réceptionniste répond.",
         "duplicateDepartment": "Deux services portent le même nom. Donnez un nom différent à chacun.",
         "notifySms": "Le numéro pour les résumés par texto n’est pas valide. Écrivez-le en format international, par exemple +14385551234.",
         "notifyEmail": "L’adresse courriel pour les résumés n’est pas valide.",
@@ -3763,7 +3735,7 @@
         "missed_call": "Appel manqué (le téléphone de l’entrepreneur ne répond pas)",
         "caller_hangup": "L’appelant raccroche",
         "receptionist_response": "La réceptionniste répond à une question",
-        "routing_failure": "Échec d’acheminement (la sonnerie ou le transfert échoue)",
+        "routing_failure": "Échec d’acheminement (votre téléphone ne répond pas)",
         "transfer_request": "L’appelant demande à parler à quelqu’un",
         "appointment_request": "Demande de rendez-vous"
       },
@@ -3780,7 +3752,7 @@
       "numberVia": {
         "tradecatch": "Numéro TradeCatch",
         "bland": "Ligne directe vers l’agent vocal Bland",
-        "carrier_forwarding": "Votre ligne d’affaires (votre opérateur la transfère à TradeCatch)"
+        "carrier_forwarding": "Votre ligne d’affaires (votre opérateur la renvoie à TradeCatch)"
       },
       "routingNow": {
         "title": "Ce que fait un appel en ce moment",
@@ -3788,7 +3760,7 @@
         "ai": "La réceptionniste répond immédiatement.",
         "reject": "L’appel serait refusé. Vérifiez la gestion des appels par IA.",
         "afterHours": "Nous sommes actuellement en dehors des heures d’ouverture.",
-        "limitedByPlan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais votre forfait n’inclut pas le transfert d’appel en direct : la réceptionniste répond donc tout de suite, y compris lors d’un vrai appel. Passez à un forfait supérieur pour que votre téléphone sonne d’abord."
+        "limitedByPlan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais votre forfait ne fait pas sonner votre téléphone d’abord avec ce réglage ancien : la réceptionniste répond donc tout de suite, y compris lors d’un vrai appel. Choisissez de nouveau un mode dans Gestion des appels par IA, ou passez à un forfait supérieur."
       },
       "expected": {
         "title": "Ce que vous devriez entendre",
@@ -3836,7 +3808,7 @@
       "simulatedBadge": "Simulation",
       "status": {
         "completed": "Terminé",
-        "transferred": "Transféré à une personne",
+        "transferred": "Répondu sur votre téléphone",
         "caller_hung_up": "L’appelant a raccroché",
         "voicemail": "Messagerie vocale",
         "failed": "Échec"
@@ -3877,8 +3849,8 @@
         "missed": "Sans réponse",
         "ai_started": "La réceptionniste répond",
         "ai_turn": "Échange",
-        "transfer_attempt": "Transfert tenté",
-        "transfer_result": "Résultat du transfert",
+        "transfer_attempt": "Votre téléphone sonne",
+        "transfer_result": "Résultat de la sonnerie",
         "status": "Statut de l’appel",
         "relay_ended": "Session vocale terminée",
         "finalized": "Appel enregistré",
@@ -3887,7 +3859,7 @@
       "notes": {
         "voice_engine_conversation_relay": "Sur les vrais appels, cette ligne utilise le moteur vocal en continu. La simulation utilise la réceptionniste intégrée à règles : la formulation peut différer.",
         "voice_engine_livekit": "Sur les vrais appels, cette ligne utilise l’agent vocal. La simulation utilise la réceptionniste intégrée à règles : la formulation peut différer.",
-        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait n’inclut pas le transfert d’appel en direct : la réceptionniste a donc répondu tout de suite. Un vrai appel se comporte de la même façon."
+        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait ne fait pas sonner votre téléphone d’abord avec ce réglage ancien : la réceptionniste a donc répondu tout de suite. Un vrai appel se comporte de la même façon."
       },
       "errors": {
         "receptionist_not_activated": "La réceptionniste n’est pas activée : les vrais appels ne lui parviendraient pas. Activez-la dans les paramètres de la réceptionniste.",
@@ -3898,8 +3870,8 @@
         "routing_rejected": "L’acheminement enregistré refuse cet appel : la réponse par IA est désactivée et aucun téléphone n’est réglé pour sonner. Activez la réponse par IA ou ajoutez un téléphone à faire sonner.",
         "language_not_enabled": "La réceptionniste n’est pas configurée pour cette langue. Choisissez l’une de ses langues activées.",
         "scenario_not_applicable": "Ce scénario exige que le téléphone de l’entrepreneur sonne d’abord, mais les appels vont actuellement directement à la réceptionniste. Choisissez « Le téléphone de l’entrepreneur sonne d’abord » dans Gestion des appels par IA.",
-        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait n’inclut pas le transfert d’appel en direct : un appel va directement à la réceptionniste et un appel manqué ne peut pas être montré. Passez à un forfait supérieur ou lancez un autre scénario.",
-        "no_transfer_destination": "Aucun téléphone n’est disponible pour un transfert (aucun numéro de transfert, pas de transfert en direct dans votre forfait, ou hors des heures de transfert). Ajoutez-en un dans les paramètres de transfert.",
+        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait ne fait pas sonner votre téléphone d’abord avec ce réglage ancien : un appel va directement à la réceptionniste et un appel manqué ne peut pas être montré. Choisissez de nouveau un mode dans Gestion des appels par IA, ou lancez un autre scénario.",
+        "no_transfer_destination": "Ce scénario ne peut pas être montré avec vos réglages actuels. Lancez un autre scénario.",
         "voice_engine_not_simulatable": "Les appels de cette entreprise sont confiés à l’agent vocal, qu’une simulation ne peut pas exécuter. Utilisez plutôt le test en direct.",
         "test_caller_is_personal_contact": "Le numéro de l’appelant simulé figure dans votre liste de contacts personnels : il n’atteindrait pas la réceptionniste.",
         "persistence_failed": "La simulation a été exécutée, mais son résultat n’a pas pu être enregistré; il n’est donc pas affiché. Réessayez dans un instant.",
@@ -4135,7 +4107,7 @@
         "livekit_handoff_not_configured": "La voix avancée n'est pas branchée pour cet acheminement; la voix standard répond à la place.",
         "missing_forwarding_phone": "Ajoutez le numéro d'entreprise que votre fournisseur renvoie.",
         "carrier_forwarding_unverifiable": "Avec le renvoi d'appels, c'est votre fournisseur qui décide quels appels arrivent chez TradeCatch. Modifier ce réglage ne change pas le renvoi chez votre fournisseur.",
-        "transfer_target_is_forwarding_phone": "Un numéro de transfert est le téléphone qui renvoie vers TradeCatch. Il est ignoré, sinon l'appel tournerait en boucle.",
+        "transfer_target_is_forwarding_phone": "Un numéro enregistré est le téléphone qui renvoie vers TradeCatch. Il est ignoré, sinon l'appel tournerait en boucle.",
         "no_test_call_yet": "Aucun appel test n'a encore confirmé cette configuration.",
         "test_call_took_other_path": "Le dernier appel test n'a pas suivi le parcours prévu."
       },
@@ -4184,14 +4156,11 @@
         "policy": "Quand ils appellent",
         "policies": {
           "message": "Faire jouer un court message, puis terminer l'appel",
-          "transfer": "Faire sonner un autre téléphone de mon choix",
           "end": "Terminer l'appel"
         },
         "messageFr": "Message en français",
         "messageEn": "Message en anglais",
         "messagePlaceholder": "Laissez vide pour le message par défaut.",
-        "transferTo": "Téléphone à faire sonner",
-        "transferHelp": "Ne doit pas être votre numéro TradeCatch ni un téléphone qui renvoie vers lui.",
         "unknownPolicy": "Quand l'appelant masque son numéro",
         "unknownPolicies": {
           "ai": "Répondre normalement",
@@ -4356,7 +4325,7 @@
       "agentLabel": "Réceptionniste",
       "callerLabel": "Vous",
       "systemLabel": "Démo",
-      "afterHoursNote": "En dehors des heures d’ouverture, la réceptionniste prend un message pour qu’on vous rappelle. Une odeur de gaz ou un incendie est signalé comme urgent et l’appelant est invité à composer le 9-1-1. Les appels ne sont jamais transférés.",
+      "afterHoursNote": "En dehors des heures d’ouverture, la réceptionniste prend un message pour qu’on vous rappelle. Une odeur de gaz ou un incendie est signalé comme urgent et l’appelant est invité à composer le 9-1-1.",
       "ended": "L'appel est terminé.",
       "restart": "Démarrer un autre appel",
       "error": "La démo est indisponible pour le moment. Réessayez dans un instant.",
@@ -4456,7 +4425,7 @@
         },
         {
           "title": "Un appel urgent",
-          "body": "Elle dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, signale l’appel comme urgent et vous alerte en premier. Elle ne transfère jamais l’appel."
+          "body": "Elle dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, signale l’appel comme urgent et vous alerte en premier."
         }
       ],
       "outcomeLabel": "Tous les chemins se terminent de la même façon",
@@ -4548,7 +4517,7 @@
         "Vous êtes alerté en premier",
         "Détails et conversation enregistrés"
       ],
-      "note": "TradeCatch n’est pas un service de répartition d’urgence et ne transfère pas les appels. Les décisions de sécurité et les travaux réglementés restent à votre équipe et aux services d’urgence."
+      "note": "TradeCatch n’est pas un service de répartition d’urgence. Les décisions de sécurité et les travaux réglementés restent à votre équipe et aux services d’urgence."
     },
     "summary": {
       "eyebrow": "Après l’appel",
@@ -5470,7 +5439,6 @@
       "answering": "Votre réceptionniste décroche",
       "answered": "Répondu automatiquement",
       "onCall": "Réceptionniste en ligne",
-      "onHold": "En attente",
       "callEnded": "Appel terminé",
       "speakerAgent": "Réceptionniste",
       "speakerCaller": "Client",
@@ -5519,16 +5487,6 @@
       "callbackTopic": "Au sujet du prix",
       "callbackNumber": "Rappel à ce numéro",
       "callbackFlag": "Ajoutée au résumé de l’appel",
-      "transfer": {
-        "line": "Bien sûr. Restez en ligne, je tente de le joindre.",
-        "title": "On vous joint",
-        "done": "Mis en relation avec vous",
-        "ringing": "Appel vers votre téléphone, client en attente",
-        "briefing": "On vous résume l’appel",
-        "connected": "Vous acceptez, appel relié",
-        "summary": "Quand le client demande le propriétaire, elle vous appelle, vous résume l’appel pendant qu’il attend et vous met en relation une fois que vous acceptez.",
-        "next": "Mis en relation avec vous pendant l’appel"
-      },
       "notifyApp": "TradeCatch",
       "notifyNow": "à l’instant",
       "notifyTitle": "Nouveau résumé d’appel",
