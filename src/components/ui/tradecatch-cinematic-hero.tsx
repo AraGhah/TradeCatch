@@ -20,8 +20,10 @@ import { TradeCatchProductPreview } from "@/components/ui/tradecatch-product-pre
  */
 export function TradeCatchCinematicHero({
   showScheduling = false,
+  showTransfer = false,
 }: {
   showScheduling?: boolean;
+  showTransfer?: boolean;
 }) {
   const t = useTranslations("home.hero");
   const benefits = [
@@ -93,7 +95,10 @@ export function TradeCatchCinematicHero({
           </div>
 
           <HeroEntrance className="mx-auto w-full max-w-[540px] min-w-0">
-            <TradeCatchProductPreview showScheduling={showScheduling} />
+            <TradeCatchProductPreview
+              showScheduling={showScheduling}
+              showTransfer={showTransfer}
+            />
           </HeroEntrance>
         </div>
       </Container>

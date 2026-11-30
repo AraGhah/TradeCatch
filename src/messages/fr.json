@@ -37,11 +37,6 @@
     "login": "Connexion",
     "more": "Plus",
     "emailUs": "Nous écrire",
-    "demoCompact": "Démo gratuite",
-    "language": "Langue",
-    "changeLanguage": "changer de langue",
-    "accountDashboardShort": "Tableau de bord",
-    "accountAdminShort": "Admin",
     "account": "Compte",
     "accountDashboard": "Mon tableau de bord",
     "accountAdmin": "Tableau de bord admin",
@@ -243,7 +238,7 @@
         },
         {
           "q": "Que se passe-t-il en cas d’urgence?",
-          "a": "Pour une demande urgente, la réceptionniste note les détails et la signale pour que vous la voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité, et en cas d’urgence, l’appelant doit toujours joindre les services d’urgence."
+          "a": "TradeCatch ne transfère pas les appels. Pour une demande urgente, la réceptionniste note les détails et la signale pour que vous la voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité, et en cas d’urgence, l’appelant doit toujours joindre les services d’urgence."
         },
         {
           "q": "Peut-il fonctionner avec notre numéro actuel?",
@@ -1209,7 +1204,7 @@
       },
       {
         "q": "Que se passe-t-il en cas d’urgence?",
-        "a": "Pour une demande urgente, la réceptionniste dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, note les détails et signale l’appel pour que vous le voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité que vous n’avez pas approuvée."
+        "a": "TradeCatch ne transfère pas les appels. Pour une demande urgente, la réceptionniste dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, note les détails et signale l’appel pour que vous le voyiez en premier. Elle ne pose jamais de diagnostic et ne donne aucune consigne de sécurité que vous n’avez pas approuvée."
       },
       {
         "q": "Peut-il fonctionner avec notre numéro actuel?",
@@ -1343,7 +1338,7 @@
       "sections": [
         {
           "heading": "Services",
-          "body": "TradeCatch conçoit, installe et gère des processus de communication automatisés pour les entreprises de service. Deux forfaits sont offerts. Essential répond aux appels en français et en anglais, saisit les demandes des clients et assure le suivi par texto. Professional comprend tout ce qu’inclut Essential et ajoute la prise de rendez-vous, y compris avec Google Agenda, activée pour votre entreprise une fois testée avec vous. Les deux forfaits sont configurés pour votre entreprise pendant l’intégration. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de votre forfait, et l’utilisation au-delà n’est pas facturée sans votre confirmation. Le clonage de voix, les envois en masse et les intégrations CRM ne sont pas offerts. Le service de site web en option est un projet distinct, payé une seule fois. Rien dans les présentes conditions ne constitue une garantie de résultats ou de service ininterrompu."
+          "body": "TradeCatch conçoit, installe et gère des processus de communication automatisés pour les entreprises de service. Deux forfaits sont offerts. Essential répond aux appels en français et en anglais, saisit les demandes des clients et assure le suivi par texto. Professional comprend tout ce qu’inclut Essential et ajoute la prise de rendez-vous, y compris avec Google Agenda, activée pour votre entreprise une fois testée avec vous. Les deux forfaits sont configurés pour votre entreprise pendant l’intégration. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de votre forfait, et l’utilisation au-delà n’est pas facturée sans votre confirmation. Le transfert d’appels, le clonage de voix, les envois en masse et les intégrations CRM ne sont pas offerts. Le service de site web en option est un projet distinct, payé une seule fois. Rien dans les présentes conditions ne constitue une garantie de résultats ou de service ininterrompu."
         },
         {
           "heading": "Responsabilités du client",
@@ -1355,7 +1350,7 @@
         },
         {
           "heading": "Gestion des urgences",
-          "body": "Le système signale les appels urgents selon des règles approuvées à l’avance par le client et invite les appelants à joindre les services d’urgence lorsque quelqu’un peut être en danger. Il n’évalue ni ne traite lui-même les urgences. La gestion des situations urgentes ou liées à la sécurité demeure en tout temps la responsabilité de l’entrepreneur et de son personnel qualifié, et le client doit maintenir son propre processus de gestion des urgences, indépendant de ce système."
+          "body": "Le système signale les appels urgents selon des règles approuvées à l’avance par le client et invite les appelants à joindre les services d’urgence lorsque quelqu’un peut être en danger. Il ne transfère pas les appels et n’évalue ni ne traite lui-même les urgences. La gestion des situations urgentes ou liées à la sécurité demeure en tout temps la responsabilité de l’entrepreneur et de son personnel qualifié, et le client doit maintenir son propre processus de gestion des urgences, indépendant de ce système."
         },
         {
           "heading": "Frais et paiement",
@@ -1467,7 +1462,7 @@
         },
         {
           "heading": "Seulement selon vos règles pour les appels urgents",
-          "body": "Les messages et les signalements d’appels urgents suivent les modèles et les règles que vous avez validés. Modifiez ces règles avec nous par écrit avant qu’elles ne soient en ligne."
+          "body": "Les messages et les signalements d’appels urgents suivent les modèles et les règles que vous avez validés. TradeCatch ne transfère pas les appels. Modifiez ces règles avec nous par écrit avant qu’elles ne soient en ligne."
         },
         {
           "heading": "Clarté côté client",
@@ -1513,6 +1508,7 @@
     ],
     "doesNotTitle": "Ce que ça ne fait pas",
     "doesNot": [
+      "Transférer les appels à une personne",
       "Poser un diagnostic de plomberie, d’électricité, de CVC ou de sécurité",
       "Donner des consignes d’urgence que vous n’avez pas approuvées",
       "Garantir des revenus ou que chaque appelant répondra",
@@ -1547,33 +1543,37 @@
     "timelineProgress": "Progression de la timeline",
     "play": "Lecture",
     "pause": "Pause",
+    "platform": {
+      "playerTitle": "Démo TradeCatch",
+      "transcript": "Vous êtes sur un chantier. Le téléphone sonne, mais vous ne pouvez pas répondre. Et ce client peut se tourner vers un concurrent. Voici la réceptionniste TradeCatch. Elle répond à vos appels au nom de votre entreprise, en français ou en anglais, même quand vous ne pouvez pas décrocher. Réceptionniste: Merci d'avoir appelé Plomberie NorthStar! Comment puis-je vous aider? Client: Bonjour, l'évier de ma cuisine fuit. Faites-vous des réparations à Laval? Réceptionniste: Oui, nous desservons Laval et les environs. Est-ce que la fuite cause une inondation? Client: Non, mais j'aimerais que quelqu'un passe demain. Réceptionniste: Bien sûr. Quelle heure vous conviendrait le mieux? Client: Vers dix heures du matin. Réceptionniste: Parfait. J'ai transmis votre demande pour demain à 10 h à l'équipe. Elle vous écrira sous peu pour confirmer. Client: Mon sous-sol est inondé! Je dois parler à quelqu'un tout de suite. Réceptionniste: Je comprends, c'est urgent. Je vous transfère immédiatement au technicien de garde. Les urgences que vous définissez vont directement à votre ligne de garde. Chaque appel arrive dans un seul espace de travail : la demande, le résumé de l'appel et la demande de rendez-vous. Votre équipe confirme la visite en un clic, sans quitter le chantier. Et quand un appel reste sans réponse ou qu'une soumission reste en suspens, les relances automatiques gardent la conversation active. Ne laissez plus filer les occasions. TradeCatch : chaque appel compte. Démonstration illustrative avec une entreprise fictive. La réceptionniste est un pilote configuré par le fondateur; les fonctions varient selon le forfait."
+    },
     "missedCall": {
       "playerTitle": "Démo TradeCatch des appels manqués",
       "transcript": "Vous travaillez. Un client appelle. Vous manquez l'appel. Et ce client est peut-être déjà en train d'appeler votre concurrent. Avec TradeCatch, un appel manqué admissible déclenche un texto au nom de votre entreprise, pour reprendre contact avant que l'occasion disparaisse. TradeCatch enregistre la conversation, organise la demande et vous tient informé, dans un seul espace de travail. Une soumission envoyée, mais aucune nouvelle? TradeCatch relance automatiquement, et une réponse arrête la séquence. Moins de temps à courir après les clients. Plus d'occasions. TradeCatch : chaque appel compte. Démonstration illustrative avec une entreprise fictive. La récupération des appels manqués fonctionne en pilote contrôlé."
     },
     "underTheSink": {
       "playerTitle": "Sous l'évier : la réceptionniste répond",
-      "transcript": "Les mains sous l’évier. Le téléphone qui sonne. Et tu ne peux pas répondre. Ce client-là ne laissera pas de message. Il va appeler le prochain plombier. Client : [soupir] Ah, voyons donc… Même chantier. Cette fois, TradeCatch décroche. Réceptionniste : Merci d’avoir appelé Plomberie NorthStar. Comment puis-je vous aider? Client : Bonjour, l’évier de ma cuisine fuit. Vous desservez Laval? Réceptionniste : Oui, nous desservons Laval. Quelle est votre adresse, et quel moment vous conviendrait? Client : Au 45, avenue Laurier, à Laval. Demain matin, vers dix heures? Réceptionniste : Parfait. Je vérifie le calendrier. Réceptionniste : Demain à dix heures, c’est libre. Votre rendez-vous est réservé! Client : Super, merci beaucoup! Tu restes sur ton chantier. TradeCatch vérifie ton calendrier, et réserve la visite. TradeCatch. Chaque appel compte. Réserve ta démo gratuite sur tradecatch.ca.",
-      "disclosure": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. La réceptionniste vérifie le calendrier et réserve la visite pendant l’appel. La réservation fait partie du forfait Professional et fonctionne avec Google Agenda, une fois testée avec vous pendant l’installation. Avec le forfait Essential, votre équipe confirme l’heure."
+      "transcript": "Les mains sous l’évier. Le téléphone qui sonne. Et tu ne peux pas répondre. Ce client-là ne laissera pas de message. Il va appeler le prochain plombier. Client : [soupir] Ah, voyons donc… Même chantier. Cette fois, TradeCatch décroche. Réceptionniste : Merci d’avoir appelé Plomberie NorthStar. Comment puis-je vous aider? Client : Bonjour, l’évier de ma cuisine fuit. Vous desservez Laval? Réceptionniste : Oui, nous desservons Laval. Quelle est votre adresse, et quel moment vous conviendrait? Client : Au 45, avenue Laurier, à Laval. Demain matin, vers dix heures? Réceptionniste : Parfait. J’ai transmis votre demande à l’équipe. Elle vous écrira pour confirmer. Tu restes sur ton chantier. TradeCatch répond, et te remet les détails. TradeCatch. Chaque appel compte. Réserve ta démo gratuite sur tradecatch.ca.",
+      "disclosure": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. La réceptionniste répond et prend la demande. Votre équipe confirme le rendez-vous."
     }
   },
   "demoStories": {
     "eyebrow": "Voyez-le à l’œuvre",
     "headline": "Un appel que vous ne pouvez pas prendre. Voici la suite.",
     "intro": "Une courte mise en scène avec une entreprise de plomberie fictive. Elle est sous-titrée, et le son ne joue que si vous appuyez sur lecture.",
-    "note": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. La réservation pendant l’appel fait partie du forfait Professional, avec Google Agenda. Avec Essential, votre équipe confirme l’heure.",
+    "note": "Une mise en scène avec une entreprise fictive, pas un témoignage de client. Elle montre la réceptionniste qui répond et prend la demande. Votre équipe confirme le rendez-vous.",
     "watchLabel": "Regarder la vidéo :",
     "cards": {
       "underTheSink": {
         "tag": "Réceptionniste",
         "title": "Sous l’évier",
-        "blurb": "Vous avez les mains prises. La réceptionniste répond, vérifie votre calendrier et réserve la visite pendant l’appel."
+        "blurb": "Vous avez les mains prises. La réceptionniste répond, note les détails de l’appelant et transmet la demande à votre équipe."
       }
     },
     "benefits": [
       "Répond en français ou en anglais, sous le nom de votre entreprise.",
       "Recueille le nom, l’adresse, le service demandé et l’urgence.",
-      "Avec Professional, vérifie votre calendrier et réserve la visite pendant l’appel."
+      "Vous transmet la demande pour que vous rappeliez quand vous êtes libre."
     ],
     "simulator": {
       "tabsLabel": "Démo",
@@ -2349,8 +2349,8 @@
         "message_taken": "Message pris",
         "appointment_requested": "Rendez-vous demandé",
         "appointment_booked": "Rendez-vous réservé",
-        "transferred": "Passé à vous",
-        "emergency_transferred": "Appel d’urgence",
+        "transferred": "Transféré",
+        "emergency_transferred": "Urgence transférée",
         "faq_answered": "Question répondue",
         "voicemail": "Message vocal",
         "caller_hung_up": "L’appelant a raccroché",
@@ -2989,7 +2989,7 @@
         "appointments": "Rendez-vous",
         "replies": "Réponses clients, y compris Gmail",
         "quote_accepted": "Soumissions acceptées",
-        "transfer_failed": "Appels sans réponse sur votre téléphone",
+        "transfer_failed": "Transferts échoués",
         "automation_failures": "Problèmes d’automatisation",
         "daily_summary": "Où envoyer le résumé quotidien",
         "outages": "Pannes de la réceptionniste",
@@ -3532,12 +3532,21 @@
       "personalityHelp": "Facultatif, p. ex. chaleureuse, brève et professionnelle. Utilisé seulement lorsque le mode de conversation avancé est activé.",
       "facts": "Faits sur l’entreprise",
       "factsHelp": "Services, zone desservie, taille minimale des travaux, tout ce qu’un appelant peut demander. Elle n’inventera rien qui ne soit pas ici ou dans la FAQ.",
+      "routingTitle": "Départements et personnes",
+      "routingIntro": "Quand un appelant en demande un pendant les heures d’ouverture, l’appel est transféré.",
+      "deptName": "Nom",
+      "deptPhone": "Téléphone",
+      "deptKeywords": "Mots utilisés par les appelants (séparés par des virgules)",
+      "addDept": "Ajouter un département",
       "faqTitle": "Réponses aux questions courantes",
       "faqIntro": "La réceptionniste répond seulement à partir de ces réponses approuvées.",
       "faqKeywords": "Mots déclencheurs (séparés par des virgules)",
       "faqAnswerFr": "Réponse (français)",
       "faqAnswerEn": "Réponse (anglais)",
       "addFaq": "Ajouter une question",
+      "emergencyTitle": "Lignes d’urgence et de secours",
+      "emergencyIntro": "Une odeur de gaz, un feu, une inondation ou un danger électrique est toujours acheminé à la ligne d’urgence, même hors des heures. La ligne de secours prend le relais en cas de problème.",
+      "emergencyPhone": "Ligne d’urgence (garde)",
       "fallbackPhone": "Ligne de secours",
       "linesBlank": "Vide = votre technicien / propriétaire du compte.",
       "notifyTitle": "Résumés d’appel",
@@ -3589,6 +3598,12 @@
       "promptPreviewTimezone": "le fuseau horaire de votre compte",
       "promptSafety": "Les limites de sécurité sont appliquées par le système téléphonique quoi qu'il y ait d'écrit ici : urgences, aucun prix ni horaire inventé, aucune confirmation de rendez-vous avant qu'une plage soit réellement réservée. Ces instructions s'appliquent lorsque la réceptionniste utilise un modèle d'IA; sans modèle, elle suit son script intégré.",
       "faqQuestion": "Question",
+      "transferTitle": "Transferts et escalade humaine",
+      "transferIntro": "Numéros autorisés et comportement si personne ne répond.",
+      "primaryTransfer": "Numéro de transfert principal",
+      "secondaryTransfer": "Numéro de transfert secondaire",
+      "transferTimeout": "Délai de transfert (secondes)",
+      "failedTransfer": "Si le transfert échoue",
       "appointmentTitle": "Gestion des rendez-vous",
       "appointmentIntro": "Si la réceptionniste réserve pendant l’appel. Elle propose seulement les plages libres de votre calendrier.",
       "duration": "Durée (minutes)",
@@ -3610,6 +3625,7 @@
         "calls": "Appels traités",
         "appointments": "Rendez-vous pris",
         "appointmentsRequested": "Demandes de rendez-vous",
+        "transfers": "Transferts",
         "lastActivity": "Dernière activité",
         "mode": "Mode d'appel"
       },
@@ -3646,6 +3662,11 @@
         "normal": "Normal",
         "fast": "Rapide"
       },
+      "failed": {
+        "take_message": "Prendre un message",
+        "urgent_lead": "Créer une piste urgente",
+        "voicemail": "Messagerie vocale"
+      },
       "test": {
         "title": "Test de la réceptionniste",
         "badge": "Conversation simulée. Aucun appel réel, SMS ou courriel.",
@@ -3673,8 +3694,10 @@
         "duration": "Durée",
         "outcome": "Résultat",
         "urgency": "Urgence",
+        "transfer": "Transfert",
         "yes": "Oui"
       },
+      "plusOnlyTransfer": "Les appels ne sont pas transférés. La réceptionniste note les détails et les transmet à votre équipe.",
       "plusOnlyBooking": "La prise de rendez-vous pendant l’appel est incluse avec Professional. Avec Essential, la réceptionniste note les moments souhaités et votre équipe les confirme.",
       "notifySmsEnabled": "M’envoyer les résumés d’appel par texto",
       "notifyEmailEnabled": "M’envoyer les résumés d’appel par courriel",
@@ -3687,7 +3710,7 @@
         "faqAnswers": "Question {n} : écrivez la réponse en français et en anglais.",
         "faqKeywords": "Question {n} : chaque mot déclencheur doit compter de 2 à 40 caractères, avec 8 mots au maximum.",
         "faqQuestion": "Question {n} : la question est trop longue (200 caractères au maximum).",
-        "transferLoop": "Un numéro enregistré ne peut pas être le numéro auquel votre réceptionniste répond.",
+        "transferLoop": "Un numéro de transfert ne peut pas être le numéro auquel votre réceptionniste répond.",
         "duplicateDepartment": "Deux services portent le même nom. Donnez un nom différent à chacun.",
         "notifySms": "Le numéro pour les résumés par texto n’est pas valide. Écrivez-le en format international, par exemple +14385551234.",
         "notifyEmail": "L’adresse courriel pour les résumés n’est pas valide.",
@@ -3735,7 +3758,7 @@
         "missed_call": "Appel manqué (le téléphone de l’entrepreneur ne répond pas)",
         "caller_hangup": "L’appelant raccroche",
         "receptionist_response": "La réceptionniste répond à une question",
-        "routing_failure": "Échec d’acheminement (votre téléphone ne répond pas)",
+        "routing_failure": "Échec d’acheminement (la sonnerie ou le transfert échoue)",
         "transfer_request": "L’appelant demande à parler à quelqu’un",
         "appointment_request": "Demande de rendez-vous"
       },
@@ -3752,7 +3775,7 @@
       "numberVia": {
         "tradecatch": "Numéro TradeCatch",
         "bland": "Ligne directe vers l’agent vocal Bland",
-        "carrier_forwarding": "Votre ligne d’affaires (votre opérateur la renvoie à TradeCatch)"
+        "carrier_forwarding": "Votre ligne d’affaires (votre opérateur la transfère à TradeCatch)"
       },
       "routingNow": {
         "title": "Ce que fait un appel en ce moment",
@@ -3760,7 +3783,7 @@
         "ai": "La réceptionniste répond immédiatement.",
         "reject": "L’appel serait refusé. Vérifiez la gestion des appels par IA.",
         "afterHours": "Nous sommes actuellement en dehors des heures d’ouverture.",
-        "limitedByPlan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais votre forfait ne fait pas sonner votre téléphone d’abord avec ce réglage ancien : la réceptionniste répond donc tout de suite, y compris lors d’un vrai appel. Choisissez de nouveau un mode dans Gestion des appels par IA, ou passez à un forfait supérieur."
+        "limitedByPlan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais votre forfait n’inclut pas le transfert d’appel en direct : la réceptionniste répond donc tout de suite, y compris lors d’un vrai appel. Passez à un forfait supérieur pour que votre téléphone sonne d’abord."
       },
       "expected": {
         "title": "Ce que vous devriez entendre",
@@ -3808,7 +3831,7 @@
       "simulatedBadge": "Simulation",
       "status": {
         "completed": "Terminé",
-        "transferred": "Répondu sur votre téléphone",
+        "transferred": "Transféré à une personne",
         "caller_hung_up": "L’appelant a raccroché",
         "voicemail": "Messagerie vocale",
         "failed": "Échec"
@@ -3849,8 +3872,8 @@
         "missed": "Sans réponse",
         "ai_started": "La réceptionniste répond",
         "ai_turn": "Échange",
-        "transfer_attempt": "Votre téléphone sonne",
-        "transfer_result": "Résultat de la sonnerie",
+        "transfer_attempt": "Transfert tenté",
+        "transfer_result": "Résultat du transfert",
         "status": "Statut de l’appel",
         "relay_ended": "Session vocale terminée",
         "finalized": "Appel enregistré",
@@ -3859,7 +3882,7 @@
       "notes": {
         "voice_engine_conversation_relay": "Sur les vrais appels, cette ligne utilise le moteur vocal en continu. La simulation utilise la réceptionniste intégrée à règles : la formulation peut différer.",
         "voice_engine_livekit": "Sur les vrais appels, cette ligne utilise l’agent vocal. La simulation utilise la réceptionniste intégrée à règles : la formulation peut différer.",
-        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait ne fait pas sonner votre téléphone d’abord avec ce réglage ancien : la réceptionniste a donc répondu tout de suite. Un vrai appel se comporte de la même façon."
+        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait n’inclut pas le transfert d’appel en direct : la réceptionniste a donc répondu tout de suite. Un vrai appel se comporte de la même façon."
       },
       "errors": {
         "receptionist_not_activated": "La réceptionniste n’est pas activée : les vrais appels ne lui parviendraient pas. Activez-la dans les paramètres de la réceptionniste.",
@@ -3870,8 +3893,8 @@
         "routing_rejected": "L’acheminement enregistré refuse cet appel : la réponse par IA est désactivée et aucun téléphone n’est réglé pour sonner. Activez la réponse par IA ou ajoutez un téléphone à faire sonner.",
         "language_not_enabled": "La réceptionniste n’est pas configurée pour cette langue. Choisissez l’une de ses langues activées.",
         "scenario_not_applicable": "Ce scénario exige que le téléphone de l’entrepreneur sonne d’abord, mais les appels vont actuellement directement à la réceptionniste. Choisissez « Le téléphone de l’entrepreneur sonne d’abord » dans Gestion des appels par IA.",
-        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait ne fait pas sonner votre téléphone d’abord avec ce réglage ancien : un appel va directement à la réceptionniste et un appel manqué ne peut pas être montré. Choisissez de nouveau un mode dans Gestion des appels par IA, ou lancez un autre scénario.",
-        "no_transfer_destination": "Ce scénario ne peut pas être montré avec vos réglages actuels. Lancez un autre scénario.",
+        "ring_first_unavailable_on_plan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais ce forfait n’inclut pas le transfert d’appel en direct : un appel va directement à la réceptionniste et un appel manqué ne peut pas être montré. Passez à un forfait supérieur ou lancez un autre scénario.",
+        "no_transfer_destination": "Aucun téléphone n’est disponible pour un transfert (aucun numéro de transfert, pas de transfert en direct dans votre forfait, ou hors des heures de transfert). Ajoutez-en un dans les paramètres de transfert.",
         "voice_engine_not_simulatable": "Les appels de cette entreprise sont confiés à l’agent vocal, qu’une simulation ne peut pas exécuter. Utilisez plutôt le test en direct.",
         "test_caller_is_personal_contact": "Le numéro de l’appelant simulé figure dans votre liste de contacts personnels : il n’atteindrait pas la réceptionniste.",
         "persistence_failed": "La simulation a été exécutée, mais son résultat n’a pas pu être enregistré; il n’est donc pas affiché. Réessayez dans un instant.",
@@ -3988,8 +4011,8 @@
         "title": "Lisez ceci à voix haute",
         "wordsIntro": "Ces trois mots ont été choisis à l'instant pour vous. Prononcez-les clairement : ils prouvent que cet enregistrement a été fait par vous, aujourd'hui.",
         "wordsLabel": "Vos trois mots",
-        "script": "Bonjour, voici ma voix. Je l'enregistre pour que ma réceptionniste puisse parler comme moi lorsque des clients appellent mon entreprise. Aujourd'hui, je prononce les mots {word1}, {word2} et {word3}. J'autorise l'utilisation de cet enregistrement pour créer une copie de ma voix, et j'accepte que cette voix accueille mes clients, note leurs coordonnées et réponde à leurs questions sur mon entreprise. Merci d'avoir appelé, comment puis-je vous aider aujourd'hui ? D'accord, je comprends. Pouvez-vous me donner votre adresse complète, avec le code postal ? Parfait. Est-ce que mardi à quatorze heures trente vous conviendrait, ou préférez-vous jeudi matin ? C'est noté : le 12, rue des Érables, mardi après-midi. Ne vous inquiétez pas, s'il s'agit d'une urgence, nous vous rappelons dès que possible. Merci beaucoup, et bonne journée !",
-        "tips": "Lisez tout le texte comme si vous répondiez à un client au téléphone : à votre rythme, avec votre ton habituel, dans une pièce calme. Votre voix clonée reprendra cette façon de parler. Le texte expire dans 10 minutes. Rien n'est envoyé avant que vous appuyiez sur « Créer ma voix ».",
+        "script": "Bonjour, voici ma voix. Je l'enregistre pour que ma réceptionniste puisse parler comme moi lorsque des clients appellent mon entreprise. Merci d'avoir appelé, comment puis-je vous aider aujourd'hui ? Aujourd'hui, je prononce les mots {word1}, {word2} et {word3}. J'autorise l'utilisation de cet enregistrement pour créer une copie de ma voix, et j'accepte que cette voix accueille mes clients, note leurs coordonnées et réponde à leurs questions sur mon entreprise. Qu'il s'agisse d'une simple question, d'une soumission ou d'une urgence, nous ferons de notre mieux pour vous rappeler dès que possible.",
+        "tips": "Lisez tout le texte. Il expire dans 10 minutes. Rien n'est envoyé avant que vous appuyiez sur « Créer ma voix ».",
         "newText": "Obtenir un nouveau texte",
         "start": "Commencer l'enregistrement",
         "or": "ou",
@@ -4107,7 +4130,7 @@
         "livekit_handoff_not_configured": "La voix avancée n'est pas branchée pour cet acheminement; la voix standard répond à la place.",
         "missing_forwarding_phone": "Ajoutez le numéro d'entreprise que votre fournisseur renvoie.",
         "carrier_forwarding_unverifiable": "Avec le renvoi d'appels, c'est votre fournisseur qui décide quels appels arrivent chez TradeCatch. Modifier ce réglage ne change pas le renvoi chez votre fournisseur.",
-        "transfer_target_is_forwarding_phone": "Un numéro enregistré est le téléphone qui renvoie vers TradeCatch. Il est ignoré, sinon l'appel tournerait en boucle.",
+        "transfer_target_is_forwarding_phone": "Un numéro de transfert est le téléphone qui renvoie vers TradeCatch. Il est ignoré, sinon l'appel tournerait en boucle.",
         "no_test_call_yet": "Aucun appel test n'a encore confirmé cette configuration.",
         "test_call_took_other_path": "Le dernier appel test n'a pas suivi le parcours prévu."
       },
@@ -4156,11 +4179,14 @@
         "policy": "Quand ils appellent",
         "policies": {
           "message": "Faire jouer un court message, puis terminer l'appel",
+          "transfer": "Faire sonner un autre téléphone de mon choix",
           "end": "Terminer l'appel"
         },
         "messageFr": "Message en français",
         "messageEn": "Message en anglais",
         "messagePlaceholder": "Laissez vide pour le message par défaut.",
+        "transferTo": "Téléphone à faire sonner",
+        "transferHelp": "Ne doit pas être votre numéro TradeCatch ni un téléphone qui renvoie vers lui.",
         "unknownPolicy": "Quand l'appelant masque son numéro",
         "unknownPolicies": {
           "ai": "Répondre normalement",
@@ -4325,7 +4351,7 @@
       "agentLabel": "Réceptionniste",
       "callerLabel": "Vous",
       "systemLabel": "Démo",
-      "afterHoursNote": "En dehors des heures d’ouverture, la réceptionniste prend un message pour qu’on vous rappelle. Une odeur de gaz ou un incendie est signalé comme urgent et l’appelant est invité à composer le 9-1-1.",
+      "afterHoursNote": "En dehors des heures d’ouverture, la réceptionniste prend un message pour qu’on vous rappelle. Une odeur de gaz ou un incendie est signalé comme urgent et l’appelant est invité à composer le 9-1-1. Les appels ne sont jamais transférés.",
       "ended": "L'appel est terminé.",
       "restart": "Démarrer un autre appel",
       "error": "La démo est indisponible pour le moment. Réessayez dans un instant.",
@@ -4425,7 +4451,7 @@
         },
         {
           "title": "Un appel urgent",
-          "body": "Elle dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, signale l’appel comme urgent et vous alerte en premier."
+          "body": "Elle dit à l’appelant de composer le 9-1-1 si quelqu’un est en danger, signale l’appel comme urgent et vous alerte en premier. Elle ne transfère jamais l’appel."
         }
       ],
       "outcomeLabel": "Tous les chemins se terminent de la même façon",
@@ -4517,7 +4543,7 @@
         "Vous êtes alerté en premier",
         "Détails et conversation enregistrés"
       ],
-      "note": "TradeCatch n’est pas un service de répartition d’urgence. Les décisions de sécurité et les travaux réglementés restent à votre équipe et aux services d’urgence."
+      "note": "TradeCatch n’est pas un service de répartition d’urgence et ne transfère pas les appels. Les décisions de sécurité et les travaux réglementés restent à votre équipe et aux services d’urgence."
     },
     "summary": {
       "eyebrow": "Après l’appel",
@@ -5425,94 +5451,391 @@
       "summaryRequest": "Illustration : un client appelle, TradeCatch répond, pose les questions sur le travail, envoie la demande à votre équipe et l’ajoute à votre tableau de bord.",
       "newBadge": "Nouveau"
     },
-    "voice": {
-      "screenLabel": "Un appel répondu par votre réceptionniste, de la première sonnerie à votre tableau de bord",
-      "summaryIntro": "Illustration avec une entreprise fictive : un client appelle, votre réceptionniste répond, converse avec lui et note le travail, l’urgence, son nom, son adresse et son numéro.",
-      "summaryBooked": "Elle vérifie votre agenda, propose deux plages libres et réserve celle que le client choisit.",
-      "summaryRequest": "Elle note le moment que préfère le client et prépare la demande pour que votre équipe confirme l’heure.",
-      "summaryCallback": "Quand le client demande à parler au propriétaire, elle prend une demande de rappel au sujet du prix.",
-      "summaryEnd": "À la fin de l’appel, le résumé apparaît dans votre tableau de bord.",
-      "incoming": "Appel entrant",
-      "line": "Vers votre ligne d’entreprise",
-      "caller": "Nouveau client",
-      "callerLine": "Cellulaire",
-      "answering": "Votre réceptionniste décroche",
-      "answered": "Répondu automatiquement",
-      "onCall": "Réceptionniste en ligne",
-      "callEnded": "Appel terminé",
-      "speakerAgent": "Réceptionniste",
+    "screenLabelBooked": "Comment un appel manqué devient un travail réservé",
+    "screenLabelRequest": "Comment TradeCatch fait le suivi d’un appel manqué",
+    "busy": "Sur un chantier",
+    "incoming": "Appel entrant",
+    "customer": "Nouveau client",
+    "service": "Demande de plomberie",
+    "decline": "Refuser",
+    "answer": "Répondre",
+    "missed": "Appel manqué",
+    "textingBack": "TradeCatch répond par texto",
+    "auto": "Envoyé automatiquement",
+    "sms1": "Bonjour! Ici votre équipe de plomberie. Désolés d’avoir manqué votre appel. Comment pouvons-nous vous aider ? Répondez STOP pour vous désabonner.",
+    "sms2": "Mon chauffe-eau fuit. Quelqu’un peut passer cette semaine ?",
+    "sms3": "Désolés de l’apprendre. Quels sont votre nom et l’adresse du service ?",
+    "sms5Booked": "Merci, Sam. Disponibilités : jeudi de 9 h à 11 h ou vendredi de 14 h à 16 h. Laquelle vous convient ?",
+    "sms5Request": "Merci, Sam. Quel jour et quelle heure vous conviennent le mieux ?",
+    "sms6": "Jeudi matin, s’il vous plaît",
+    "calTitle": "Votre agenda",
+    "calWorking": "Vérification des disponibilités…",
+    "calFound": "2 plages libres trouvées",
+    "calDone": "Jeudi de 9 h à 11 h réservé",
+    "slotWed": "mer. 13 h à 15 h",
+    "slotFri": "ven. 14 h à 16 h",
+    "slotBusy": "occupé",
+    "reqTitle": "Détails de la demande",
+    "reqWorking": "Organisation de la demande…",
+    "reqDone": "Prête pour que vous confirmiez l’heure",
+    "reqService": "Fuite de chauffe-eau",
+    "reqName": "Sam",
+    "reqAddress": "24 rue des Érables",
+    "notifyApp": "TradeCatch",
+    "notifyNow": "maintenant",
+    "notifyBookedBody": "Sam · Fuite de chauffe-eau · jeu. 9 h à 11 h · 24 rue des Érables",
+    "notifyRequestBody": "Sam · Fuite de chauffe-eau · Préfère jeudi matin · 24 rue des Érables",
+    "resultNote": "Récupéré pendant que vous travailliez",
+    "composer": "Texto",
+    "noticeLeft": "Texto instantané",
+    "noticeBooked": "Agenda mis à jour",
+    "noticeRequest": "Détails envoyés"
+  },
+  "callDemo": {
+    "ui": {
+      "workflowLabel": "Choisir ce que vous voulez voir",
+      "tabCall": "Appel téléphonique",
+      "tabSms": "Conversation SMS",
+      "badge": "Réceptionniste téléphonique",
+      "badgeSms": "Suivi par texto",
+      "example": "Appel illustratif",
+      "exampleSms": "Textos illustratifs",
+      "play": "Lire",
+      "pause": "Pause",
+      "playLabel": "Lire l’appel",
+      "pauseLabel": "Mettre l’appel en pause",
+      "listen": "Écouter",
+      "soundOnLabel": "Activer le son",
+      "soundOffLabel": "Couper le son",
+      "restartLabel": "Recommencer l’appel",
+      "progressLabel": "Progression de l’appel",
+      "timeText": "{current} sur {total}",
+      "loading": "Chargement de l’audio",
+      "audioError": "L’audio n’a pas pu être chargé. L’appel continue sans le son.",
+      "silentNote": "Joue sans le son. Appuyez sur Écouter pour entendre l’appel.",
+      "audioNote": "Voix générées à partir du script, avec la voix de la réceptionniste. Entreprise et client fictifs.",
+      "professional": "Forfait Professionnel",
+      "professionalShort": "Pro",
+      "agentName": "Lucie",
+      "agentRole": "Réceptionniste",
       "speakerCaller": "Client",
-      "lineGreet": "Merci d’avoir appelé Plomberie NorthStar ! Comment puis-je vous aider ?",
-      "lineNeed": "Bonjour, mon chauffe-eau fuit au sous-sol.",
-      "lineProbe": "Désolée d’entendre ça. Est-ce que ça fuit encore ?",
-      "lineUrgency": "Un petit goutte-à-goutte, depuis ce matin.",
-      "lineAskDetails": "D’accord. Quel est votre nom et l’adresse du service ?",
-      "lineDetails": "Sam Tremblay, 24 rue Maple. Ce numéro-ci est bon.",
-      "lineCheckBooked": "Merci, Sam. Un instant, je vérifie l’agenda.",
-      "lineOfferBooked": "J’ai jeudi de 9 h à 11 h ou vendredi de 14 h à 16 h. Qu’est-ce qui vous convient ?",
-      "linePickBooked": "Jeudi matin, s’il vous plaît.",
-      "lineConfirmBooked": "C’est fait. Votre rendez-vous est jeudi, de 9 h à 11 h.",
-      "lineAskRequest": "Merci, Sam. Quel jour et quelle heure vous conviendraient ?",
-      "linePickRequest": "Jeudi matin, si possible.",
-      "lineConfirmRequest": "C’est noté. L’équipe vous confirmera l’heure exacte.",
-      "lineAskOwner": "Parfait. Je pourrais parler au propriétaire pour le prix ?",
-      "lineCallback": "Je demande au propriétaire de vous rappeler au sujet du prix.",
+      "incoming": "Appel entrant",
+      "line": "Vers votre ligne d’affaires",
+      "answering": "Votre réceptionniste décroche",
+      "answered": "Réponse automatique",
+      "onCall": "Réceptionniste en ligne",
+      "onHold": "En attente",
+      "callEnded": "Appel terminé",
+      "urgent": "Urgent",
       "detailsTitle": "Prise de la demande",
+      "fieldPhone": "Numéro",
       "fieldNeed": "Besoin",
-      "fieldNeedValue": "Fuite de chauffe-eau",
       "fieldUrgency": "Urgence",
-      "fieldUrgencyValue": "Fuite active",
       "fieldName": "Nom",
-      "fieldNameValue": "Sam Tremblay",
       "fieldAddress": "Adresse",
-      "fieldAddressValue": "24 rue Maple",
-      "fieldPhone": "Rappel",
-      "fieldPhoneValue": "Ce numéro",
-      "calChecking": "Vérification de votre agenda",
-      "calFound": "2 plages libres trouvées",
-      "calPicked": "Jeudi choisi",
-      "calBooked": "Réservé : jeudi 9 h à 11 h",
-      "slot1": "Mer. 13 h",
-      "slot2": "Jeu. 9 h",
-      "slot3": "Ven. 14 h",
-      "slotBusy": "occupé",
-      "reqTitle": "Demande pour votre équipe",
-      "reqNoted": "Moment préféré noté",
-      "reqSent": "Prête pour votre équipe",
-      "reqNeed": "Fuite de chauffe-eau, active",
-      "reqPrefers": "Préfère jeudi matin",
-      "reqConfirm": "Votre équipe confirme l’heure",
-      "callbackTitle": "Demande de rappel",
-      "callbackDone": "Signalée au propriétaire",
-      "callbackTopic": "Au sujet du prix",
-      "callbackNumber": "Rappel à ce numéro",
-      "callbackFlag": "Ajoutée au résumé de l’appel",
       "notifyApp": "TradeCatch",
-      "notifyNow": "à l’instant",
-      "notifyTitle": "Nouveau résumé d’appel",
-      "notifyBodyBooked": "Sam Tremblay · Fuite de chauffe-eau · Réservé jeudi 9 h",
-      "notifyBodyRequest": "Sam Tremblay · Fuite de chauffe-eau · Préfère jeudi matin",
-      "appTitle": "Appels",
+      "notifyNow": "maintenant",
+      "appTitle": "TradeCatch",
       "appToday": "Aujourd’hui",
       "summaryTitle": "Résumé de l’appel",
-      "summaryBy": "Répondu par votre réceptionniste",
+      "summaryBy": "Répondu par Lucie, votre réceptionniste",
       "rowCustomer": "Client",
-      "rowCustomerValue": "Sam Tremblay, ce numéro",
       "rowNeed": "Besoin",
-      "rowNeedValue": "Fuite de chauffe-eau, goutte-à-goutte depuis ce matin",
       "rowAddress": "Adresse",
-      "rowAddressValue": "24 rue Maple",
       "rowOutcome": "Résultat",
-      "rowOutcomeBooked": "Réservé jeudi, de 9 h à 11 h",
-      "rowOutcomeRequest": "Préfère jeudi matin, heure à confirmer",
       "rowNext": "Prochaine étape",
-      "rowNextCallback": "Rappeler au sujet du prix",
-      "chipTranscript": "Transcription enregistrée",
-      "chipConfirmation": "Confirmation envoyée par texto",
-      "earlier": "Demande de débouchage",
-      "earlierTime": "8 h 40",
-      "noticeLeft": "Répondu automatiquement",
-      "noticeRight": "Résumé dans votre tableau de bord"
+      "chipTranscript": "Transcription complète",
+      "noticeLeft": "Chaque appel répondu",
+      "noticeRight": "Résumé dans votre tableau de bord",
+      "dashTitle": "Appels",
+      "dashLive": "Appel en cours",
+      "dashDone": "Terminé",
+      "dashWaiting": "En attente d’un appel",
+      "dashUnknown": "Nouvel appelant",
+      "dashStatus": {
+        "ring": "Sonnerie",
+        "talk": "En ligne avec Lucie",
+        "hold": "En attente",
+        "connected": "Avec {name}",
+        "ended": "Appel terminé"
+      },
+      "dashRequest": "Demande",
+      "dashService": "Service",
+      "dashAddress": "Adresse",
+      "dashPhone": "Téléphone",
+      "dashUrgency": "Urgence",
+      "dashAction": "Ce que fait Lucie",
+      "dashResult": "Résultat",
+      "dashNext": "Prochaine étape",
+      "dashSummaryReady": "Résumé prêt",
+      "dashCaps": "Dans cet appel",
+      "dashCalendar": "Votre horaire",
+      "dashDays": [
+        "Auj.",
+        "Demain",
+        "Ven."
+      ],
+      "dashMorning": "Matin",
+      "dashAfternoon": "Après-midi",
+      "dashOtherJob": "Occupé",
+      "dashHeld": "Proposé",
+      "dashTentative": "À confirmer",
+      "caps": {
+        "answer": "Répond automatiquement",
+        "bilingual": "Français et anglais",
+        "qualify": "Qualifie la demande",
+        "details": "Recueille les détails",
+        "urgent": "Détecte l’urgence",
+        "calendar": "Consulte votre horaire en direct",
+        "alternative": "Propose d’autres heures",
+        "book": "Réserve et confirme",
+        "request": "Prépare la demande",
+        "transfer": "Transfère à une personne",
+        "callback": "Signale un rappel",
+        "summary": "Résumé dans votre tableau de bord"
+      }
+    },
+    "sim": {
+      "tabsLabel": "Façons de voir TradeCatch",
+      "tabStory": "Voir l’histoire",
+      "tabCall": "Simuler un appel",
+      "tabSms": "Simuler un SMS",
+      "badge": "Simulation d’appel",
+      "title": "Écoutez votre réceptionniste gérer un appel",
+      "intro": "Choisissez un métier et suivez un vrai appel : la réceptionniste répond, comprend le travail, et votre tableau de bord se remplit pendant la conversation.",
+      "tradeLabel": "Choisissez un métier",
+      "scenario": {
+        "heating": "Prise de rendez-vous",
+        "plumbing": "Un appel d’urgence",
+        "electrical": "Un client qui vous demande"
+      },
+      "note": "Une démonstration scénarisée qui joue dans votre navigateur. Aucun appel n’est passé, aucun texto n’est envoyé et rien n’est réservé.",
+      "proLink": "Voir le forfait Professionnel"
+    },
+    "scenarios": {
+      "heating": {
+        "label": "Chauffage",
+        "business": "Nord Chauffage",
+        "caller": "Sam Tremblay",
+        "phone": "(514) 555-0142",
+        "service": "Fournaise qui cogne au démarrage",
+        "address": "24, rue des Érables, Laval",
+        "urgency": "Normale : chauffe encore, aucune odeur de gaz",
+        "variants": {
+          "booked": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Chauffage. How can I help you?",
+              "Bonjour! Ma fournaise fait un gros bruit de cognement chaque fois qu’elle part.",
+              "Je vois. Est-ce qu’elle chauffe encore? Sentez-vous une odeur de gaz?",
+              "Elle chauffe encore, pis aucune odeur. Quelqu’un pourrait passer demain matin?",
+              "Bien sûr. Quel est votre nom et l’adresse du service?",
+              "Sam Tremblay, 24, rue des Érables, à Laval.",
+              "Merci, Sam. Un instant, je vérifie l’horaire.",
+              "Demain matin est complet. Je peux vous offrir demain à 13 h, ou vendredi à 8 h.",
+              "Demain 13 h, c’est parfait.",
+              "Parfait. C’est réservé pour demain à 13 h pour votre fournaise.",
+              "Super, merci beaucoup!",
+              "Ça me fait plaisir, Sam. Bonne journée!"
+            ],
+            "actionTitles": [
+              "Vérification de votre horaire",
+              "Plages libres trouvées",
+              "Plage choisie",
+              "Rendez-vous réservé"
+            ],
+            "actionItems": [
+              "Demain matin",
+              "Demain 13 h",
+              "Ven. 8 h"
+            ],
+            "busy": "Complet",
+            "outcome": "Réservé par téléphone : demain, 13 h",
+            "next": "Visite du technicien demain à 13 h",
+            "notifyTitle": "Nouveau travail réservé",
+            "notifyBody": "Sam Tremblay : fournaise, demain 13 h",
+            "result": "Rendez-vous réservé",
+            "srSummary": "Illustration avec une entreprise de chauffage fictive : Sam appelle au sujet d’une fournaise qui cogne au démarrage. Lucie, la réceptionniste, répond en français et en anglais, vérifie qu’elle chauffe encore et qu’il n’y a pas d’odeur de gaz, prend son nom et son adresse, consulte l’horaire, explique que demain matin est complet, propose demain à 13 h ou vendredi à 8 h, et réserve demain à 13 h. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+          },
+          "request": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Chauffage. How can I help you?",
+              "Bonjour! Ma fournaise fait un gros bruit de cognement chaque fois qu’elle part.",
+              "Je vois. Est-ce qu’elle chauffe encore? Sentez-vous une odeur de gaz?",
+              "Elle chauffe encore, pis aucune odeur. Quelqu’un pourrait passer demain matin?",
+              "Bien sûr. Quel est votre nom et l’adresse du service?",
+              "Sam Tremblay, 24, rue des Érables, à Laval.",
+              "Merci, Sam. J’ai noté vos informations, avec demain matin comme moment préféré. L’équipe va faire le suivi pour confirmer l’heure exacte.",
+              "Super, merci beaucoup!",
+              "Ça me fait plaisir, Sam. Bonne journée!"
+            ],
+            "actionTitles": [
+              "Préparation de la demande",
+              "Préférence notée",
+              "Prête pour votre équipe"
+            ],
+            "actionItems": [
+              "Fournaise qui cogne au démarrage",
+              "Préfère demain matin",
+              "Votre équipe confirme l’heure"
+            ],
+            "busy": "",
+            "outcome": "Demande pour votre équipe",
+            "next": "Confirmer une heure avec Sam",
+            "notifyTitle": "Nouvelle demande",
+            "notifyBody": "Sam Tremblay : fournaise, préfère demain matin",
+            "result": "Demande prête à confirmer",
+            "srSummary": "Illustration avec une entreprise de chauffage fictive : Sam appelle au sujet d’une fournaise qui cogne au démarrage. Lucie, la réceptionniste, répond en français et en anglais, vérifie qu’elle chauffe encore et qu’il n’y a pas d’odeur de gaz, prend son nom et son adresse, et note demain matin comme moment préféré pour que l’équipe le confirme. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+          }
+        }
+      },
+      "plumbing": {
+        "label": "Plomberie",
+        "business": "Nord Plomberie",
+        "caller": "Julie Gagnon",
+        "phone": "(450) 555-0187",
+        "service": "Tuyau éclaté sous l’évier de cuisine",
+        "address": "118, avenue du Lac, Laval",
+        "urgency": "Urgente : fuite d’eau active",
+        "owner": "Éric",
+        "ownerRole": "Plombier de garde",
+        "variants": {
+          "oncall": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Plomberie. How can I help you?",
+              "Bonjour! Un tuyau vient d’éclater sous mon évier de cuisine, pis y’a de l’eau partout!",
+              "D’accord. Est-ce que quelqu’un est blessé, ou est-ce que l’eau s’approche de quelque chose d’électrique?",
+              "Non, personne est blessé. Mais ça arrête pas!",
+              "Compris. Quel est votre nom et votre adresse, pour que le plombier sache où aller?",
+              "Julie Gagnon, 118, avenue du Lac.",
+              "Je comprends, c’est urgent. Je vais vous transférer immédiatement à notre contact d’urgence.",
+              "Julie, c’est Éric de Nord Plomberie. J’ai votre adresse, je m’en viens tout de suite.",
+              "Oh, merci beaucoup!"
+            ],
+            "actionTitles": [
+              "Transfert au contact d’urgence",
+              "Appel à Éric",
+              "Éric est informé",
+              "Julie est avec Éric"
+            ],
+            "actionItems": [
+              "Appel à Éric, de garde",
+              "Éric informé de la fuite",
+              "Julie en ligne avec Éric"
+            ],
+            "busy": "",
+            "outcome": "Transféré à Éric, de garde",
+            "next": "Éric se rend à l’adresse",
+            "notifyTitle": "Urgence transférée",
+            "notifyBody": "Julie Gagnon : tuyau éclaté, en ligne avec Éric",
+            "result": "Urgence confiée à Éric",
+            "srSummary": "Illustration avec une entreprise de plomberie fictive : Julie appelle parce qu’un tuyau a éclaté sous son évier. Lucie, la réceptionniste, reconnaît une urgence, vérifie que personne n’est en danger, prend son nom et son adresse, puis la met en ligne avec Éric, le plombier de garde, après l’avoir informé. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+          },
+          "urgent": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Plomberie. How can I help you?",
+              "Bonjour! Un tuyau vient d’éclater sous mon évier de cuisine, pis y’a de l’eau partout!",
+              "D’accord. Est-ce que quelqu’un est blessé, ou est-ce que l’eau s’approche de quelque chose d’électrique?",
+              "Non, personne est blessé. Mais ça arrête pas!",
+              "Compris. Quel est votre nom et votre adresse, pour que le plombier sache où aller?",
+              "Julie Gagnon, 118, avenue du Lac.",
+              "Merci, Julie. J’ai signalé votre appel comme urgent. L’équipe reçoit vos informations dès qu’on raccroche, et elle va faire le suivi avec vous à ce numéro.",
+              "Correct. Merci.",
+              "Ça me fait plaisir, Julie. Gardez votre téléphone proche."
+            ],
+            "actionTitles": [
+              "Signalement de l’appel",
+              "Signalé urgent",
+              "Prête pour votre équipe"
+            ],
+            "actionItems": [
+              "Marqué urgent pour votre équipe",
+              "Nom, adresse et numéro notés",
+              "Votre équipe fait le suivi"
+            ],
+            "busy": "",
+            "outcome": "Urgent : faire le suivi maintenant",
+            "next": "Rappeler Julie au (450) 555-0187",
+            "notifyTitle": "Appel urgent",
+            "notifyBody": "Julie Gagnon : tuyau éclaté, suivi immédiat",
+            "result": "Demande urgente signalée",
+            "srSummary": "Illustration avec une entreprise de plomberie fictive : Julie appelle parce qu’un tuyau a éclaté sous son évier. Lucie, la réceptionniste, reconnaît une urgence, vérifie que personne n’est en danger, prend son nom et son adresse, et signale l’appel comme urgent pour que l’équipe fasse le suivi tout de suite. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+          }
+        }
+      },
+      "electrical": {
+        "label": "Électricité",
+        "business": "Nord Électrique",
+        "caller": "David Roy",
+        "phone": "(438) 555-0123",
+        "service": "Question sur une soumission de panneau",
+        "address": "57, rue des Chênes, Laval",
+        "urgency": "Normale",
+        "owner": "Marc",
+        "ownerRole": "Propriétaire",
+        "variants": {
+          "transfer": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Électrique. How can I help you?",
+              "Bonjour, Marc est passé la semaine dernière pour une soumission sur un nouveau panneau électrique, pis j’ai une question.",
+              "Bien sûr. Puis-je avoir votre nom et l’adresse des travaux?",
+              "David Roy, 57, rue des Chênes.",
+              "Merci, David. Quelle est votre question?",
+              "C’est à propos du prix, en fait. Est-ce que je pourrais parler à Marc directement?",
+              "Bien sûr, je vais vous transférer à un membre de notre équipe.",
+              "Allo David, c’est Marc. Vous aviez une question sur la soumission?",
+              "Oui, bonjour Marc! Merci de prendre mon appel."
+            ],
+            "actionTitles": [
+              "Transfert à Marc",
+              "Appel à Marc",
+              "Marc est informé",
+              "David est avec Marc"
+            ],
+            "actionItems": [
+              "Appel à Marc",
+              "Marc informé de la soumission",
+              "David en ligne avec Marc"
+            ],
+            "busy": "",
+            "outcome": "Transféré à Marc",
+            "next": "Marc a pris l’appel",
+            "notifyTitle": "Appel transféré",
+            "notifyBody": "David Roy : question sur la soumission du panneau",
+            "result": "Appel confié à Marc",
+            "srSummary": "Illustration avec une entreprise d’électricité fictive : David appelle avec une question sur une soumission. Lucie, la réceptionniste, prend son nom et son adresse et, quand il demande à parler à Marc, le propriétaire, elle informe Marc, puis met David en ligne avec lui. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+          },
+          "callback": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Électrique. How can I help you?",
+              "Bonjour, Marc est passé la semaine dernière pour une soumission sur un nouveau panneau électrique, pis j’ai une question.",
+              "Bien sûr. Puis-je avoir votre nom et l’adresse des travaux?",
+              "David Roy, 57, rue des Chênes.",
+              "Merci, David. Quelle est votre question?",
+              "C’est à propos du prix, en fait. Est-ce que je pourrais parler à Marc directement?",
+              "Je ne peux pas vous transférer pour le moment, mais j’ai noté que vous aimeriez que Marc vous rappelle à propos du prix. Est-ce le meilleur numéro pour vous joindre?",
+              "Oui, ce numéro-là est parfait.",
+              "Parfait. L’équipe va faire le suivi avec vous. Bonne journée, David!"
+            ],
+            "actionTitles": [
+              "Préparation d’un rappel",
+              "Rappel noté",
+              "Prêt pour Marc"
+            ],
+            "actionItems": [
+              "Au sujet du prix de la soumission",
+              "Meilleur numéro confirmé",
+              "Signalé à Marc"
+            ],
+            "busy": "",
+            "outcome": "Rappel demandé pour Marc",
+            "next": "Rappeler David au sujet du prix",
+            "notifyTitle": "Rappel demandé",
+            "notifyBody": "David Roy : prix de la soumission du panneau",
+            "result": "Rappel prêt pour Marc",
+            "srSummary": "Illustration avec une entreprise d’électricité fictive : David appelle avec une question sur une soumission. Lucie, la réceptionniste, prend son nom et son adresse et, quand il demande à parler à Marc, le propriétaire, elle note un rappel au sujet du prix et confirme le meilleur numéro pour le joindre. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+          }
+        }
+      }
     }
   }
 }

@@ -59,6 +59,11 @@ test.describe("accessibility smoke", () => {
       page,
     }) => {
       await page.goto(path);
+      // Settled states only (the home demonstrations play silently).
+      await page.addStyleTag({
+        content:
+          "*,*::before,*::after{transition:none!important;animation:none!important}",
+      });
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
@@ -99,6 +104,12 @@ for (const [device, viewport] of Object.entries(SMALL_SCREENS)) {
             .querySelectorAll("[data-reveal]")
             .forEach((el) => el.classList.add("is-visible")),
         );
+        // The home demonstrations play silently; judge contrast on settled
+        // states, not on text caught halfway through a fade.
+        await page.addStyleTag({
+          content:
+            "*,*::before,*::after{transition:none!important;animation:none!important}",
+        });
         const results = await new AxeBuilder({ page })
           .withRules(["color-contrast"])
           .analyze();

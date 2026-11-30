@@ -80,7 +80,7 @@
   --shadow-header: 0 8px 30px -18px rgb(var(--ink-rgb) / 0.35);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --header-h: clamp(64px, 5vw, 68px);
+  --header-h: clamp(68px, 7vw, 86px);
   /* Vertical rhythm of a marketing section: 36px phone, 64px wide desktop. */
   --section-y: clamp(36px, 5.2vw, 64px);
   --section-y-tight: clamp(28px, 3.6vw, 48px);
@@ -224,35 +224,6 @@ h1 {
 :focus-visible {
   outline: 2px solid var(--color-orange);
   outline-offset: 3px;
-}
-
-/*
- * Phones: iOS Safari zooms the whole page when a field smaller than 16px gets
- * focus, and the visitor has to pinch back out. Below `sm`, text fields are at
- * least 16px. Fields already set larger keep their size; this rule is
- * unlayered, so it wins over the smaller Tailwind size utilities.
- */
-@media (max-width: 639px) {
-  :is(
-      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]),
-      select,
-      textarea
-    ):not(
-      [class*="text-base"],
-      [class*="text-lg"],
-      [class*="text-xl"],
-      [class*="text-2xl"],
-      [class*="text-3xl"],
-      [class*="text-[16"],
-      [class*="text-[17"],
-      [class*="text-[18"],
-      [class*="text-[19"],
-      [class*="text-[2"],
-      [class*="text-[3"],
-      [class*="text-[clamp"]
-    ) {
-    font-size: 16px;
-  }
 }
 
 /* Hero ink grid */
@@ -616,14 +587,7 @@ body.demo-video-active {
   }
 }
 
-/* Header email icon: closing its dialog hands focus back to it. After a mouse
-   or touch visit that must not leave a ring on screen; keyboard visits keep it. */
-.tc-nav-quiet[data-pointer-focus]:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/* ── Illustrative hero phone (src/components/ui/receptionist-call-phone.tsx) ──
+/* ── Illustrative hero phones (call-demo/CallPhone.tsx, ui/workflow-phone.tsx) ──
    Each step is a [data-wf-beat] that is on or off. Only opacity and transforms
    change, so the sequence never triggers layout. The server renders the
    finished screen. Where scripts will run and motion is welcome, the first
@@ -768,25 +732,89 @@ body.demo-video-active {
     transform: rotate(360deg);
   }
 }
-/* Receptionist call phone (receptionist-call-phone.tsx), on the same .tc-wf
-   contract. The transcript slides up as each line arrives, and the words of
-   the line being spoken appear one after the other (--rc-i, --rc-word set
-   inline). Off a call the waveforms stop, so nothing animates unseen. */
-.tc-wf[data-wf-live] .tc-rc-list {
+/* SMS phone (workflow-phone.tsx): the thread slides as messages arrive. The
+   finished thread sits clear of the result card (RESULT_LIFT in
+   workflow-phone.tsx); while the workflow plays, the player sets it inline. */
+.tc-wf[data-wf-live] .tc-wf-list {
   transition: transform 0.6s var(--ease-out);
 }
-.tc-rc-word {
-  transition: opacity 0.22s var(--ease-out);
+.tc-wf .tc-wf-list {
+  transform: translateY(-26px);
+}
+/* Call phone (call-demo/CallPhone.tsx), on the same .tc-wf contract. The
+   transcript slides up as each line arrives. */
+.tc-wf[data-wf-live] .tc-rc-list {
+  transition: transform 0.6s var(--ease-out);
 }
 .tc-wf[data-wf-live] .tc-rc-line[data-on="false"] .tc-rc-word {
   opacity: 0;
 }
-.tc-wf[data-wf-live] .tc-rc-line[data-on="true"] .tc-rc-word {
-  transition-delay: calc(var(--rc-i) * var(--rc-word, 90ms) + 140ms);
+/* The line being said: its words follow the recording (--rc-shown is the
+   number of words said so far, set every frame by CallPhone). */
+.tc-wf[data-wf-live] .tc-rc-line[data-rc-current] .tc-rc-word {
+  opacity: clamp(0, calc(var(--rc-shown, 999) - var(--rc-i) + 0.35), 1);
 }
-.tc-voice[data-voice="off"] .tc-voice-bar {
-  animation: none;
-  transform: scaleY(0.22);
+.tc-cd-urgent {
+  transition: opacity 0.35s var(--ease-out);
+}
+/* Waveform bars. The frame loop scales them from the recording's loudness;
+   these are the resting shapes when it does not (finished call, paused,
+   reduced motion): the voice speaking stands taller than the one listening. */
+.tc-cd-bar {
+  transform: scaleY(calc(var(--h, 0.5) * 0.3));
+}
+.tc-cd-lane[data-active] .tc-cd-bar {
+  transform: scaleY(calc(var(--h, 0.5) * 0.8));
+}
+/* Call progress: orange up to where the call is (--p, set every frame). */
+.tc-cd-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.tc-cd-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-orange) var(--p, 0%),
+    rgb(var(--ink-rgb) / 0.14) var(--p, 0%)
+  );
+}
+.tc-cd-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-orange) var(--p, 0%),
+    rgb(var(--ink-rgb) / 0.14) var(--p, 0%)
+  );
+}
+.tc-cd-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--color-navy);
+  box-shadow: 0 1px 4px rgb(var(--ink-rgb) / 0.4);
+}
+.tc-cd-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--color-navy);
+  box-shadow: 0 1px 4px rgb(var(--ink-rgb) / 0.4);
+}
+.tc-cd-range:focus-visible {
+  outline: 2px solid var(--color-orange);
+  outline-offset: 2px;
+  border-radius: 999px;
 }
 
 /* ── Homepage motion ─────────────────────────────────────────────────────
@@ -965,26 +993,67 @@ body.demo-video-active {
   transform: scaleY(0);
 }
 
-/* Segmented control (before/after toggle). */
-.tc-lr-option {
+/* Segmented controls and tabs (before/after toggle, demo tabs). */
+.tc-lr-option,
+.tc-tab {
   transition:
     background-color 0.25s var(--ease-out),
     color 0.25s var(--ease-out),
     box-shadow 0.25s var(--ease-out);
 }
-.tc-lr-option[aria-pressed="true"] {
+.tc-lr-option[aria-pressed="true"],
+.tc-tab[aria-selected="true"] {
   background: var(--color-navy);
   color: #fff;
   box-shadow: 0 6px 14px -8px rgb(var(--ink-rgb) / 0.6);
 }
 @media (hover: hover) {
-  .tc-lr-option[aria-pressed="false"]:hover {
+  .tc-lr-option[aria-pressed="false"]:hover,
+  .tc-tab[aria-selected="false"]:hover {
     color: var(--color-heading);
   }
 }
 @media (scripting: none) {
-  .tc-lr-toggle {
+  .tc-lr-toggle,
+  .tc-tabs-list {
     display: none;
+  }
+}
+.tc-tabs[data-touched] .tc-tab-panel:not([hidden]) {
+  animation: tc-tab-in 0.35s var(--ease-out);
+}
+/* Hero switch between the phone call and the SMS conversation: the navy
+   thumb slides under the chosen option, the new phone fades in. */
+.tc-seg-thumb {
+  transition: transform 0.32s var(--ease-out);
+}
+.tc-seg[data-active="1"] .tc-seg-thumb {
+  transform: translateX(100%);
+}
+.tc-seg-option {
+  color: var(--color-secondary);
+  transition: color 0.25s var(--ease-out);
+}
+.tc-seg-option[aria-selected="true"] {
+  color: #fff;
+}
+@media (hover: hover) {
+  .tc-seg-option[aria-selected="false"]:hover {
+    color: var(--color-heading);
+  }
+}
+.tc-hero-switch[data-touched] .tc-seg-panel {
+  animation: tc-tab-in 0.4s var(--ease-out);
+}
+@media (scripting: none) {
+  .tc-seg {
+    display: none;
+  }
+}
+@keyframes tc-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
@@ -1240,7 +1309,7 @@ body.demo-video-active {
   }
 }
 
-/* Call phone waveforms (call-journey-phone.tsx, receptionist-call-phone.tsx). Each bar has its own speed and
+/* Call phone waveforms (call-journey-phone.tsx). Each bar has its own speed and
    phase, set inline, so the waveform moves like speech and never in step. The
    caller (data-voice=1) speaks a little louder than the pauses between lines. */
 .tc-voice-bar {
@@ -1305,4 +1374,10 @@ body.demo-video-active {
   .tc-voice-bar {
     transform: scaleY(0.55);
   }
+}
+
+/* Keep pointer-triggered dialog focus from leaving a visible ring. */
+.tc-nav-quiet[data-pointer-focus]:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

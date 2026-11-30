@@ -50,7 +50,10 @@ export default async function HomePage({
   return (
     <>
       {/* One hero for every width; the sections below differ by screen size. */}
-      <TradeCatchCinematicHero showScheduling={schedulingVerified()} />
+      <TradeCatchCinematicHero
+        showScheduling={schedulingVerified()}
+        showTransfer={false}
+      />
 
       <HomeMobile locale={locale} />
 

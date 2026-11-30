@@ -34,14 +34,9 @@
     "aiReceptionist": "Receptionist",
     "referral": "Rewards",
     "demo": "Demo",
-    "login": "Log in",
+    "login": "Login",
     "more": "More",
     "emailUs": "Email us",
-    "demoCompact": "Book a demo",
-    "language": "Language",
-    "changeLanguage": "change language",
-    "accountDashboardShort": "Dashboard",
-    "accountAdminShort": "Admin",
     "account": "Account",
     "accountDashboard": "My dashboard",
     "accountAdmin": "Admin dashboard",
@@ -243,7 +238,7 @@
         },
         {
           "q": "What happens during an emergency?",
-          "a": "For an urgent request, the receptionist records the details and flags it so you see it first. It never diagnoses a problem or gives safety instructions, and in an emergency the caller should always contact emergency services."
+          "a": "TradeCatch does not transfer calls. For an urgent request, the receptionist records the details and flags it so you see it first. It never diagnoses a problem or gives safety instructions, and in an emergency the caller should always contact emergency services."
         },
         {
           "q": "Can it work with our current phone number?",
@@ -1209,7 +1204,7 @@
       },
       {
         "q": "What happens during an emergency?",
-        "a": "For an urgent request, the receptionist tells the caller to dial 9-1-1 if anyone is in danger, records the details and flags the call so you see it first. It never diagnoses a problem or gives safety instructions you have not signed off on."
+        "a": "TradeCatch does not transfer calls. For an urgent request, the receptionist tells the caller to dial 9-1-1 if anyone is in danger, records the details and flags the call so you see it first. It never diagnoses a problem or gives safety instructions you have not signed off on."
       },
       {
         "q": "Can it work with our current phone number?",
@@ -1343,7 +1338,7 @@
       "sections": [
         {
           "heading": "Services",
-          "body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers calls in French and English, captures customer requests, and follows up by text. Professional includes everything in Essential and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service."
+          "body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers calls in French and English, captures customer requests, and follows up by text. Professional includes everything in Essential and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Call transfer, voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service."
         },
         {
           "heading": "Client responsibilities",
@@ -1355,7 +1350,7 @@
         },
         {
           "heading": "Emergency handling",
-          "body": "The system flags urgent calls using rules the client approves in advance and tells callers to contact emergency services when anyone may be in danger. It does not itself assess or respond to emergencies. Handling of urgent or safety-related situations remains the responsibility of the contractor and their qualified personnel at all times, and clients must maintain their own emergency-response process independent of this system."
+          "body": "The system flags urgent calls using rules the client approves in advance and tells callers to contact emergency services when anyone may be in danger. It does not transfer calls and does not itself assess or respond to emergencies. Handling of urgent or safety-related situations remains the responsibility of the contractor and their qualified personnel at all times, and clients must maintain their own emergency-response process independent of this system."
         },
         {
           "heading": "Fees and payment",
@@ -1467,7 +1462,7 @@
         },
         {
           "heading": "Approved urgent-call rules only",
-          "body": "Messages and urgent-call flags follow templates and rules you signed off on. Change those rules with us in writing before they go live."
+          "body": "Messages and urgent-call flags follow templates and rules you signed off on. TradeCatch does not transfer calls. Change those rules with us in writing before they go live."
         },
         {
           "heading": "Customer-facing clarity",
@@ -1513,6 +1508,7 @@
     ],
     "doesNotTitle": "What it does not do",
     "doesNot": [
+      "Transfer calls to a person",
       "Diagnose plumbing, electrical, HVAC or safety problems",
       "Give emergency instructions you did not approve",
       "Guarantee revenue or that every caller will respond",
@@ -1547,33 +1543,37 @@
     "timelineProgress": "Timeline progress",
     "play": "Play",
     "pause": "Pause",
+    "platform": {
+      "playerTitle": "TradeCatch demo",
+      "transcript": "You're busy on the job. Your phone rings, but you can't answer. And just like that, a customer can move on to your competitor. Meet the TradeCatch Receptionist. It answers your calls as your business, in French or English, even when you can't pick up. Receptionist: Thank you for calling NorthStar Plumbing! How can I help you today? Caller: Hi, my kitchen sink is leaking. Do you do repairs in Laval? Receptionist: Yes, we serve Laval and the surrounding area. Is the leak causing any flooding? Caller: No, but I'd like someone to come by tomorrow. Receptionist: Of course. What time works best for you? Caller: Around ten in the morning. Receptionist: Perfect. I've sent your request for tomorrow at 10 a.m. to the team. They'll text you shortly to confirm. Caller: My basement is flooding! I need to speak to someone right now. Receptionist: I understand, this is urgent. I'm connecting you to the on-call technician right away. Emergencies you define go straight to your on-call line. Every call lands in one workspace: the lead, the call summary and the appointment request. Your team confirms the visit in one click, without leaving the job. And when a call goes unanswered or a quote goes quiet, automatic follow-ups keep the conversation moving. Stop letting opportunities slip away. TradeCatch: every call counts. Illustrative demo with a fictional business. The Receptionist is a founder-configured pilot; features vary by plan."
+    },
     "missedCall": {
       "playerTitle": "TradeCatch missed-call demo",
       "transcript": "You're working. A customer calls. You miss it. And that customer might already be calling your competitor. With TradeCatch, an eligible missed call triggers a text back under your company's name, so you reconnect before the opportunity disappears. TradeCatch captures the conversation, organizes the lead, and keeps you informed, all in one workspace. Sent a quote and heard nothing back? TradeCatch follows up automatically, and a reply stops the sequence. Less chasing. More opportunities. TradeCatch: every call counts. Illustrative demo with a fictional business. Missed-call recovery runs as a controlled pilot."
     },
     "underTheSink": {
       "playerTitle": "Under the sink: the Receptionist answers",
-      "transcript": "You’re under a sink. Your phone’s ringing. And you can’t answer. That caller isn’t leaving a voicemail. They’re calling the next plumber. Caller: [sighs] Come on… Same job. This time, TradeCatch picks up. Receptionist: Thanks for calling NorthStar Plumbing. How can I help? Caller: Hi, my kitchen sink is leaking. Do you cover Laval? Receptionist: We do. What’s your address, and when works best for you? Caller: 45 Laurier, in Laval. Tomorrow morning, around ten? Receptionist: Perfect. Let me check the calendar. Receptionist: Tomorrow at ten is open. You’re booked! Caller: Amazing, thank you! You stay on the job. TradeCatch checks your calendar, and books the visit. TradeCatch. Every call counts. Book a free demo at tradecatch.ca.",
-      "disclosure": "A dramatization with a fictional business, not a customer story. The receptionist checks the calendar and books the visit during the call. Booking is part of the Professional plan and works with Google Calendar, once it has been tested with you during setup. On Essential, your team confirms the time."
+      "transcript": "You’re under a sink. Your phone’s ringing. And you can’t answer. That caller isn’t leaving a voicemail. They’re calling the next plumber. Caller: [sighs] Come on… Same job. This time, TradeCatch picks up. Receptionist: Thanks for calling NorthStar Plumbing. How can I help? Caller: Hi, my kitchen sink is leaking. Do you cover Laval? Receptionist: We do. What’s your address, and when works best? Caller: 45 Laurier, in Laval. Tomorrow morning, around ten? Receptionist: Perfect. I’ve sent your request to the team. They’ll text you to confirm. You stay on the job. TradeCatch answers, and hands you the details. TradeCatch. Every call counts. Book a free demo at tradecatch.ca.",
+      "disclosure": "A dramatization with a fictional business, not a customer story. The receptionist answers and takes the request. Your team confirms the appointment."
     }
   },
   "demoStories": {
     "eyebrow": "See it on the job",
     "headline": "A call you can’t take. Here is what happens next.",
     "intro": "A short dramatization with a fictional plumbing company. It has captions, and sound plays only when you press play.",
-    "note": "A dramatization with a fictional business, not a customer story. Booking during the call is part of the Professional plan, with Google Calendar. On Essential, your team confirms the time.",
+    "note": "A dramatization with a fictional business, not a customer story. It shows the receptionist answering and taking the request. Your team confirms the appointment.",
     "watchLabel": "Watch the video:",
     "cards": {
       "underTheSink": {
         "tag": "Receptionist",
         "title": "Under the sink",
-        "blurb": "Your hands are full. The receptionist answers, checks your calendar and books the visit during the call."
+        "blurb": "Your hands are full. The receptionist answers, takes the caller’s details and sends your team the request."
       }
     },
     "benefits": [
       "Answers in French or English, under your business name.",
       "Captures the name, address, service needed and how urgent it is.",
-      "On Professional, checks your calendar and books the visit during the call."
+      "Sends you the request so you can call back when you are free."
     ],
     "simulator": {
       "tabsLabel": "Demo",
@@ -2349,8 +2349,8 @@
         "message_taken": "Message taken",
         "appointment_requested": "Appointment requested",
         "appointment_booked": "Appointment booked",
-        "transferred": "Passed to you",
-        "emergency_transferred": "Emergency call",
+        "transferred": "Transferred",
+        "emergency_transferred": "Emergency transferred",
         "faq_answered": "Question answered",
         "voicemail": "Voicemail",
         "caller_hung_up": "Caller hung up",
@@ -2989,7 +2989,7 @@
         "appointments": "Appointments",
         "replies": "Customer replies, including Gmail",
         "quote_accepted": "Accepted quotes",
-        "transfer_failed": "Calls not answered on your phone",
+        "transfer_failed": "Failed transfers",
         "automation_failures": "Automation problems",
         "daily_summary": "Where to send the daily summary",
         "outages": "Receptionist outages",
@@ -3532,12 +3532,21 @@
       "personalityHelp": "Optional, e.g. warm, brief and professional. Only used when the advanced conversation mode is enabled.",
       "facts": "Business facts",
       "factsHelp": "Services, service area, minimum job size, anything a caller may ask. It will not invent anything that is not here or in the FAQ.",
+      "routingTitle": "Departments and people",
+      "routingIntro": "When a caller asks for one of these during business hours, the call is transferred.",
+      "deptName": "Name",
+      "deptPhone": "Phone",
+      "deptKeywords": "Words callers use (comma-separated)",
+      "addDept": "Add a department",
       "faqTitle": "Answers to common questions",
       "faqIntro": "The receptionist answers only from these approved answers.",
       "faqKeywords": "Trigger words (comma-separated)",
       "faqAnswerFr": "Answer (French)",
       "faqAnswerEn": "Answer (English)",
       "addFaq": "Add a question",
+      "emergencyTitle": "Emergency and fallback lines",
+      "emergencyIntro": "A gas smell, fire, flooding or electrical hazard is always bridged to the emergency line, even after hours. The fallback line takes over if something goes wrong.",
+      "emergencyPhone": "Emergency (on-call) line",
       "fallbackPhone": "Fallback line",
       "linesBlank": "Blank = your technician / owner from your account.",
       "notifyTitle": "Call summaries",
@@ -3589,6 +3598,12 @@
       "promptPreviewTimezone": "your account timezone",
       "promptSafety": "Safety limits are enforced by the phone system whatever is written here: emergencies, no invented prices or times, and no booking confirmation before a time is really reserved. These instructions apply when the receptionist uses an AI model; without one it follows its built-in script.",
       "faqQuestion": "Question",
+      "transferTitle": "Call transfers & human escalation",
+      "transferIntro": "Authorized numbers and what happens if nobody answers.",
+      "primaryTransfer": "Primary transfer number",
+      "secondaryTransfer": "Secondary transfer number",
+      "transferTimeout": "Transfer timeout (seconds)",
+      "failedTransfer": "If transfer fails",
       "appointmentTitle": "Appointment management",
       "appointmentIntro": "Whether the receptionist books during the call. It only offers times your calendar has open.",
       "duration": "Duration (minutes)",
@@ -3610,6 +3625,7 @@
         "calls": "Calls handled",
         "appointments": "Appointments booked",
         "appointmentsRequested": "Appointment requests",
+        "transfers": "Transfers",
         "lastActivity": "Last activity",
         "mode": "Call mode"
       },
@@ -3646,6 +3662,11 @@
         "normal": "Normal",
         "fast": "Fast"
       },
+      "failed": {
+        "take_message": "Take a message",
+        "urgent_lead": "Create urgent lead",
+        "voicemail": "Voicemail"
+      },
       "test": {
         "title": "Test Receptionist",
         "badge": "Simulated conversation. No real calls, SMS, or email.",
@@ -3673,8 +3694,10 @@
         "duration": "Duration",
         "outcome": "Outcome",
         "urgency": "Urgency",
+        "transfer": "Transfer",
         "yes": "Yes"
       },
+      "plusOnlyTransfer": "Calls are not transferred. The receptionist takes the details and sends them to your team.",
       "plusOnlyBooking": "Booking a time during the call comes with Professional. On Essential, the receptionist captures the preferred times and your team confirms them.",
       "notifySmsEnabled": "Text me call summaries",
       "notifyEmailEnabled": "Email me call summaries",
@@ -3687,7 +3710,7 @@
         "faqAnswers": "Question {n}: write the answer in both French and English.",
         "faqKeywords": "Question {n}: each trigger word needs 2 to 40 characters, with 8 words at most.",
         "faqQuestion": "Question {n}: the question is too long (200 characters at most).",
-        "transferLoop": "A saved phone number cannot be the number your receptionist answers.",
+        "transferLoop": "A transfer number cannot be the number your receptionist answers.",
         "duplicateDepartment": "Two departments have the same name. Give each one a different name.",
         "notifySms": "The number for text summaries is not valid. Write it in international form, for example +14385551234.",
         "notifyEmail": "The email address for summaries is not valid.",
@@ -3735,7 +3758,7 @@
         "missed_call": "Missed call (contractor phone not answered)",
         "caller_hangup": "Caller hangs up",
         "receptionist_response": "Receptionist answers a question",
-        "routing_failure": "Routing failure (your phone does not answer)",
+        "routing_failure": "Routing failure (ring or transfer fails)",
         "transfer_request": "Caller asks for a person",
         "appointment_request": "Appointment request"
       },
@@ -3760,7 +3783,7 @@
         "ai": "The receptionist answers right away.",
         "reject": "The call would be rejected. Check AI Call Handling.",
         "afterHours": "It is currently outside business hours.",
-        "limitedByPlan": "Your settings ring the contractor’s phone first, but your plan does not ring your phone first with this older setting, so the receptionist answers right away, in a real call as well. Choose a mode again in AI Call Handling, or upgrade the plan."
+        "limitedByPlan": "Your settings ring the contractor’s phone first, but your plan does not include live call transfer, so the receptionist answers right away, in a real call as well. Upgrade the plan to have your phone ring first."
       },
       "expected": {
         "title": "What you should hear",
@@ -3808,7 +3831,7 @@
       "simulatedBadge": "Simulation",
       "status": {
         "completed": "Completed",
-        "transferred": "Answered on your phone",
+        "transferred": "Transferred to a person",
         "caller_hung_up": "Caller hung up",
         "voicemail": "Voicemail",
         "failed": "Failed"
@@ -3849,8 +3872,8 @@
         "missed": "Not answered",
         "ai_started": "Receptionist answers",
         "ai_turn": "Conversation turn",
-        "transfer_attempt": "Ringing your phone",
-        "transfer_result": "Ring result",
+        "transfer_attempt": "Transfer attempted",
+        "transfer_result": "Transfer result",
         "status": "Call status",
         "relay_ended": "Voice session ended",
         "finalized": "Call recorded",
@@ -3859,7 +3882,7 @@
       "notes": {
         "voice_engine_conversation_relay": "This line uses the streaming voice engine on real calls. The simulation runs the built-in rules receptionist, so wording can differ.",
         "voice_engine_livekit": "This line uses the voice agent on real calls. The simulation runs the built-in rules receptionist, so wording can differ.",
-        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not ring your phone first with this older setting, so the receptionist answered right away. A real call behaves the same way."
+        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not include live call transfer, so the receptionist answered right away. A real call behaves the same way."
       },
       "errors": {
         "receptionist_not_activated": "The receptionist is not activated, so real calls would not reach it. Activate it in Receptionist settings.",
@@ -3870,8 +3893,8 @@
         "routing_rejected": "The saved routing rejects this call: AI answering is off and no phone is set to ring. Turn AI answering on or add a phone to ring.",
         "language_not_enabled": "The receptionist is not set up for that language. Pick one of its enabled languages.",
         "scenario_not_applicable": "This scenario needs the contractor’s phone to ring first, but calls currently go straight to the receptionist. Choose “Contractor phone rings first” in AI Call Handling.",
-        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not ring your phone first with this older setting, so a call goes straight to the receptionist and a missed call cannot be shown. Choose a mode again in AI Call Handling, or run another scenario.",
-        "no_transfer_destination": "This scenario cannot be shown with your current settings. Run another scenario.",
+        "ring_first_unavailable_on_plan": "Your settings ring the contractor’s phone first, but this plan does not include live call transfer, so a call goes straight to the receptionist and a missed call cannot be shown. Upgrade the plan, or run another scenario.",
+        "no_transfer_destination": "No phone is available to transfer a call to (no transfer number, no live transfer on your plan, or outside transfer hours). Add one in Transfer settings.",
         "voice_engine_not_simulatable": "Calls to this business are handed to the voice agent, which a simulation cannot run. Use the live test instead.",
         "test_caller_is_personal_contact": "The simulated caller number is in your personal contacts list, so it would not reach the receptionist.",
         "persistence_failed": "The simulation ran but could not be saved, so it is not shown. Try again in a moment.",
@@ -3988,8 +4011,8 @@
         "title": "Read this aloud",
         "wordsIntro": "These three words were chosen just now for you. Say them clearly, they prove this recording was made by you today.",
         "wordsLabel": "Your three words",
-        "script": "Hello, this is my voice. I am recording it so that my receptionist can sound like me when customers call my business. Today I am saying the words {word1}, {word2} and {word3}. I give permission for this recording to be used to create a copy of my voice, and I am happy for it to greet my customers, take their details and answer their questions about my business. Thank you for calling, how can I help you today? Okay, I understand. Could you give me your full address, with the postal code? Perfect. Would Tuesday at two thirty work for you, or do you prefer Thursday morning? Got it: 12 Maple Street, Tuesday afternoon. Don't worry, if it is an emergency, we will call you back as soon as we can. Thanks so much, and have a great day!",
-        "tips": "Read the whole text the way you would answer a customer on the phone: at your own pace, in your usual tone, in a quiet room. Your cloned voice will pick up that way of speaking. The text expires in 10 minutes. Nothing is uploaded until you press “Create my voice”.",
+        "script": "Hello, this is my voice. I am recording it so that my receptionist can sound like me when customers call my business. Thank you for calling, how can I help you today? Today I am saying the words {word1}, {word2} and {word3}. I give permission for this recording to be used to create a copy of my voice, and I am happy for it to greet my customers, take their details and answer their questions about my business. Whether it is a quick question, a quote or an emergency, we will do our best to get back to you as soon as we can.",
+        "tips": "Read the whole text. The text expires in 10 minutes. Nothing is uploaded until you press “Create my voice”.",
         "newText": "Get new text",
         "start": "Start recording",
         "or": "or",
@@ -4107,7 +4130,7 @@
         "livekit_handoff_not_configured": "The advanced voice is not connected for this routing; the standard voice answers instead.",
         "missing_forwarding_phone": "Add the business number your carrier forwards from.",
         "carrier_forwarding_unverifiable": "With carrier forwarding, your carrier decides which calls reach TradeCatch. Changing this setting does not change your carrier's forwarding.",
-        "transfer_target_is_forwarding_phone": "A saved phone number is the phone that forwards to TradeCatch. It is skipped, because the call would loop back.",
+        "transfer_target_is_forwarding_phone": "A transfer number is the phone that forwards to TradeCatch. It is skipped, because the call would loop back.",
         "no_test_call_yet": "No test call has confirmed this setup yet.",
         "test_call_took_other_path": "The last test call did not take the expected route."
       },
@@ -4156,11 +4179,14 @@
         "policy": "When they call",
         "policies": {
           "message": "Play a short message, then end the call",
+          "transfer": "Ring another phone I choose",
           "end": "End the call"
         },
         "messageFr": "Message in French",
         "messageEn": "Message in English",
         "messagePlaceholder": "Leave empty for the default message.",
+        "transferTo": "Phone to ring",
+        "transferHelp": "Must not be your TradeCatch number or a phone that forwards to it.",
         "unknownPolicy": "When the caller hides their number",
         "unknownPolicies": {
           "ai": "Answer normally",
@@ -4325,7 +4351,7 @@
       "agentLabel": "Receptionist",
       "callerLabel": "You",
       "systemLabel": "Demo",
-      "afterHoursNote": "Outside business hours the receptionist takes a message for a callback. A gas smell or fire is flagged as urgent and the caller is told to dial 9-1-1.",
+      "afterHoursNote": "Outside business hours the receptionist takes a message for a callback. A gas smell or fire is flagged as urgent and the caller is told to dial 9-1-1. Calls are never transferred.",
       "ended": "The call has ended.",
       "restart": "Start another call",
       "error": "The demo is unavailable right now. Please try again in a moment.",
@@ -4425,7 +4451,7 @@
         },
         {
           "title": "An urgent call",
-          "body": "It tells the caller to dial 9-1-1 if anyone is in danger, flags the call as urgent and alerts you first."
+          "body": "It tells the caller to dial 9-1-1 if anyone is in danger, flags the call as urgent and alerts you first. It never transfers the call."
         }
       ],
       "outcomeLabel": "Every path ends the same way",
@@ -4517,7 +4543,7 @@
         "You are alerted first",
         "Details and conversation saved"
       ],
-      "note": "TradeCatch is not an emergency dispatch service. Safety decisions and licensed work stay with your team and the emergency services."
+      "note": "TradeCatch is not an emergency dispatch service and does not transfer calls. Safety decisions and licensed work stay with your team and the emergency services."
     },
     "summary": {
       "eyebrow": "After the call",
@@ -5425,94 +5451,391 @@
       "summaryRequest": "Illustration: a customer calls, TradeCatch answers, asks about the job, sends the request to your team and adds it to your dashboard.",
       "newBadge": "New"
     },
-    "voice": {
-      "screenLabel": "A call answered by your receptionist, from the first ring to your dashboard",
-      "summaryIntro": "Illustration with a fictional business: a customer calls, your receptionist answers and talks with them, and captures the job, the urgency, their name, address and number.",
-      "summaryBooked": "It checks your calendar, offers two open times and books the one the customer picks.",
-      "summaryRequest": "It notes the time the customer prefers and prepares the request for your team to confirm.",
-      "summaryCallback": "When the customer asks for the owner, it takes a callback request about the price.",
-      "summaryEnd": "When the call ends, its summary appears on your dashboard.",
+    "screenLabelBooked": "How a missed call becomes a booked job",
+    "screenLabelRequest": "How TradeCatch follows up a missed call",
+    "busy": "On a job site",
+    "incoming": "Incoming call",
+    "customer": "New customer",
+    "service": "Plumbing request",
+    "decline": "Decline",
+    "answer": "Answer",
+    "missed": "Missed call",
+    "textingBack": "TradeCatch is texting back",
+    "auto": "Sent automatically",
+    "sms1": "Hi! It’s your plumbing team. Sorry we missed your call. How can we help today? Reply STOP to opt out.",
+    "sms2": "My water heater is leaking. Can someone come this week?",
+    "sms3": "Sorry to hear that. What’s your name and the service address?",
+    "sms5Booked": "Thanks, Sam. Open times: Thursday 9 to 11 a.m. or Friday 2 to 4 p.m. Which works?",
+    "sms5Request": "Thanks, Sam. What day and time work best for you?",
+    "sms6": "Thursday morning, please",
+    "calTitle": "Your calendar",
+    "calWorking": "Checking availability…",
+    "calFound": "2 open times found",
+    "calDone": "Thursday 9 to 11 a.m. reserved",
+    "slotWed": "Wed 1 to 3 p.m.",
+    "slotFri": "Fri 2 to 4 p.m.",
+    "slotBusy": "busy",
+    "reqTitle": "Request details",
+    "reqWorking": "Organizing the request…",
+    "reqDone": "Ready for you to confirm a time",
+    "reqService": "Water heater leak",
+    "reqName": "Sam",
+    "reqAddress": "24 Maple Street",
+    "notifyApp": "TradeCatch",
+    "notifyNow": "now",
+    "notifyBookedBody": "Sam · Water heater leak · Thu 9 to 11 a.m. · 24 Maple Street",
+    "notifyRequestBody": "Sam · Water heater leak · Prefers Thursday morning · 24 Maple Street",
+    "resultNote": "Recovered automatically while you worked",
+    "composer": "Text message",
+    "noticeLeft": "Instant text-back",
+    "noticeBooked": "Calendar updated",
+    "noticeRequest": "Details sent to you"
+  },
+  "callDemo": {
+    "ui": {
+      "workflowLabel": "Choose what to see",
+      "tabCall": "Phone call",
+      "tabSms": "SMS conversation",
+      "badge": "Phone receptionist",
+      "badgeSms": "Text follow-up",
+      "example": "Illustrative call",
+      "exampleSms": "Illustrative texts",
+      "play": "Play",
+      "pause": "Pause",
+      "playLabel": "Play the call",
+      "pauseLabel": "Pause the call",
+      "listen": "Listen",
+      "soundOnLabel": "Turn the sound on",
+      "soundOffLabel": "Turn the sound off",
+      "restartLabel": "Restart the call",
+      "progressLabel": "Call progress",
+      "timeText": "{current} of {total}",
+      "loading": "Loading the audio",
+      "audioError": "The audio could not load. The call keeps playing without sound.",
+      "silentNote": "Plays without sound. Press Listen to hear the call.",
+      "audioNote": "Voices generated from the script, with the receptionist’s voice. Fictional business and customer.",
+      "professional": "Professional plan",
+      "professionalShort": "Pro",
+      "agentName": "Lucie",
+      "agentRole": "Receptionist",
+      "speakerCaller": "Customer",
       "incoming": "Incoming call",
       "line": "To your business line",
-      "caller": "New customer",
-      "callerLine": "Mobile",
       "answering": "Your receptionist is picking up",
       "answered": "Answered automatically",
       "onCall": "Receptionist on the line",
+      "onHold": "On hold",
       "callEnded": "Call ended",
-      "speakerAgent": "Receptionist",
-      "speakerCaller": "Customer",
-      "lineGreet": "Thanks for calling NorthStar Plumbing! How can I help you today?",
-      "lineNeed": "Hi, my water heater is leaking in the basement.",
-      "lineProbe": "Sorry to hear that. Is it still leaking right now?",
-      "lineUrgency": "A slow drip, since this morning.",
-      "lineAskDetails": "Okay. What is your name and the service address?",
-      "lineDetails": "Sam Tremblay, 24 Maple Street. This number works.",
-      "lineCheckBooked": "Thanks, Sam. One moment, I am checking the calendar.",
-      "lineOfferBooked": "I have Thursday 9 to 11 a.m. or Friday 2 to 4 p.m. Which works better?",
-      "linePickBooked": "Thursday morning, please.",
-      "lineConfirmBooked": "Done. You are booked for Thursday, 9 to 11 a.m.",
-      "lineAskRequest": "Thanks, Sam. What day and time would work best for you?",
-      "linePickRequest": "Thursday morning, if possible.",
-      "lineConfirmRequest": "Noted. The team will confirm the exact time with you.",
-      "lineAskOwner": "Great. Could I talk to the owner about the price?",
-      "lineCallback": "I will ask the owner to call you back about the price.",
+      "urgent": "Urgent",
       "detailsTitle": "Capturing the request",
+      "fieldPhone": "Caller ID",
       "fieldNeed": "Need",
-      "fieldNeedValue": "Water heater leak",
       "fieldUrgency": "Urgency",
-      "fieldUrgencyValue": "Active leak",
       "fieldName": "Name",
-      "fieldNameValue": "Sam Tremblay",
       "fieldAddress": "Address",
-      "fieldAddressValue": "24 Maple Street",
-      "fieldPhone": "Callback",
-      "fieldPhoneValue": "This number",
-      "calChecking": "Checking your calendar",
-      "calFound": "2 open times found",
-      "calPicked": "Thursday chosen",
-      "calBooked": "Booked: Thu 9 to 11 a.m.",
-      "slot1": "Wed 1 p.m.",
-      "slot2": "Thu 9 a.m.",
-      "slot3": "Fri 2 p.m.",
-      "slotBusy": "busy",
-      "reqTitle": "Request for your team",
-      "reqNoted": "Preferred time noted",
-      "reqSent": "Ready for your team",
-      "reqNeed": "Water heater leak, active",
-      "reqPrefers": "Prefers Thursday morning",
-      "reqConfirm": "Your team confirms the time",
-      "callbackTitle": "Callback request",
-      "callbackDone": "Flagged for the owner",
-      "callbackTopic": "About the price",
-      "callbackNumber": "Callback on this number",
-      "callbackFlag": "Added to the call summary",
       "notifyApp": "TradeCatch",
       "notifyNow": "now",
-      "notifyTitle": "New call summary",
-      "notifyBodyBooked": "Sam Tremblay · Water heater leak · Booked Thu 9 a.m.",
-      "notifyBodyRequest": "Sam Tremblay · Water heater leak · Prefers Thursday morning",
-      "appTitle": "Calls",
+      "appTitle": "TradeCatch",
       "appToday": "Today",
       "summaryTitle": "Call summary",
-      "summaryBy": "Answered by your receptionist",
+      "summaryBy": "Answered by Lucie, your receptionist",
       "rowCustomer": "Customer",
-      "rowCustomerValue": "Sam Tremblay, this number",
       "rowNeed": "Need",
-      "rowNeedValue": "Water heater leak, slow drip since this morning",
       "rowAddress": "Address",
-      "rowAddressValue": "24 Maple Street",
       "rowOutcome": "Outcome",
-      "rowOutcomeBooked": "Booked Thursday, 9 to 11 a.m.",
-      "rowOutcomeRequest": "Prefers Thursday morning, confirm the time",
       "rowNext": "Next step",
-      "rowNextCallback": "Call back about the price",
-      "chipTranscript": "Transcript saved",
-      "chipConfirmation": "Confirmation text sent",
-      "earlier": "Drain cleaning request",
-      "earlierTime": "8:40 a.m.",
-      "noticeLeft": "Answered automatically",
-      "noticeRight": "Summary on your dashboard"
+      "chipTranscript": "Full transcript",
+      "noticeLeft": "Every call answered",
+      "noticeRight": "Summary on your dashboard",
+      "dashTitle": "Calls",
+      "dashLive": "Live call",
+      "dashDone": "Completed",
+      "dashWaiting": "Waiting for a call",
+      "dashUnknown": "New caller",
+      "dashStatus": {
+        "ring": "Ringing",
+        "talk": "Talking with Lucie",
+        "hold": "On hold",
+        "connected": "With {name}",
+        "ended": "Call ended"
+      },
+      "dashRequest": "Request",
+      "dashService": "Service",
+      "dashAddress": "Address",
+      "dashPhone": "Phone",
+      "dashUrgency": "Urgency",
+      "dashAction": "What Lucie is doing",
+      "dashResult": "Result",
+      "dashNext": "Next step",
+      "dashSummaryReady": "Summary ready",
+      "dashCaps": "Shown in this call",
+      "dashCalendar": "Your calendar",
+      "dashDays": [
+        "Today",
+        "Tomorrow",
+        "Fri"
+      ],
+      "dashMorning": "Morning",
+      "dashAfternoon": "Afternoon",
+      "dashOtherJob": "Booked",
+      "dashHeld": "Offered",
+      "dashTentative": "To confirm",
+      "caps": {
+        "answer": "Answers automatically",
+        "bilingual": "French and English",
+        "qualify": "Qualifies the request",
+        "details": "Collects the details",
+        "urgent": "Detects urgency",
+        "calendar": "Checks your calendar live",
+        "alternative": "Offers other times",
+        "book": "Books and confirms",
+        "request": "Prepares the request",
+        "transfer": "Transfers to a person",
+        "callback": "Flags a callback",
+        "summary": "Call summary on your dashboard"
+      }
+    },
+    "sim": {
+      "tabsLabel": "Ways to see TradeCatch",
+      "tabStory": "View the story",
+      "tabCall": "Simulate a call",
+      "tabSms": "Simulate an SMS",
+      "badge": "Call simulation",
+      "title": "Hear your receptionist handle a call",
+      "intro": "Pick a trade and watch a real call unfold: the receptionist answers, understands the job, and your dashboard fills in as they talk.",
+      "tradeLabel": "Choose a trade",
+      "scenario": {
+        "heating": "Booking an appointment",
+        "plumbing": "An emergency call",
+        "electrical": "A caller who asks for you"
+      },
+      "note": "A scripted demonstration that runs in your browser. No call is placed, no text is sent and nothing is booked.",
+      "proLink": "See the Professional plan"
+    },
+    "scenarios": {
+      "heating": {
+        "label": "Heating",
+        "business": "Nord Chauffage",
+        "caller": "Sam Tremblay",
+        "phone": "(514) 555-0142",
+        "service": "Furnace banging at start-up",
+        "address": "24 Maple Street, Laval",
+        "urgency": "Standard: still heating, no gas smell",
+        "variants": {
+          "booked": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Chauffage. How can I help you?",
+              "Hi! My furnace makes a loud banging noise every time it starts.",
+              "I see. Is it still heating? And do you smell any gas?",
+              "It still heats, and no smell. Could someone come by tomorrow morning?",
+              "Sure. What’s your name and the service address?",
+              "Sam Tremblay, 24 Maple Street, in Laval.",
+              "Thanks, Sam. One moment, I’m checking the calendar.",
+              "Tomorrow morning is full. I can offer tomorrow at 1 p.m., or Friday at 8 a.m.",
+              "Tomorrow at 1 works for me.",
+              "Perfect. You’re booked for tomorrow at 1 p.m. for your furnace.",
+              "Great, thanks a lot!",
+              "You’re welcome, Sam. Have a good day!"
+            ],
+            "actionTitles": [
+              "Checking your calendar",
+              "Open times found",
+              "Time chosen",
+              "Appointment booked"
+            ],
+            "actionItems": [
+              "Tomorrow a.m.",
+              "Tomorrow 1 p.m.",
+              "Fri 8 a.m."
+            ],
+            "busy": "Full",
+            "outcome": "Booked by phone: tomorrow, 1 p.m.",
+            "next": "Technician visit tomorrow at 1 p.m.",
+            "notifyTitle": "New job booked",
+            "notifyBody": "Sam Tremblay: furnace, tomorrow 1 p.m.",
+            "result": "Appointment booked",
+            "srSummary": "Illustration with a fictional heating company: Sam calls about a furnace that bangs when it starts. Lucie, the receptionist, answers in French and English, checks that it still heats and that there is no gas smell, takes his name and address, checks the calendar, explains that tomorrow morning is full, offers tomorrow at 1 p.m. or Friday at 8 a.m., and books tomorrow at 1 p.m. The call summary then appears on the contractor’s dashboard."
+          },
+          "request": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Chauffage. How can I help you?",
+              "Hi! My furnace makes a loud banging noise every time it starts.",
+              "I see. Is it still heating? And do you smell any gas?",
+              "It still heats, and no smell. Could someone come by tomorrow morning?",
+              "Sure. What’s your name and the service address?",
+              "Sam Tremblay, 24 Maple Street, in Laval.",
+              "Thanks, Sam. I’ve noted your details, with tomorrow morning as your preferred time. The team will follow up to confirm the exact time.",
+              "Great, thanks a lot!",
+              "You’re welcome, Sam. Have a good day!"
+            ],
+            "actionTitles": [
+              "Preparing the request",
+              "Preference noted",
+              "Ready for your team"
+            ],
+            "actionItems": [
+              "Furnace banging at start-up",
+              "Prefers tomorrow morning",
+              "Your team confirms the time"
+            ],
+            "busy": "",
+            "outcome": "Request for your team",
+            "next": "Confirm a time with Sam",
+            "notifyTitle": "New job request",
+            "notifyBody": "Sam Tremblay: furnace, prefers tomorrow morning",
+            "result": "Request ready to confirm",
+            "srSummary": "Illustration with a fictional heating company: Sam calls about a furnace that bangs when it starts. Lucie, the receptionist, answers in French and English, checks that it still heats and that there is no gas smell, takes his name and address, and notes tomorrow morning as his preferred time for the team to confirm. The call summary then appears on the contractor’s dashboard."
+          }
+        }
+      },
+      "plumbing": {
+        "label": "Plumbing",
+        "business": "Nord Plomberie",
+        "caller": "Julie Gagnon",
+        "phone": "(450) 555-0187",
+        "service": "Burst pipe under the kitchen sink",
+        "address": "118 Lakeview Avenue, Laval",
+        "urgency": "Urgent: active water leak",
+        "owner": "Éric",
+        "ownerRole": "On-call plumber",
+        "variants": {
+          "oncall": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Plomberie. How can I help you?",
+              "Hi! A pipe just burst under my kitchen sink, and there’s water everywhere!",
+              "Okay. Is anyone hurt, or is the water getting near anything electrical?",
+              "No, nobody’s hurt. But it won’t stop!",
+              "Got it. What’s your name and address, so the plumber knows where to go?",
+              "Julie Gagnon, 118 Lakeview Avenue.",
+              "I understand this is urgent. I’ll connect you with our emergency contact now.",
+              "Julie, it’s Éric from Nord Plomberie. I have your address, and I’m heading over now.",
+              "Oh, thank you so much!"
+            ],
+            "actionTitles": [
+              "Connecting the emergency contact",
+              "Ringing Éric",
+              "Briefing Éric",
+              "Julie is with Éric"
+            ],
+            "actionItems": [
+              "Ringing Éric, on call",
+              "Éric briefed on the leak",
+              "Julie connected to Éric"
+            ],
+            "busy": "",
+            "outcome": "Transferred to Éric, on call",
+            "next": "Éric is heading to the address",
+            "notifyTitle": "Emergency call transferred",
+            "notifyBody": "Julie Gagnon: burst pipe, connected to Éric",
+            "result": "Emergency handed to Éric",
+            "srSummary": "Illustration with a fictional plumbing company: Julie calls because a pipe burst under her sink. Lucie, the receptionist, recognises an emergency, checks that nobody is in danger, takes her name and address, and connects her live with Éric, the on-call plumber, after briefing him. The call summary then appears on the contractor’s dashboard."
+          },
+          "urgent": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Plomberie. How can I help you?",
+              "Hi! A pipe just burst under my kitchen sink, and there’s water everywhere!",
+              "Okay. Is anyone hurt, or is the water getting near anything electrical?",
+              "No, nobody’s hurt. But it won’t stop!",
+              "Got it. What’s your name and address, so the plumber knows where to go?",
+              "Julie Gagnon, 118 Lakeview Avenue.",
+              "Thank you, Julie. I’ve flagged your call as urgent. The team gets your details as soon as we hang up, and they’ll follow up with you at this number.",
+              "Okay. Thank you.",
+              "You’re welcome, Julie. Keep your phone close."
+            ],
+            "actionTitles": [
+              "Flagging the call",
+              "Flagged urgent",
+              "Ready for your team"
+            ],
+            "actionItems": [
+              "Marked urgent for your team",
+              "Name, address and number saved",
+              "Your team follows up"
+            ],
+            "busy": "",
+            "outcome": "Urgent: follow up now",
+            "next": "Call Julie back at (450) 555-0187",
+            "notifyTitle": "Urgent call",
+            "notifyBody": "Julie Gagnon: burst pipe, follow up now",
+            "result": "Urgent request flagged",
+            "srSummary": "Illustration with a fictional plumbing company: Julie calls because a pipe burst under her sink. Lucie, the receptionist, recognises an emergency, checks that nobody is in danger, takes her name and address, and flags the call as urgent so the team follows up at once. The call summary then appears on the contractor’s dashboard."
+          }
+        }
+      },
+      "electrical": {
+        "label": "Electrical",
+        "business": "Nord Électrique",
+        "caller": "David Roy",
+        "phone": "(438) 555-0123",
+        "service": "Question about a panel quote",
+        "address": "57 Oak Street, Laval",
+        "urgency": "Standard",
+        "owner": "Marc",
+        "ownerRole": "Owner",
+        "variants": {
+          "transfer": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Électrique. How can I help you?",
+              "Hi, Marc came by last week to quote a new electrical panel, and I have a question about it.",
+              "Of course. Can I have your name and the address of the job?",
+              "David Roy, 57 Oak Street.",
+              "Thanks, David. What’s your question?",
+              "It’s about the price, actually. Could I speak with Marc directly?",
+              "Of course. I’ll connect you with someone from our team.",
+              "Hi David, it’s Marc. You had a question about the quote?",
+              "Yes, hi Marc! Thanks for taking my call."
+            ],
+            "actionTitles": [
+              "Transferring to Marc",
+              "Ringing Marc",
+              "Briefing Marc",
+              "David is with Marc"
+            ],
+            "actionItems": [
+              "Ringing Marc",
+              "Marc briefed on the quote",
+              "David connected to Marc"
+            ],
+            "busy": "",
+            "outcome": "Transferred to Marc",
+            "next": "Marc took the call",
+            "notifyTitle": "Call transferred to you",
+            "notifyBody": "David Roy: question about the panel quote",
+            "result": "Call handed to Marc",
+            "srSummary": "Illustration with a fictional electrical company: David calls with a question about a quote. Lucie, the receptionist, takes his name and address, and when he asks for Marc, the owner, she briefs Marc and connects the call live. The call summary then appears on the contractor’s dashboard."
+          },
+          "callback": {
+            "lines": [
+              "Bonjour, ici Lucie de Nord Électrique. How can I help you?",
+              "Hi, Marc came by last week to quote a new electrical panel, and I have a question about it.",
+              "Of course. Can I have your name and the address of the job?",
+              "David Roy, 57 Oak Street.",
+              "Thanks, David. What’s your question?",
+              "It’s about the price, actually. Could I speak with Marc directly?",
+              "I can’t put you through right now, but I’ve noted that you’d like Marc to call you back about the price. Is this the best number to reach you?",
+              "Yes, this number is perfect.",
+              "Perfect. The team will follow up with you. Have a good day, David!"
+            ],
+            "actionTitles": [
+              "Preparing a callback",
+              "Callback noted",
+              "Ready for Marc"
+            ],
+            "actionItems": [
+              "About the price of the quote",
+              "Best number confirmed",
+              "Flagged for Marc"
+            ],
+            "busy": "",
+            "outcome": "Callback requested for Marc",
+            "next": "Call David back about the price",
+            "notifyTitle": "Callback requested",
+            "notifyBody": "David Roy: price of the panel quote",
+            "result": "Callback ready for Marc",
+            "srSummary": "Illustration with a fictional electrical company: David calls with a question about a quote. Lucie, the receptionist, takes his name and address, and when he asks for Marc, the owner, she notes a callback about the price and confirms the best number to reach him. The call summary then appears on the contractor’s dashboard."
+          }
+        }
+      }
     }
   }
 }
