@@ -12,7 +12,13 @@
  * receptionist on the line. The pricing page, the comparison table and the
  * dashboard all read the same entitlements (src/product/saas/entitlements.ts).
  */
-import { orgHasFeature, type PlanId } from "@/product/saas/entitlements";
+import {
+  orgHasFeature,
+  soldPlanWith,
+  type FeatureId,
+  type PlanId,
+} from "@/product/saas/entitlements";
+import type { ProfileSettings } from "./profile";
 import type { ReceptionistConfig } from "./types";
 
 export type VoiceCapabilities = {
@@ -85,4 +91,84 @@ export function applyVoicePlanLimits(
     next = { ...next, transcriptsEnabled: false };
   }
   return next;
+}
+
+type LockedSettings = Pick<
+  ProfileSettings,
+  | "transferSettings"
+  | "fallbackTransferE164"
+  | "emergencyTransferE164"
+  | "phoneSettings"
+  | "routing"
+  | "appointmentSettings"
+>;
+
+const number = (value: string | null | undefined) => (value ?? "").trim();
+
+/** Every number the receptionist could ring, whichever field holds it. */
+function transferNumbers(s: Partial<LockedSettings>): Set<string> {
+  const numbers = [
+    s.transferSettings?.primaryTransferE164,
+    s.transferSettings?.secondaryTransferE164,
+    s.fallbackTransferE164,
+    s.phoneSettings?.humanTransferE164,
+    s.phoneSettings?.backupTransferE164,
+    ...(s.routing ?? []).map((r) => r.phoneE164),
+  ]
+    .map(number)
+    .filter(Boolean);
+  return new Set(numbers);
+}
+
+/**
+ * The Professional features a settings save would switch on or reconfigure
+ * although the plan does not include them. Empty means the save may go ahead.
+ *
+ * Only adding or changing is refused. The dashboard forms send every field
+ * back, so what was saved before a downgrade must not block an unrelated save,
+ * and switching off or clearing is always allowed. Numbers are compared as a
+ * set because the two settings pages mirror the same line into different
+ * fields. Values the plan cannot use are dropped from the live config anyway
+ * (`applyVoicePlanLimits`); this check is what stops them being set at all.
+ */
+export function lockedVoiceSettingChanges(
+  plan: PlanId,
+  before: Partial<LockedSettings>,
+  after: Partial<LockedSettings>,
+): FeatureId[] {
+  const caps = voiceCapabilitiesForPlan(plan);
+  const out: FeatureId[] = [];
+  if (
+    !caps.phoneBooking &&
+    after.appointmentSettings?.phoneBooking === true &&
+    before.appointmentSettings?.phoneBooking !== true
+  ) {
+    out.push("AI_PHONE_BOOKING");
+  }
+  if (!caps.transfer) {
+    const kept = transferNumbers(before);
+    if ([...transferNumbers(after)].some((value) => !kept.has(value))) {
+      out.push("AI_CALL_TRANSFER");
+    }
+  }
+  const emergency = number(after.emergencyTransferE164);
+  if (
+    !caps.emergencyRouting &&
+    emergency !== "" &&
+    emergency !== number(before.emergencyTransferE164)
+  ) {
+    out.push("AI_EMERGENCY_ROUTING");
+  }
+  return out;
+}
+
+/** The 403 body a refused save answers with (same shape everywhere). */
+export function lockedVoiceSettingsBody(features: FeatureId[]) {
+  return {
+    error: "This setting is not included in your plan.",
+    code: "plan_upgrade_required",
+    feature: features[0],
+    features,
+    upgrade: soldPlanWith(features[0]),
+  };
 }
