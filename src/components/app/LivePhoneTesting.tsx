@@ -32,7 +32,7 @@ const SCENARIOS: LiveTestScenario[] = [
   "caller_hangup",
   "receptionist_response",
   "routing_failure",
-  "transfer_request",
+  // "transfer_request" was removed with transfers to a person.
   "appointment_request",
 ];
 

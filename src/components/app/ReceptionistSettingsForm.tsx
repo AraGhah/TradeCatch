@@ -21,7 +21,6 @@ import { APP_CARD } from "@/components/app/card-classes";
 
 type Hours = { start: string; end: string; days: number[] };
 
-type DeptRow = { name: string; phoneE164: string; keywords: string };
 type FaqRow = {
   question: string;
   keywords: string;
@@ -67,8 +66,6 @@ export function ReceptionistSettingsForm({
   const tFeedback = useTranslations("feedback");
   const router = useRouter();
   const canPhoneBook = voiceCapabilities?.phoneBooking !== false;
-  const canTransfer = voiceCapabilities?.transfer !== false;
-  const canEmergencyRoute = voiceCapabilities?.emergencyRouting !== false;
 
   const [receptionistName, setReceptionistName] = useState(
     initial.receptionistName ?? "",
@@ -126,13 +123,6 @@ export function ReceptionistSettingsForm({
   );
   const [showPreview, setShowPreview] = useState(false);
   const [facts, setFacts] = useState(initial.businessFacts ?? "");
-  const [routing, setRouting] = useState<DeptRow[]>(
-    initial.routing.map((r) => ({
-      name: r.name,
-      phoneE164: r.phoneE164,
-      keywords: r.keywords.join(", "),
-    })),
-  );
   const [faqs, setFaqs] = useState<FaqRow[]>(
     initial.faqs.map((f) => ({
       question: f.question ?? "",
@@ -140,30 +130,6 @@ export function ReceptionistSettingsForm({
       answerFr: f.answerFr,
       answerEn: f.answerEn,
     })),
-  );
-  const [emergency, setEmergency] = useState(
-    initial.emergencyTransferE164 ?? "",
-  );
-  // The number the receptionist really dials: the phone settings copy wins
-  // when the config is built (profile.ts), so show that one first.
-  const [primaryTransfer, setPrimaryTransfer] = useState(
-    initial.phoneSettings?.humanTransferE164 ??
-      initial.transferSettings.primaryTransferE164 ??
-      initial.fallbackTransferE164 ??
-      "",
-  );
-  const [secondaryTransfer, setSecondaryTransfer] = useState(
-    (initial.phoneSettings?.humanTransferE164
-      ? initial.phoneSettings.backupTransferE164
-      : undefined) ??
-      initial.transferSettings.secondaryTransferE164 ??
-      "",
-  );
-  const [transferTimeout, setTransferTimeout] = useState(
-    initial.transferSettings.timeoutSeconds,
-  );
-  const [failedTransfer, setFailedTransfer] = useState(
-    initial.transferSettings.failedAction,
   );
   const [phoneBooking, setPhoneBooking] = useState(
     initial.appointmentSettings.phoneBooking ?? false,
@@ -240,13 +206,9 @@ export function ReceptionistSettingsForm({
         businessAddress: address,
         additionalInstructions: extraRules,
       },
-      routing: routing
-        .filter((r) => r.name.trim() || r.phoneE164.trim())
-        .map((r) => ({
-          name: r.name.trim(),
-          phoneE164: r.phoneE164.trim(),
-          keywords: words(r.keywords),
-        })),
+      // Departments and the phone-line settings below are not edited on this
+      // page; they are sent back exactly as saved so the API sees no change.
+      routing: initial.routing,
       faqs: faqs
         .filter(
           (f) =>
@@ -261,14 +223,13 @@ export function ReceptionistSettingsForm({
           answerFr: f.answerFr.trim(),
           answerEn: f.answerEn.trim(),
         })),
-      emergencyTransferE164: emergency.trim(),
-      fallbackTransferE164: primaryTransfer.trim(),
+      emergencyTransferE164: initial.emergencyTransferE164 ?? "",
+      fallbackTransferE164: initial.fallbackTransferE164 ?? "",
       transferSettings: {
-        primaryTransferE164: primaryTransfer.trim(),
-        secondaryTransferE164: secondaryTransfer.trim(),
-        timeoutSeconds: transferTimeout,
-        failedAction: failedTransfer,
-        // Not edited on this page: sent back as saved, never reset.
+        primaryTransferE164: initial.transferSettings.primaryTransferE164 ?? "",
+        secondaryTransferE164: initial.transferSettings.secondaryTransferE164 ?? "",
+        timeoutSeconds: initial.transferSettings.timeoutSeconds,
+        failedAction: initial.transferSettings.failedAction,
         conditions: initial.transferSettings.conditions,
         transferHours: initial.transferSettings.transferHours,
       },
@@ -353,7 +314,7 @@ export function ReceptionistSettingsForm({
           businessPhone,
           emergencyServices: emergencySvc,
           emergencyHours,
-          hasEmergencyLine: emergency.trim() !== "",
+          hasEmergencyLine: (initial.emergencyTransferE164 ?? "").trim() !== "",
           appointmentAvailability: apptAvailability,
           phoneBooking,
           businessHours: customHours ? hours : defaultHours,
@@ -847,169 +808,6 @@ export function ReceptionistSettingsForm({
           {t("addFaq")}
         </button>
       </fieldset>
-
-      {/* Call transfer is not offered at launch. The sections stay in the code and
-          appear again only when the plan can transfer (see launch-flags.ts). */}
-      {canTransfer ? (
-        <>
-        <fieldset className={CARD} disabled={dis || !canTransfer}>
-          <legend className="px-1 text-sm font-semibold text-navy">
-            {t("routingTitle")}
-          </legend>
-          <p className="mt-1 text-xs text-navy/60">{t("routingIntro")}</p>
-          {!canTransfer ? (
-            <p className="mt-2 rounded-md border border-navy/15 bg-navy/5 px-3 py-2 text-xs text-navy/80">
-              {t("plusOnlyTransfer")}
-            </p>
-          ) : null}
-          {routing.map((row, i) => (
-            <div
-              key={i}
-              className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1.4fr_auto] sm:items-end"
-            >
-              <label className="text-xs text-navy/70">
-                {t("deptName")}
-                <input
-                  value={row.name}
-                  maxLength={60}
-                  onChange={(e) =>
-                    setRouting(
-                      routing.map((r, j) =>
-                        j === i ? { ...r, name: e.target.value } : r,
-                      ),
-                    )
-                  }
-                  className={INPUT}
-                />
-              </label>
-              <label className="text-xs text-navy/70">
-                {t("deptPhone")}
-                <input
-                  value={row.phoneE164}
-                  placeholder="+14385551234"
-                  onChange={(e) =>
-                    setRouting(
-                      routing.map((r, j) =>
-                        j === i ? { ...r, phoneE164: e.target.value } : r,
-                      ),
-                    )
-                  }
-                  className={INPUT}
-                />
-              </label>
-              <label className="text-xs text-navy/70">
-                {t("deptKeywords")}
-                <input
-                  value={row.keywords}
-                  onChange={(e) =>
-                    setRouting(
-                      routing.map((r, j) =>
-                        j === i ? { ...r, keywords: e.target.value } : r,
-                      ),
-                    )
-                  }
-                  className={INPUT}
-                />
-              </label>
-              <button
-                type="button"
-                className={BUTTON_GHOST}
-                onClick={() => setRouting(routing.filter((_, j) => j !== i))}
-              >
-                {t("removeRow")}
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className={`${BUTTON_GHOST} mt-3`}
-            disabled={routing.length >= 8}
-            onClick={() =>
-              setRouting([...routing, { name: "", phoneE164: "", keywords: "" }])
-            }
-          >
-            {t("addDept")}
-          </button>
-        </fieldset>
-        </>
-      ) : null}
-
-      {canTransfer || canEmergencyRoute ? (
-        <>
-        <fieldset className={CARD} disabled={dis || (!canTransfer && !canEmergencyRoute)}>
-          <legend className="px-1 text-sm font-semibold text-navy">
-            {t("transferTitle")}
-          </legend>
-          <p className="mt-1 text-xs text-navy/60">{t("transferIntro")}</p>
-          {!canTransfer || !canEmergencyRoute ? (
-            <p className="mt-2 rounded-md border border-navy/15 bg-navy/5 px-3 py-2 text-xs text-navy/80">
-              {t("plusOnlyTransfer")}
-            </p>
-          ) : null}
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-navy/70">
-              {t("primaryTransfer")}
-              <input
-                value={primaryTransfer}
-                placeholder="+14385551234"
-                onChange={(e) => setPrimaryTransfer(e.target.value)}
-                className={INPUT}
-                disabled={!canTransfer}
-              />
-            </label>
-            <label className="text-xs text-navy/70">
-              {t("secondaryTransfer")}
-              <input
-                value={secondaryTransfer}
-                placeholder="+14385551234"
-                onChange={(e) => setSecondaryTransfer(e.target.value)}
-                className={INPUT}
-                disabled={!canTransfer}
-              />
-            </label>
-            <label className="text-xs text-navy/70">
-              {t("emergencyPhone")}
-              <input
-                value={emergency}
-                placeholder="+14385551234"
-                onChange={(e) => setEmergency(e.target.value)}
-                className={INPUT}
-                disabled={!canEmergencyRoute}
-              />
-            </label>
-            <label className="text-xs text-navy/70">
-              {t("transferTimeout")}
-              <input
-                type="number"
-                min={10}
-                max={120}
-                value={transferTimeout}
-                onChange={(e) => setTransferTimeout(Number(e.target.value) || 30)}
-                className={INPUT}
-              />
-            </label>
-            <label className="text-xs text-navy/70">
-              {t("failedTransfer")}
-              <select
-                className={INPUT}
-                value={failedTransfer}
-                onChange={(e) =>
-                  setFailedTransfer(
-                    e.target
-                      .value as ProfileSettings["transferSettings"]["failedAction"],
-                  )
-                }
-              >
-                <option value="take_message">{t("failed.take_message")}</option>
-                <option value="urgent_lead">{t("failed.urgent_lead")}</option>
-                <option value="voicemail">{t("failed.voicemail")}</option>
-              </select>
-            </label>
-          </div>
-          <p className="mt-2 text-xs text-navy/70">{t("phoneHelp")}</p>
-        </fieldset>
-        </>
-      ) : null}
 
       <fieldset className={CARD} disabled={dis}>
         <legend className="px-1 text-sm font-semibold text-navy">
