@@ -12,7 +12,7 @@ export function LogoMark({
       } ${className}`}
       aria-hidden
     >
-      {/* Inline SVG mark — public/brand-mark.svg is the source asset for favicon/OG use */}
+      {/* Inline SVG mark */}
       <svg
         width="18"
         height="18"

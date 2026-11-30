@@ -12,7 +12,8 @@
  * After editing any line, regenerate the media in this order:
  *   npx tsx scripts/demo-media.ts script | python scripts/generate-demo-narration.py
  *   npx tsx scripts/demo-media.ts captions
- *   node scripts/record-demo-video.mjs <cut> <locale>   (for each cut/locale)
+ *   (the recording scripts and published cuts were removed on 2026-11-27,
+ *   see proof-assets/DEMO-SCRIPT.md)
  */
 
 export type DemoLocale = "en" | "fr";

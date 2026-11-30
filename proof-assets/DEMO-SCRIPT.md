@@ -1,6 +1,7 @@
 # TradeCatch — product demo scripts
 
-There is one 16:9 demo video, rendered from the interactive `/demo-video` experience with a fictional business (NorthStar Plumbing). It follows `docs/CAPABILITY_MATRIX.md`; do not strengthen any status claim when editing or recording. The public site plays the "Under the sink" story video instead (`src/components/demo-video/stories.ts`).
+> **Retired.** The interactive player, recording scripts and published cuts were removed. The site now uses the under-the-sink story (`src/components/demo-video/stories.ts`). This page records the former missed-call cut.
+
 
 | Cut | `?cut=` | Length (EN / FR) |
 | --- | --- | --- |
