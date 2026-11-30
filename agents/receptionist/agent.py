@@ -90,8 +90,20 @@ from transfer import (
     transfer_settings,
     with_business_ring_time,
 )
-from tuning import delegation_options, persona_voice_settings, turn_handling_from_env
-from voice import CustomVoice, call_voice, cascade_settings, delivery_settings
+from tuning import (
+    cascade_turn_handling,
+    delegation_options,
+    hang_up_tail_seconds,
+    persona_voice_settings,
+    turn_handling_from_env,
+)
+from voice import (
+    VOICE_ENCODING,
+    CustomVoice,
+    call_voice,
+    cascade_settings,
+    delivery_settings,
+)
 from warm_transfer import (
     ScreenedTransfer,
     bridge_without_screening,
@@ -149,6 +161,9 @@ CONNECTED_JOB_MAX_SECONDS = 4 * 3600.0
 # The agent will not ask "French or English?" again while its own question (or the
 # model's) is this recent: the caller is still answering it.
 ASK_REPEAT_SECONDS = 20.0
+# A reply in the wrong language is corrected at most this often: the correction is a
+# standing rule, and repeating it every sentence would only clutter the model's context.
+DRIFT_CORRECTION_SECONDS = 15.0
 
 
 class ReceptionistAgent(Agent):
@@ -189,6 +204,7 @@ class ReceptionistAgent(Agent):
         # When the caller last stopped talking, for the language-decision timing in the log.
         self._speech_ended_at: float | None = None
         self._ask_spoken_at: float | None = None
+        self._drift_corrected_at: float | None = None
         self.check_in_seconds, max_check_ins = phrases.silence_settings(cfg)
         self._silence = SilencePolicy(max_check_ins)
 
@@ -365,11 +381,23 @@ class ReceptionistAgent(Agent):
             logger.exception("could not update the voice model's language rule")
             return False
 
+    def _pin_voice(self, language: str) -> None:
+        """The ElevenLabs voice (the owner's clone) pronounces the call's language."""
+        tts = getattr(self.session, "tts", None)
+        if tts is None:
+            return  # the realtime voice speaks whatever language its rule says
+        try:
+            if pin_voice_language(tts, language):
+                logger.info("voice pronunciation pinned to %s", language)
+        except Exception:
+            logger.exception("could not pin the voice's language")
+
     async def _set_language(self, language: str) -> None:
         async with self._language_lock:
             if language != self._lang.language:
                 return
             self._call.language = language
+            self._pin_voice(language)
             if language == self._model_language:
                 return
             if await self._tell_model(
@@ -442,6 +470,56 @@ class ReceptionistAgent(Agent):
             # Whoever asked "French or English?", the caller's next words answer it.
             self._ask_spoken_at = time.monotonic()
             self._lang.note_asked()
+        elif speaker == "agent":
+            self._check_reply_language(item.text_content)
+
+    def _check_reply_language(self, text: str | None) -> None:
+        """The voice model answered in the other language without the call switching:
+        say so to the model at once, before the caller has to ask for French again.
+        Realtime voice models are known to slide into English mid-call, and nothing else
+        notices, because the language rule they were given is still the right one."""
+        if not self._lang.decided or self._closing or self._transferring:
+            return
+        spoken = phrases.reply_language(text)
+        expected = self._lang.language
+        if spoken is None or spoken == expected:
+            return
+        if spoken in self._caller_named_languages() and spoken in phrases.enabled_languages(
+            self._cfg or None
+        ):
+            # The caller asked for that language and the model followed without calling
+            # set_language: make it the call's language rather than fight it.
+            logger.info("reply language follows a spoken request: %s", spoken)
+            self._lang.switch(spoken)
+            self._spawn(self._set_language(spoken))
+            return
+        now = time.monotonic()
+        if (
+            self._drift_corrected_at is not None
+            and now - self._drift_corrected_at < DRIFT_CORRECTION_SECONDS
+        ):
+            return
+        self._drift_corrected_at = now
+        logger.warning("reply language drift: answered in %s, the call is in %s", spoken, expected)
+        self._spawn(self._remind_language(expected))
+
+    async def _remind_language(self, language: str) -> None:
+        """Add the correction as a system message: it reaches gpt-live as a standing
+        rule and the ElevenLabs pipeline's LLM on its next turn."""
+        try:
+            chat_ctx = self.chat_ctx.copy()
+            chat_ctx.add_message(role="system", content=phrases.language_drift_update(language))
+            await self.update_chat_ctx(chat_ctx)
+        except Exception:
+            logger.exception("could not correct the voice model's language")
+
+    def _caller_named_languages(self, turns: int = 2) -> set[str]:
+        """Languages the caller named in their last few turns ("in English, please")."""
+        said = [t["text"] for t in self._call.transcript if t.get("speaker") == "caller"]
+        named: set[str] = set()
+        for text in said[-turns:]:
+            named |= phrases.languages_named(text)
+        return named
 
     def _stop_language_detection(self) -> None:
         listener, self._listener = self._listener, None
@@ -526,10 +604,7 @@ class ReceptionistAgent(Agent):
             self._stay_until_call_ends(watch_room=True)
 
     async def _hang_up(self) -> None:
-        try:
-            await get_job_context().delete_room()
-        except Exception:
-            logger.exception("could not end the call")
+        await _end_room(hang_up_tail_seconds(os.environ))
 
     async def finish(self) -> None:
         """Send the call to TradeCatch once, whatever way the call ended."""
@@ -649,6 +724,19 @@ class ReceptionistAgent(Agent):
             + "."
         )
 
+    def _unrequested_switch(self, language: str) -> bool:
+        """The model wants to change the call's language although the caller neither
+        named that language nor started speaking it. Only judged while the caller's
+        speech is being listened to, and only once there is something they said: a
+        misheard sentence must not move the whole call to English."""
+        if not self._lang.detecting or not self._lang.decided:
+            return False
+        if language == self._lang.language or self._lang.leaning == language:
+            return False
+        if not any(t.get("speaker") == "caller" for t in self._call.transcript):
+            return False
+        return language not in self._caller_named_languages()
+
     @function_tool()
     async def set_language(
         self, context: RunContext, language: Literal["fr", "en"]
@@ -658,6 +746,17 @@ class ReceptionistAgent(Agent):
         borrowed word or a name."""
         if language not in phrases.enabled_languages(self._cfg or None):
             return "That language is not available on this line. Say so politely."
+        if self._unrequested_switch(language):
+            current = phrases.LANGUAGE_NAMES.get(self._lang.language, self._lang.language)
+            logger.info(
+                "set_language(%s) refused: the caller did not ask for it and is speaking %s",
+                language,
+                self._lang.language,
+            )
+            return (
+                f"Not switched: the caller did not ask for another language and is speaking "
+                f"{current}. Keep speaking only {current}."
+            )
         already = self._model_language == language and self._lang.language == language
         self._lang.switch(language)
         if already:
@@ -1377,7 +1476,7 @@ server.setup_fnc = prewarm
 
 
 def build_custom_voice_session(
-    custom: CustomVoice, vad: Any, options: dict[str, Any]
+    custom: CustomVoice, vad: Any, options: dict[str, Any], language: str | None = None
 ) -> AgentSession:
     """Speech-to-text -> LLM -> an ElevenLabs voice (the owner's clone or the standard one).
 
@@ -1385,6 +1484,9 @@ def build_custom_voice_session(
     times out mid-call, the same sentence is spoken by a standard voice instead
     of leaving the caller in silence. Plugins are imported here so a deployment
     without them keeps working with the standard voice.
+
+    `language` pins the voice's pronunciation when the line offers one language;
+    otherwise it is pinned once the caller's language is known (`pin_voice_language`).
     """
     from livekit.agents import tts as lk_tts
     from livekit.plugins import elevenlabs
@@ -1395,15 +1497,36 @@ def build_custom_voice_session(
         voice_id=custom.voice_id,
         model=custom.model,
         api_key=os.environ["ELEVENLABS_API_KEY"],
+        # Raw PCM, not the plugin's default 32 kbps MP3: nothing to decode, no MP3
+        # artifacts on a voice that is already squeezed into a phone line, and no
+        # encoder padding swallowing the end of the last word.
+        encoding=VOICE_ENCODING,
+        **({"language": language} if language else {}),
         **({"voice_settings": elevenlabs.VoiceSettings(**delivery)} if delivery else {}),
     )
+    session_options = dict(options)
+    session_options["turn_handling"] = cascade_turn_handling(options.get("turn_handling"))
     return AgentSession(
         stt=inference.STT(settings.stt, language=settings.stt_language),
         llm=inference.LLM(settings.llm),
         tts=lk_tts.FallbackAdapter([cloned, inference.TTS(settings.fallback_tts)]),
         vad=vad,
-        **options,
+        **session_options,
     )
+
+
+def pin_voice_language(tts: Any, language: str) -> bool:
+    """Make the ElevenLabs voice pronounce `language` (with its text normalization:
+    numbers, times, addresses). Without it the multilingual model guesses the
+    language sentence by sentence, and a short French line can come out with English
+    phonetics. True if an ElevenLabs voice was found and told."""
+    voices = getattr(tts, "_tts_instances", None) or [tts]
+    pinned = False
+    for voice in voices:
+        if type(voice).__module__.startswith("livekit.plugins.elevenlabs"):
+            voice.update_options(language=language)
+            pinned = True
+    return pinned
 
 
 def build_session(
@@ -1414,8 +1537,11 @@ def build_session(
     a live call shows the voice production really loaded."""
     custom = call_voice(cfg, os.environ)
     if custom is not None and vad is not None:
+        languages = phrases.enabled_languages(cfg)
         try:
-            session = build_custom_voice_session(custom, vad, options)
+            session = build_custom_voice_session(
+                custom, vad, options, languages[0] if len(languages) == 1 else None
+            )
             logger.info("voice for this call: %s", custom.describe())
             return session
         except Exception:
@@ -1464,10 +1590,16 @@ class PolicyAgent(Agent):
             )
             with contextlib.suppress(Exception):
                 await handle.wait_for_playout()
-        await _end_room()
+        await _end_room(hang_up_tail_seconds(os.environ) if policy.messages else 0.0)
 
 
-async def _end_room() -> None:
+async def _end_room(tail: float = 0.0) -> None:
+    """End the call. `tail`: seconds to wait first. "Played out" means the last audio
+    left this agent, not that it reached the phone: it still crosses LiveKit, the SIP
+    trunk and the carrier, and deleting the room at once drops whatever is in flight,
+    which the caller hears as the goodbye being cut off mid-word."""
+    if tail > 0:
+        await asyncio.sleep(tail)
     try:
         await get_job_context().delete_room()
     except Exception:

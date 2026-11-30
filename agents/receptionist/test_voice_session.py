@@ -165,3 +165,54 @@ class BuildSessionTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_PLUGINS, "livekit ElevenLabs/Silero plugins not installed")
+class PhoneLineVoiceTest(unittest.IsolatedAsyncioTestCase):
+    """What the owner's cloned voice is built with, checked on the real LiveKit objects."""
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, ENV, clear=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in ("AGENT_CUSTOM_VOICE", "AGENT_INTERRUPTION_MIN_WORDS", "AGENT_INTERRUPTIONS"):
+            os.environ.pop(name, None)
+        self.vad = silero.VAD.load()
+
+    def voice(self, session):
+        return session.tts._tts_instances[0]
+
+    async def test_the_voice_streams_raw_pcm(self):
+        session = A.build_session(CUSTOM_CFG, self.vad, {})
+        self.assertEqual(self.voice(session)._opts.encoding, "pcm_24000")
+        self.assertEqual(self.voice(session).sample_rate, 24000)
+
+    async def test_line_noise_needs_two_words_to_interrupt_the_voice(self):
+        session = A.build_session(CUSTOM_CFG, self.vad, {})
+        self.assertEqual(session.options.interruption["min_words"], 2)
+        self.assertTrue(session.options.interruption["resume_false_interruption"])
+
+    async def test_the_operator_can_still_tune_interruptions(self):
+        options = {"turn_handling": {"interruption": {"min_words": 0, "min_duration": 0.3}}}
+        session = A.build_session(CUSTOM_CFG, self.vad, options)
+        self.assertEqual(session.options.interruption["min_words"], 0)
+        self.assertEqual(session.options.interruption["min_duration"], 0.3)
+
+    async def test_the_realtime_voice_keeps_livekit_defaults(self):
+        session = A.build_session({"instructions": "x"}, object(), {})
+        self.assertEqual(session.options.interruption["min_words"], 0)
+
+    async def test_a_bilingual_line_waits_for_the_caller_before_pinning(self):
+        session = A.build_session(CUSTOM_CFG, self.vad, {})
+        self.assertFalse(self.voice(session)._opts.language)
+
+    async def test_a_french_only_line_pronounces_french_from_the_first_word(self):
+        cfg = dict(CUSTOM_CFG, languageSelect={"languages": ["fr"], "startLanguage": "fr"})
+        session = A.build_session(cfg, self.vad, {})
+        self.assertEqual(str(self.voice(session)._opts.language), "fr")
+
+    async def test_pinning_reaches_the_voice_inside_the_fallback_chain(self):
+        session = A.build_session(CUSTOM_CFG, self.vad, {})
+        self.assertTrue(A.pin_voice_language(session.tts, "en"))
+        self.assertEqual(str(self.voice(session)._opts.language), "en")
+        self.assertFalse(A.pin_voice_language(object(), "en"))

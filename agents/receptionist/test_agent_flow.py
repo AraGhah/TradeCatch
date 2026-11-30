@@ -762,6 +762,127 @@ class GptLiveLanguageTests(FlowCase):
         self.assert_model_speaks_english_from_now_on(1)
 
 
+def said(agent, role, text):
+    agent._on_item(SimpleNamespace(item=SimpleNamespace(type="message", role=role, text_content=text)))
+
+
+class LanguageDriftTests(FlowCase):
+    """Regression: on a French call the receptionist slid into English and stayed there."""
+
+    make_agent = GptLiveLanguageTests.make_agent
+
+    async def french_call(self):
+        await self.agent.on_enter()
+        said(self.agent, "user", "Bonjour, j'ai une fuite sous l'évier de la cuisine")
+        self.agent._on_heard(heard("fr"))
+        await self.settle()
+        self.assertEqual(self.call.language, "fr")
+        return len(self.agent.rules)
+
+    async def test_an_english_reply_on_a_french_call_is_corrected_at_once(self):
+        before = await self.french_call()
+        with self.assertLogs("agent-tradecatch-receptionist", level="WARNING") as logs:
+            said(self.agent, "assistant", "Perfect, I have your address. Which day works best for you?")
+            await self.settle()
+        self.assertIn("reply language drift: answered in en, the call is in fr", "\n".join(logs.output))
+        self.assertEqual(len(self.agent.rules), before + 1)
+        self.assertIn("LANGUAGE CORRECTION", self.agent.rules[-1])
+        self.assertIn("Speak only Canadian French", self.agent.rules[-1])
+        self.assertEqual(self.call.language, "fr")
+
+    async def test_the_correction_is_not_repeated_every_sentence(self):
+        before = await self.french_call()
+        said(self.agent, "assistant", "Perfect, I have your address. Which day works best for you?")
+        said(self.agent, "assistant", "And what is the best number to reach you at?")
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), before + 1)
+
+    async def test_french_replies_and_short_lines_are_left_alone(self):
+        before = await self.french_call()
+        said(self.agent, "assistant", "Parfait, je note votre adresse. Quel jour vous conviendrait?")
+        said(self.agent, "assistant", "OK.")
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), before)
+
+    async def test_nothing_is_judged_before_the_language_is_known(self):
+        await self.agent.on_enter()
+        said(self.agent, "assistant", "Bonjour, ici Lucie. How can I help you today?")
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), 1)
+
+    async def test_a_caller_who_asked_for_english_gets_english(self):
+        await self.french_call()
+        said(self.agent, "user", "Pouvez-vous me parler en anglais s'il vous plaît?")
+        said(self.agent, "assistant", "Of course, I can continue in English. What is your address?")
+        await self.settle()
+        self.assertEqual(self.call.language, "en")
+        self.assertIn("speak only North American English", self.agent.rules[-1])
+
+    async def test_the_model_cannot_move_a_french_caller_to_english_on_its_own(self):
+        await self.french_call()
+        with self.assertLogs("agent-tradecatch-receptionist", level="INFO") as logs:
+            reply = await self.agent.set_language(None, "en")
+        self.assertIn("Not switched", reply)
+        self.assertIn("Keep speaking only Canadian French", reply)
+        self.assertEqual(self.call.language, "fr")
+        self.assertIn("set_language(en) refused", "\n".join(logs.output))
+
+    async def test_a_caller_who_names_the_language_is_switched(self):
+        await self.french_call()
+        said(self.agent, "user", "Est-ce que je peux parler en anglais?")
+        self.assertIn("Switched", await self.agent.set_language(None, "en"))
+        self.assertEqual(self.call.language, "en")
+
+    async def test_a_caller_already_speaking_the_other_language_is_switched(self):
+        await self.french_call()
+        said(self.agent, "user", "Sorry, my French is not very good at all")
+        self.agent._on_heard(heard("en", words=8))
+        await self.settle()
+        self.assertEqual(self.call.language, "fr")  # one sentence is not enough on its own
+        self.assertIn("Switched", await self.agent.set_language(None, "en"))
+        self.assertEqual(self.call.language, "en")
+
+
+class HangUpTailTests(FlowCase):
+    """Regression: the goodbye was cut off because the room was deleted the moment the
+    agent finished sending it, while the audio was still on its way to the phone."""
+
+    async def test_the_line_stays_open_after_the_last_word(self):
+        os.environ["AGENT_HANG_UP_TAIL_SECONDS"] = "0.3"
+        self.addCleanup(os.environ.pop, "AGENT_HANG_UP_TAIL_SECONDS", None)
+        started = time.monotonic()
+        await self.agent._hang_up()
+        self.assertGreaterEqual(time.monotonic() - started, 0.29)
+        self.assertEqual(self.job.deleted, 1)
+
+    async def test_nothing_to_say_means_no_wait(self):
+        started = time.monotonic()
+        await A._end_room()
+        self.assertLess(time.monotonic() - started, 0.1)
+        self.assertEqual(self.job.deleted, 1)
+
+
+class VoicePinTests(FlowCase):
+    """The owner's ElevenLabs voice is told the call's language once it is known."""
+
+    async def asyncSetUp(self):
+        try:
+            from livekit.plugins import elevenlabs
+        except ImportError:
+            self.skipTest("livekit ElevenLabs plugin not installed")
+        await super().asyncSetUp()
+        self.voice = elevenlabs.TTS(voice_id="abcDEF1234567890", api_key="xi-test")
+        self.session.tts = self.voice
+
+    async def test_the_voice_follows_the_decided_language(self):
+        await self.agent.on_enter()
+        self.agent._on_heard(heard("en"))
+        await self.settle()
+        self.assertEqual(str(self.voice._opts.language), "en")
+        await self.agent.set_language(None, "fr")
+        self.assertEqual(str(self.voice._opts.language), "fr")
+
+
 class ReplyGapTests(FlowCase):
     def caller_stops(self):
         self.agent._on_user_state(state("speaking"))
