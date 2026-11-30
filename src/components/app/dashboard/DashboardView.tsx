@@ -235,7 +235,7 @@ export function DashboardView({
             <h2 className="font-heading text-base font-extrabold text-navy">
               {t("sectionAlerts")}
             </h2>
-            <Link href="/app/notifications" className="text-sm font-semibold text-ember-text hover:underline">
+            <Link href="/app/notifications" className="py-3 text-sm font-semibold text-ember-text hover:underline">
               {t("viewAll")}
             </Link>
           </div>

@@ -105,7 +105,9 @@ export default async function AiReceptionistPage({
                 </li>
               ))}
             </ul>
-            <div className="mt-6 flex flex-wrap gap-3">
+            {/* Phones: one full-width column, so the three actions line up
+                instead of ending at three different widths. */}
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <CTAButton href="/book-audit" variant="ember" size="md">
                 {t("ctaPrimary")}
               </CTAButton>

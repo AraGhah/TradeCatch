@@ -188,7 +188,7 @@ export default async function AppSettingsPage({
 
       {orgHasFeature(organization.plan, "WEBSITE_LEAD_CAPTURE") ? (
         <details className="rounded-xl border border-navy/10 bg-white p-5 shadow-[0_1px_2px_rgb(12_20_30/0.04)] sm:p-6">
-          <summary className="cursor-pointer text-sm font-semibold text-navy">
+          <summary className="-my-2.5 cursor-pointer py-2.5 text-sm font-semibold text-navy">
             {t("apiKeyTitle")}
           </summary>
           <p className="mt-2 text-sm text-navy/70">{t("apiKeyIntro")}</p>

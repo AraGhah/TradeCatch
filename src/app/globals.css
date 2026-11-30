@@ -226,6 +226,35 @@ h1 {
   outline-offset: 3px;
 }
 
+/*
+ * Phones: iOS Safari zooms the whole page when a field smaller than 16px gets
+ * focus, and the visitor has to pinch back out. Below `sm`, text fields are at
+ * least 16px. Fields already set larger keep their size; this rule is
+ * unlayered, so it wins over the smaller Tailwind size utilities.
+ */
+@media (max-width: 639px) {
+  :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]),
+      select,
+      textarea
+    ):not(
+      [class*="text-base"],
+      [class*="text-lg"],
+      [class*="text-xl"],
+      [class*="text-2xl"],
+      [class*="text-3xl"],
+      [class*="text-[16"],
+      [class*="text-[17"],
+      [class*="text-[18"],
+      [class*="text-[19"],
+      [class*="text-[2"],
+      [class*="text-[3"],
+      [class*="text-[clamp"]
+    ) {
+    font-size: 16px;
+  }
+}
+
 /* Hero ink grid */
 .bg-grid-ink {
   background-image:

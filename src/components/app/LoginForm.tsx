@@ -278,7 +278,8 @@ export function LoginForm({
           <p className="m-0 -mt-1.5 text-right text-sm">
             <Link
               href="/forgot-password"
-              className="font-semibold text-ember-text underline-offset-4 hover:underline"
+              // A 44px tap area; the negative margin keeps the form spacing.
+              className="-my-3 inline-flex min-h-11 items-center font-semibold text-ember-text underline-offset-4 hover:underline"
             >
               {t("forgot")}
             </Link>
@@ -366,7 +367,8 @@ export function LoginForm({
         {mode === "password" ? t("useLink") : t("usePassword")}
       </button>
       <p className="m-0 text-center text-sm text-muted">
-        <Link href="/book-audit" className="underline">
+        <Link href="/book-audit" className="-my-3 inline-flex min-h-11 items-center underline">
+
           {t("preferAudit")}
         </Link>
       </p>

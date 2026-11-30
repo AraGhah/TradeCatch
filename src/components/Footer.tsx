@@ -11,8 +11,10 @@ export function Footer() {
   const site = useTranslations("site");
   const year = new Date().getFullYear();
 
+  // Phones get 44px rows (a comfortable thumb target in the wrapped link
+  // rows); from 700px the columns go back to the compact desktop list.
   const linkClass =
-    "block py-1.5 text-left text-[14.5px] text-[rgba(255,255,255,0.75)] transition-colors duration-150 hover:text-white";
+    "flex min-h-11 items-center text-left text-[14.5px] text-[rgba(255,255,255,0.75)] transition-colors duration-150 hover:text-white min-[700px]:block min-[700px]:min-h-0 min-[700px]:py-1.5";
 
   return (
     <footer className="border-t border-white/[0.08] bg-navy text-[rgba(255,255,255,0.62)]">
@@ -38,7 +40,7 @@ export function Footer() {
             <div className="mt-3 flex flex-wrap items-center gap-x-[14px] gap-y-2 text-[14px]">
               <EmailContactLink
                 email={site("email")}
-                className="text-[rgba(255,255,255,0.8)] transition-colors hover:text-orange"
+                className="inline-flex min-h-11 items-center text-[rgba(255,255,255,0.8)] transition-colors hover:text-orange min-[700px]:min-h-0"
               >
                 {site("email")}
               </EmailContactLink>
@@ -124,7 +126,7 @@ export function Footer() {
 
       <div className="border-t border-white/[0.08]">
         <Container className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <p className="m-0 font-mono text-[11.5px] text-[rgba(255,255,255,0.62)]">
+          <p className="m-0 font-mono text-[12px] text-[rgba(255,255,255,0.62)]">
             © {year} TradeCatch. {t("rightsReserved")}
           </p>
           <p className="m-0 max-w-[60em] text-[12.5px] leading-[1.6] text-[rgba(255,255,255,0.62)]">

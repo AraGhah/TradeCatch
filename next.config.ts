@@ -1,3 +1,4 @@
+import os from "os";
 import path from "path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
@@ -60,7 +61,20 @@ const securityHeaders = [
   },
 ];
 
+// The dev server serves its scripts only to hostnames it knows. Without this, a
+// phone opening http://<this computer's Wi-Fi address>:<port> gets the page but
+// none of its JavaScript, so no button responds. Only this computer's own
+// addresses are allowed, read at startup. Production ignores the setting.
+const ownNetworkAddresses = isDev
+  ? Object.values(os.networkInterfaces()).flatMap((addresses) =>
+      (addresses ?? [])
+        .filter(({ family, internal }) => family === "IPv4" && !internal)
+        .map(({ address }) => address),
+    )
+  : [];
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ownNetworkAddresses,
   // Purely a local-dev quality-of-life setting: hides the floating dev-tools
   // indicator badge. It never rendered in production (confirmed via a clean,
   // extension-free browser against the actual build output) — this only

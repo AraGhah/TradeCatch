@@ -64,7 +64,7 @@ function ReassuranceText({ text }: { text: string }) {
   return (
     <>
       {before}
-      <a href={`mailto:${email}`} className="font-semibold text-muted hover:text-heading">
+      <a href={`mailto:${email}`} className="py-3 font-semibold text-muted hover:text-heading">
         {email}
       </a>
       {after}

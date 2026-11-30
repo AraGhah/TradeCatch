@@ -1085,7 +1085,7 @@ export function AppointmentDesk({
           type="button"
           onClick={() => move(-1)}
           aria-label={t("previous")}
-          className="min-h-9 rounded-md border border-navy/15 bg-white px-3 py-1.5 text-sm font-semibold text-navy"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-navy/15 bg-white px-3 py-1.5 text-xl leading-none font-semibold text-navy sm:min-h-9 sm:min-w-0 sm:text-sm"
         >
           <span aria-hidden="true">‹</span>
         </button>
@@ -1100,7 +1100,7 @@ export function AppointmentDesk({
           type="button"
           onClick={() => move(1)}
           aria-label={t("next")}
-          className="min-h-9 rounded-md border border-navy/15 bg-white px-3 py-1.5 text-sm font-semibold text-navy"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-navy/15 bg-white px-3 py-1.5 text-xl leading-none font-semibold text-navy sm:min-h-9 sm:min-w-0 sm:text-sm"
         >
           <span aria-hidden="true">›</span>
         </button>
@@ -1158,7 +1158,7 @@ export function AppointmentDesk({
           aria-label={t("search")}
           className="rounded-md border border-navy/15 px-2 py-1.5 text-sm"
         />
-        <label className="flex items-center gap-1.5 text-sm text-navy">
+        <label className="flex min-h-11 items-center gap-1.5 text-sm text-navy sm:min-h-0">
           <input
             type="checkbox"
             checked={showCanceled}

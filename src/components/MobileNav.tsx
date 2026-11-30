@@ -98,11 +98,21 @@ export function MobileNav({
           type="button"
           aria-label={t("close")}
           onClick={close}
-          className={`flex h-[42px] w-[42px] items-center justify-center rounded-[10px] text-white ${FOCUS_RING}`}
+          className={`-mr-1.5 flex h-11 w-11 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-white/[0.08] ${FOCUS_RING}`}
         >
-          <span className="text-[22px] leading-none" aria-hidden>
-            &#215;
-          </span>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
         </button>
       </div>
 
@@ -142,7 +152,7 @@ export function MobileNav({
         <a
           href={`mailto:${email}`}
           onClick={close}
-          className={`mb-4 block text-[15px] text-[rgba(255,255,255,0.8)] ${FOCUS_RING}`}
+          className={`mb-3 flex min-h-11 items-center text-[15px] text-[rgba(255,255,255,0.8)] ${FOCUS_RING}`}
         >
           {emailLabel}: {email}
         </a>
@@ -180,7 +190,7 @@ export function MobileNav({
         aria-label={open ? t("closeMenu") : t("menu")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-[42px] w-[42px] flex-col items-center justify-center gap-[6px] rounded-[var(--radius-sm)] transition-colors hover:bg-[rgb(var(--ink-rgb)/0.05)] ${FOCUS_RING}`}
+        className={`flex h-11 w-11 flex-col items-center justify-center gap-[6px] rounded-[var(--radius-sm)] transition-colors hover:bg-[rgb(var(--ink-rgb)/0.05)] ${FOCUS_RING}`}
       >
         <span className="block h-[1.8px] w-[17px] rounded-full bg-navy" />
         <span className="block h-[1.8px] w-[17px] rounded-full bg-navy" />

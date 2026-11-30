@@ -130,7 +130,7 @@ export function CallsTable({
             {t("showing", { count: filtered.length })}
           </p>
         </div>
-        <Link href="/app/calls" className="text-sm font-semibold text-ember-text hover:underline">
+        <Link href="/app/calls" className="py-3 text-sm font-semibold text-ember-text hover:underline">
           {t("viewAll")}
         </Link>
       </div>
@@ -264,7 +264,7 @@ export function LeadsTable({
           </h2>
           <p className="mt-1 text-sm text-navy/70">{t("showing", { count: filtered.length })}</p>
         </div>
-        <Link href="/app/leads" className="text-sm font-semibold text-ember-text hover:underline">
+        <Link href="/app/leads" className="py-3 text-sm font-semibold text-ember-text hover:underline">
           {t("viewAll")}
         </Link>
       </div>
@@ -405,7 +405,7 @@ export function AppointmentsTable({
           </h2>
           <p className="mt-1 text-sm text-navy/70">{t("showing", { count: filtered.length })}</p>
         </div>
-        <Link href="/app/bookings" className="text-sm font-semibold text-ember-text hover:underline">
+        <Link href="/app/bookings" className="py-3 text-sm font-semibold text-ember-text hover:underline">
           {t("viewAll")}
         </Link>
       </div>

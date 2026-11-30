@@ -125,7 +125,7 @@ export default async function BillingPage({
               ) : null}
               {card.featureIds.length ? (
                 <details className="mt-3 text-sm text-navy/80">
-                  <summary className="cursor-pointer font-semibold text-navy">
+                  <summary className="-my-2.5 cursor-pointer py-2.5 font-semibold text-navy">
                     {t("billingIncludedTitle")}
                   </summary>
                   <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
@@ -143,7 +143,7 @@ export default async function BillingPage({
                       locale,
                     ),
                   })}{" "}
-                  <Link href="/pricing" className="text-navy underline">
+                  <Link href="/pricing" className="py-3 text-navy underline">
                     {t("billingComparePlans")}
                   </Link>
                 </p>
@@ -213,7 +213,7 @@ export default async function BillingPage({
 
             <BillingPortalButton />
             {org.status === "active" ? (
-              <Link href="/app" className="text-navy underline">
+              <Link href="/app" className="py-3 text-navy underline">
                 {t("billingBack")}
               </Link>
             ) : null}
@@ -221,7 +221,7 @@ export default async function BillingPage({
         ) : (
           <p role="alert">{t("billingNoPermission")}</p>
         )}
-        <Link href="/help" className="text-navy underline">
+        <Link href="/help" className="py-3 text-navy underline">
           {t("billingSupport")}
         </Link>
       </div>
