@@ -47,10 +47,13 @@ test.describe("first-demo journeys", () => {
       "A dramatization with a fictional business, not a customer story",
     );
 
-    // The receptionist takes a request; the team confirms. It never books a slot itself.
+    // The receptionist checks the calendar and books during the call, and the page says which plan does that.
+    await expect(dialog).toContainText("Booking is part of the Professional plan");
+    await expect(dialog).toContainText("On Essential, your team confirms the time");
     await dialog.getByText("Transcript", { exact: true }).click();
-    await expect(dialog).toContainText("I’ve sent your request to the team");
-    await expect(dialog).not.toContainText("I’ve booked");
+    await expect(dialog).toContainText("Let me check the calendar");
+    await expect(dialog).toContainText("Tomorrow at ten is open. You’re booked!");
+    await expect(dialog).not.toContainText("I’ve sent your request to the team");
     await expect(dialog).not.toContainText("transfer");
 
     await page.keyboard.press("Escape");
@@ -187,18 +190,16 @@ test.describe("first-demo journeys", () => {
     );
     expect(consent).toMatchObject({ version: 1, analytics: false });
 
-    await page
-      .locator('button[aria-label="FR, passer au français"]:visible')
-      .click();
+    await page.locator("button[data-locale-trigger]:visible").click();
+    await page.locator('button[data-locale-option="fr"]:visible').click();
     await expect(page).toHaveURL(/\/fr\/?$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
     await expect(
       page.getByRole("button", { name: "Refuser les non essentiels" }),
     ).toHaveCount(0);
 
-    await page
-      .locator('button[aria-label="EN, switch to English"]:visible')
-      .click();
+    await page.locator("button[data-locale-trigger]:visible").click();
+    await page.locator('button[data-locale-option="en"]:visible').click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });

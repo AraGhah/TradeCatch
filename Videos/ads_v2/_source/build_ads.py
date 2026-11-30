@@ -79,7 +79,9 @@ class Ad:
         # music
         bed = M.music(music_bed)
         need = int((total + 0.2) * SR)
-        if len(bed) < need: self.notes.append(f"WARNING: music bed {len(bed)/SR:.1f}s shorter than ad {total:.1f}s")
+        if len(bed) < need:                              # loop the bed with a 3 s equal-power crossfade
+            self.notes.append(f"music bed {len(bed)/SR:.1f}s looped to cover {total:.1f}s")
+            bed = loop_bed(bed, need)
         bed = bed[:need]
         mix.place("music", bed, 0.0, 0.0, fin=0.5, fout=2.2)
         # --- video
@@ -98,6 +100,24 @@ class Ad:
         print(json.dumps(info, indent=1, default=str)); return final
 
 
+def loop_bed(bed, need, xfade_s=3.0):
+    n = int(xfade_s * SR); ramp = np.linspace(0.0, np.pi / 2, n, dtype=np.float32)
+    up, down = np.sin(ramp), np.cos(ramp)
+    if bed.ndim == 2: up, down = up[:, None], down[:, None]
+    out = bed.copy()
+    start = int(4.0 * SR)                                # repeat from after the intro
+    while len(out) < need:
+        tail = bed[start:].copy()
+        out[-n:] = out[-n:] * down + tail[:n] * up
+        out = np.concatenate([out, tail[n:]])
+    return out
+
+def word_start(lang, lid, word, fallback):
+    """Seconds into a recorded line at which `word` is spoken (from gen_words.py), or `fallback`."""
+    path = C.ASSETS / "voice" / "words.json"
+    words = json.loads(path.read_text(encoding="utf-8")).get(f"{lang}/{lid}", []) if path.exists() else []
+    return next((w[1] for w in words if w[0].startswith(word)), fallback)
+
 def phone_pulses(sample="phone_buzz_toolbox", limit=3.0):
     p = M.detect_pulses(M.sfx(sample)); return [list(x) for x in p if x[1] <= limit]
 
@@ -105,86 +125,103 @@ def phone_pulses(sample="phone_buzz_toolbox", limit=3.0):
 # AD A  "Under the Sink"  - plumber, daytime, AI receptionist answers while he works
 # =====================================================================================================
 # Minimum on-screen time (seconds) of the beats of "Under the sink". The picture is cut from measured audio durations, so
-# a longer FR line still stretches its own scene; these floors only stop a beat from flashing by when the line is short.
-HOLD = dict(busy=4.2, call=4.0, pickup=4.4)
+# a longer line still stretches its own scene; these floors only stop a beat from flashing by when the line is short.
+HOLD = dict(busy=5.2, call=5.4, pickup=5.0)
+# The English and French videos run the same length (84 s), scene for scene. French lines are longer, so these are the
+# lengths the French scenes need (in whole frames at 24 fps). A shorter language spends the difference on pauses between
+# speakers, a slower calendar check and more time to read; the voices are never slowed.
+SAME = {k: n / 24 for k, n in dict(busy=140, calling=248, live=525, calendar=255, working=174).items()}
+MISSED_HOLD = 2.2              # the "Missed Call" screen stays up this long
+BOOKED_HOLD = 2.6              # the booked slot stays up at least this long after the receptionist says so
 END_CARD_FULL_AT = 1.95        # when the end card's button, address and disclosure have finished fading in
-CTA_MIN_VISIBLE = 5.0          # the call to action stays fully visible at least this long
+CTA_MIN_VISIBLE = 5.5          # the call to action stays fully visible at least this long
 
 def build_A(lang):
-    ad = Ad("A_UnderTheSink", lang); d = ad.d
+    ad = Ad("A_UnderTheSink", lang, max_dur=120); d = ad.d
     # S1  cold open: the problem (footage)
     # Pacing (website demo): every beat holds long enough to read, see HOLD in build_A. Normal playback speed; nothing is slowed.
-    s1 = ad.footage("p_before", 0.0, HOLD["busy"], zoom=(1.07, 1.15), anchor=(0.5, 0.78), seed=1, a45=(0.5, 0.40, 0.90))
-    ad.sfx("wrench_work", s1 + 0.0, -9, ref=-27, off=0.5, dur=HOLD["busy"] + 0.2)
+    D1 = max(HOLD["busy"], SAME["busy"], 0.25 + d("A_vo1") + 0.8)
+    s1 = ad.footage("p_before", 0.0, D1, zoom=(1.07, 1.15), anchor=(0.5, 0.78), seed=1, a45=(0.5, 0.40, 0.90))
+    ad.sfx("wrench_work", s1 + 0.0, -9, ref=-27, off=0.5, dur=D1 + 0.2)
     ad.sfx("fabric_kneel", s1 + 0.3, -8, ref=-30)
     ad.sfx("drip", s1 + 1.7, -12, ref=-30)
     ad.sfx("phone_buzz_tile", s1 + 1.0, -2, ref=-25)                 # phone lights up on screen at ~1.0 s
-    vo1_end = ad.vo("A_vo1", s1 + 0.25)
+    vo1_end = ad.vo("A_vo1", s1 + 0.25 + max(0.0, D1 - (0.25 + d("A_vo1") + 0.8)) / 2)
     # S2  UI: the call comes in on the contractor's phone, then lapses into a missed call
-    s2 = ad.t; D2 = max(HOLD["call"], vo1_end + 0.25 - s2); miss = round(D2 - 0.85, 2)
+    s2 = ad.t; D2 = max(HOLD["call"], vo1_end + 0.25 - s2); miss = round(D2 - MISSED_HOLD, 2)
     sp = U.spec_incoming(lang, D2, miss); sp["pulses"] = phone_pulses(limit=miss)
     ad.sfx("phone_buzz_toolbox", s2, -1, ref=-24, dur=miss + 0.2)
     ad.sfx("phone_ring_floor", s2, -10, ref=-26, dur=miss + 0.2)
     ad.sfx("call_end", s2 + miss, -7, ref=-26)
     ad.ui(sp)
     # S3  UI (customer's phone): rings out, caller gives up and tries someone else
-    s3 = ad.t; vo2_end = ad.vo("A_vo2", s3 + 0.2) - s3
-    rings = [(0.30, 1.00), (1.55, 2.25)]
-    sigh0 = max(vo2_end - 0.10, 2.35); sigh_end = sigh0 + ad.d("A_sigh")
-    end_at = round(sigh0 + 1.05, 2); search_at = round(end_at + 0.30, 2); tap_at = round(search_at + 0.85, 2); D3 = round(tap_at + 0.40, 2)
+    s3 = ad.t; vo2_end = ad.vo("A_vo2", s3 + 0.4) - s3
+    sigh0 = max(vo2_end + 0.15, 2.8)
+    end_at = round(sigh0 + ad.d("A_sigh") + 0.25, 2)                  # "Call ended" stays up for a full second
+    search_at = round(end_at + 1.0, 2)
+    slack = max(0.0, SAME["calling"] - (search_at + 2.1 + 0.9))          # mostly more time to read the search results
+    tap_at = round(search_at + 2.1 + 0.75 * slack, 2); D3 = round(tap_at + 0.9 + 0.25 * slack, 2)
+    rings = [r for r in [(0.30, 1.00), (1.55, 2.25), (2.80, 3.50), (4.05, 4.75), (5.30, 6.00)] if r[1] < end_at - 0.1]
     ad.mix.place("sfx", M.ringback(rings, D3 + 0.2, level_db=-22), s3)
     ad.vo("A_sigh", s3 + sigh0, kind="room", who="cust")
     ad.sfx("call_end", s3 + end_at, -8, ref=-26)
     ad.sfx("ui_tap", s3 + tap_at, -4, ref=-28)
     ad.ui(U.spec_calling(lang, D3, end_at, search_at, tap_at))
     # S4  the reset: same job, this time TradeCatch picks up
-    D4 = max(HOLD["pickup"], ad.d("A_vo3") + 0.25)
+    D4 = max(HOLD["pickup"], ad.d("A_vo3") + 1.6)
     s4 = ad.footage("p_after", 0.2, D4, zoom=(1.08, 1.14), anchor=(0.5, 0.78), seed=2, a45=(0.5, 0.45, 0.90))
     ad.sfx("whoosh_hit", s4 - 0.35, -9, ref=-26)
     ad.sfx("wrench_work", s4, -9, ref=-27, off=3.0, dur=D4)
     ad.sfx("phone_buzz_tile", s4 + 0.8, -4, ref=-25)
-    ad.vo("A_vo3", s4 + 0.18)
-    # S5  the call (customer's phone UI) with one cutaway to the plumber working calmly
-    s5 = ad.t; tt = 0.6; line = {}
-    ad.sfx("call_connect", s5 + 0.05, -6, ref=-26)
-    order = [("A_r1", "recep", 0.0), ("A_c1", "cust", 0.14), ("A_r2", "recep", 0.20), ("A_c2", "cust", 0.12), ("A_r3", "recep", 0.20)]
-    for lid, who, gap in order:
-        tt += gap; line[lid] = tt; tt += ad.vo(lid, s5 + tt, kind="call", who=who) - (s5 + tt)
-    end5 = round(tt + 0.30, 2)
-    cutA0 = line["A_r2"] + 0.40; cutA1 = line["A_c2"] - 0.28
+    ad.vo("A_vo3", s4 + 0.5)
+    # S5  the call (customer's phone UI): one steady screen, with room to breathe between the turns
+    s5 = ad.t; tt = 1.1
+    ad.sfx("call_connect", s5 + 0.15, -6, ref=-26)
+    order = [("A_r1", "recep", 0.0), ("A_c1", "cust", 0.40), ("A_r2", "recep", 0.45), ("A_c2", "cust", 0.40), ("A_r3", "recep", 0.50)]
+    natural = tt + sum(d(lid) + gap for lid, _, gap in order) + 0.55
+    slack = max(0.0, SAME["live"] - natural)
+    tt += 0.1 * slack
+    for i, (lid, who, gap) in enumerate(order):                          # the rest goes into the four pauses between turns
+        tt += gap + (0.2 * slack if i else 0.0); tt += ad.vo(lid, s5 + tt, kind="call", who=who) - (s5 + tt)
+    end5 = round(tt + 0.55 + 0.1 * slack, 2)
     env_r = ad.mix.envelope("recep", s5, end5); env_c = ad.mix.envelope("cust", s5, end5)
-    live = U.spec_live(lang, end5, env_r, env_c, V.FPS * 2, connect_at=0.5)
-    ad.ui(live, sub=(0.0, cutA0))
-    ca = ad.t
-    ad.mix.cut_windows.append((ca, ca + (cutA1 - cutA0)))
-    ad.footage("p_after", 5.0, cutA1 - cutA0, zoom=(1.08, 1.13), anchor=(0.45, 0.6), seed=3, region_gain=+3.0, a45=(0.45, 0.42))
-    ad.sfx("wrench_work", ca, -3, ref=-27, off=1.0, dur=cutA1 - cutA0)
-    ad.sfx("tool_clink", ca + (cutA1 - cutA0) - 0.9, -6, ref=-26)
-    ad.ui(live, sub=(cutA1, end5))
-    # S6  payoff: he keeps working; the request lands on his phone with every detail
+    ad.ui(U.spec_live(lang, end5, env_r, env_c, V.FPS * 2, connect_at=0.6))
+    # S6  the receptionist checks the calendar itself, finds the slot open and books it while still on the call
     s6 = ad.t
-    notif_at, tap_notif, card_at = 0.60, 1.85, 2.00                    # the notification is readable ~1.3 s before the tap
-    outcome_at = round(card_at + 0.50 + 5 * 0.22 + 0.15, 2); confirm_tap = round(outcome_at + 1.80, 2); D6 = round(confirm_tap + 1.20, 2)
-    lead = U.spec_lead(lang, D6, notif_at, tap_notif, card_at, outcome_at, confirm_tap, "A", "2:19")
-    ad.sfx("notif_lead", s6 + notif_at, -4, ref=-25); ad.sfx("phone_buzz_tile", s6 + notif_at - 0.05, -9, ref=-25, dur=0.8)
-    ad.sfx("ui_tap", s6 + tap_notif, -4, ref=-28)
-    ad.ui(lead, sub=(0.0, card_at))
-    sm = ad.t
-    ad.footage("p_after", 7.7, 2.2, zoom=(1.12, 1.18), anchor=(0.5, 0.55), seed=4, region_gain=+3.0, a45=(0.5, 0.5))
-    ad.sfx("wrench_work", sm, -6, ref=-27, off=5.0, dur=2.3)
-    vo4_end = ad.vo("A_vo4", sm + 0.05)
-    ad.ui(lead, sub=(card_at, D6))
-    s6b = ad.t - (D6 - card_at)                                    # absolute start of the card half
-    ad.sfx("ui_tap", s6b + (confirm_tap - card_at), -4, ref=-28)
-    ad.sfx("notif_lead", s6b + (confirm_tap - card_at) + 0.25, -11, ref=-25)
-    # S7  end card: brand line lands as the logo draws in, action line as the button appears
-    s7 = ad.t
-    c1 = max(vo4_end + 0.20, s7 - 0.35); c1_end = ad.vo("CTA1", c1)
-    c2 = c1_end + 0.22; c2_end = ad.vo("CTA2", c2)
+    scan_at, open_at = 0.7, 2.5
+    said_booked = word_start(lang, "A_r4", "You" if lang == "en" else "Votre", 0.7 * d("A_r4"))
+    natural = max(open_at + 0.35 + d("A_r4") + 0.55 + d("A_c3") + 1.3, open_at + 0.35 + said_booked + BOOKED_HOLD)
+    open_at += 0.45 * max(0.0, SAME["calendar"] - natural)               # a slower, easier to follow calendar check
+    r4_at = open_at + 0.35
+    book_at = round(r4_at + said_booked, 2)
+    r4_end = ad.vo("A_r4", s6 + r4_at, kind="call", who="recep") - s6
+    c3_end = ad.vo("A_c3", s6 + r4_end + 0.55, kind="call", who="cust") - s6
+    D6 = round(max(c3_end + 1.3, book_at + BOOKED_HOLD, SAME["calendar"]), 2)
+    for k in range(3):                                                  # one soft tick per slot the highlight passes
+        ad.sfx("ui_tap", s6 + scan_at + k * (open_at - scan_at) / 3, -13, ref=-30)
+    ad.sfx("notif_lead", s6 + book_at, -8, ref=-25)
+    ad.ui(U.spec_calendar(lang, D6, scan_at, open_at, book_at))
+    # S7  he keeps working while the narrator sums up what just happened
+    D7 = max(5.6, SAME["working"], 0.45 + d("A_vo4") + 1.1)
+    s7 = ad.footage("p_after", round(max(0.0, min(4.6, 9.9 - D7)), 2), D7, zoom=(1.10, 1.17), anchor=(0.5, 0.55), seed=4, region_gain=+3.0, a45=(0.5, 0.5))
+    ad.sfx("wrench_work", s7, -6, ref=-27, off=1.0, dur=D7)
+    ad.vo("A_vo4", s7 + 0.45 + max(0.0, D7 - (0.45 + d("A_vo4") + 1.1)) / 2)
+    # S8  payoff: the booked visit is on his phone, with nothing left to approve
+    s8 = ad.t
+    notif_at, tap_notif, card_at, row_gap = 0.60, 3.1, 3.35, 0.42      # the notification is readable ~2.5 s before the tap
+    outcome_at = round(card_at + 0.55 + 5 * row_gap + 0.2, 2); D8 = round(outcome_at + 3.8, 2)
+    lead = U.spec_lead(lang, D8, notif_at, tap_notif, card_at, outcome_at, None, "A", "2:19", row_gap=row_gap)
+    ad.sfx("notif_lead", s8 + notif_at, -4, ref=-25); ad.sfx("phone_buzz_tile", s8 + notif_at - 0.05, -9, ref=-25, dur=0.8)
+    ad.sfx("ui_tap", s8 + tap_notif, -4, ref=-28)
+    ad.ui(lead)
+    # S9  end card: brand line lands as the logo draws in, action line as the button appears
+    s9 = ad.t
+    c1_end = ad.vo("CTA1", s9 + 0.35)
+    c2_end = ad.vo("CTA2", c1_end + 0.45)
     # The button, address and disclosure are fully drawn 1.95 s into the end card (ui.html SC.end); hold them 5+ s.
-    D7 = max(round(c2_end - s7 + 0.95, 2), round(END_CARD_FULL_AT + CTA_MIN_VISIBLE + 0.2, 2))
-    ad.mix.place("music", M.music("sting"), s7 - 0.05, -2.5)
-    ad.ui(U.spec_end(lang, D7), region_gain=-14.0)
+    D9 = max(round(c2_end - s9 + 1.2, 2), round(END_CARD_FULL_AT + CTA_MIN_VISIBLE + 0.2, 2))
+    ad.mix.place("music", M.music("sting"), s9 - 0.05, -2.5)
+    ad.ui(U.spec_end(lang, D9), region_gain=-14.0)
     return ad
 
 def end_card(ad, lang, prev_end):

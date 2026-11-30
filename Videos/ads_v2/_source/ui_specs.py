@@ -12,8 +12,12 @@ STR = {
    co3="Rapid Plumbing Laval", co3meta="Open now  ·  3.4 km",
    sheetTitle="Call summary", sheetTitleB="Request summary", badge="Sample summary · not a real customer",
    confirm="Confirm visit", confirmed="Visit confirmed",
-   leadNotifTitle="TradeCatch · New request", leadRows=[("Caller","Sarah Lavoie"),("Callback","(450) 555-0143"),("Address","45 Laurier Ave, Laval"),("Request","Kitchen sink leak"),("Preferred time","Tomorrow, around 10 a.m.")],
-   leadNotifBodyA="Kitchen sink leak · 45 Laurier Ave, Laval", outcomeLabel="Appointment request", outcome="Waiting for your team to confirm",
+   leadNotifTitleA="TradeCatch · Visit booked", leadNotifBodyA="Tomorrow 10 a.m. · Sink leak", outcomeLabelA="Booked in your calendar", outcomeA="Tomorrow, 10:00 a.m.",
+   calTitle="NorthStar calendar", calDay="Tomorrow · Wednesday, March 12", calBadge="Sample calendar · not a real customer",
+   calChecking="Checking availability", calOpenStatus="10:00 a.m. is open", calBookedStatus="Visit booked", calTaken="Taken", calFree="Open", calBooked="Booked",
+   calNew="Sarah Lavoie · Kitchen sink leak", calSlots=[("8:00","Water heater"),("9:00","Drain inspection"),("10:00",None),("11:00","Faucet install"),("1:00","Pipe repair")],
+   leadNotifTitle="TradeCatch · New request", leadRows=[("Caller","Sarah Lavoie"),("Callback","(450) 555-0143"),("Address","45 Laurier Ave, Laval"),("Request","Kitchen sink leak"),("Visit","Tomorrow, 10:00 a.m.")],
+   outcomeLabel="Appointment request", outcome="Waiting for your team to confirm",
    leadNotifBodyB="Kitchen outlet not working · Laval", leadRowsB=[("Contact","(450) 555-0187"),("Address","45 Laurier Ave, Laval"),("Request","Kitchen outlet not working"),("Preferred time","Thursday afternoon")], outcomeB="Waiting for your team to confirm",
    pill="TradeCatch · Emergency transfer", number2="(514) 555-0162", reason="Basement flooding", via="Transferred from the NorthStar Plumbing line", connected="Connected",
    cNotifTitle="TradeCatch · Emergency call", cNotifBody="Basement flooding · transferred to on-call", cSheetTitle="Overnight summary",
@@ -35,8 +39,12 @@ STR = {
    co3="Plomberie Rapide Laval", co3meta="Ouvert  ·  3,4 km",
    sheetTitle="Résumé d'appel", sheetTitleB="Résumé de la demande", badge="Exemple de résumé · pas un vrai client",
    confirm="Confirmer la visite", confirmed="Visite confirmée",
-   leadNotifTitle="TradeCatch · Nouvelle demande", leadRows=[("Appelant","Sarah Lavoie"),("Rappel","(450) 555-0143"),("Adresse","45, av. Laurier, Laval"),("Demande","Fuite sous l'évier de cuisine"),("Heure souhaitée","Demain, vers 10 h")],
-   leadNotifBodyA="Fuite sous l'évier · 45, av. Laurier, Laval", outcomeLabel="Demande de rendez-vous", outcome="En attente de confirmation par l'équipe",
+   leadNotifTitleA="TradeCatch · Visite réservée", leadNotifBodyA="Demain 10 h · Fuite sous l'évier", outcomeLabelA="Inscrit à votre calendrier", outcomeA="Demain, 10 h",
+   calTitle="Calendrier NorthStar", calDay="Demain · mercredi 12 mars", calBadge="Exemple de calendrier · pas un vrai client",
+   calChecking="Vérification en cours", calOpenStatus="10 h est libre", calBookedStatus="Visite réservée", calTaken="Occupé", calFree="Libre", calBooked="Réservé",
+   calNew="Sarah Lavoie · Fuite sous l'évier", calSlots=[("8 h","Chauffe-eau"),("9 h","Inspection de drain"),("10 h",None),("11 h","Pose de robinet"),("13 h","Réparation de tuyau")],
+   leadNotifTitle="TradeCatch · Nouvelle demande", leadRows=[("Appelant","Sarah Lavoie"),("Rappel","(450) 555-0143"),("Adresse","45, av. Laurier, Laval"),("Demande","Fuite sous l'évier de cuisine"),("Visite","Demain, 10 h")],
+   outcomeLabel="Demande de rendez-vous", outcome="En attente de confirmation par l'équipe",
    leadNotifBodyB="Prise de cuisine hors service · Laval", leadRowsB=[("Contact","(450) 555-0187"),("Adresse","45, av. Laurier, Laval"),("Demande","Prise de cuisine hors service"),("Heure souhaitée","Jeudi après-midi")], outcomeB="En attente de confirmation par l'équipe",
    pill="TradeCatch · Transfert d'urgence", number2="(514) 555-0162", reason="Sous-sol inondé", via="Transféré depuis la ligne de Plomberie NorthStar", connected="Connecté",
    cNotifTitle="TradeCatch · Appel d'urgence", cNotifBody="Sous-sol inondé · transféré à la garde", cSheetTitle="Résumé de la nuit",
@@ -81,12 +89,21 @@ def spec_sms(lang, dur, times):
         m.update(t); msgs.append(m)
     return dict(type="sms", dur=dur, fps=C.FPS, time="2:14", contact=s["smsContact"], stamp=s["smsStamp"], msgs=msgs, taps=[])
 
-def spec_lead(lang, dur, notif_at, tap_notif_at, card_at, outcome_at, confirm_tap_at=None, variant="A", time="2:19", date=None):
+def spec_calendar(lang, dur, scan_at, open_at, book_at, time="2:13"):
+    """The receptionist's calendar check during the call: scan tomorrow's slots, find 10:00 open, book it."""
+    s = STR[lang]
+    return dict(type="calendar", dur=dur, fps=C.FPS, time=time, title=s["calTitle"], day=s["calDay"], badge=s["calBadge"],
+                checking=s["calChecking"], openStatus=s["calOpenStatus"], bookedStatus=s["calBookedStatus"],
+                taken=s["calTaken"], free=s["calFree"], booked=s["calBooked"], newJob=s["calNew"],
+                slots=[list(x) for x in s["calSlots"]], scanAt=scan_at, openAt=open_at, bookAt=book_at)
+
+def spec_lead(lang, dur, notif_at, tap_notif_at, card_at, outcome_at, confirm_tap_at=None, variant="A", time="2:19", date=None, row_gap=0.22):
     s = STR[lang]
     if variant == "A":
-        rows = [(a, b) for a, b in s["leadRows"]]; nb = s["leadNotifBodyA"]; oc = s["outcome"]
-        d = dict(notifTitle=s["leadNotifTitle"], notifBody=nb, sheetTitle=s["sheetTitle"], sheetSub=s["bizPlumb"], rows=rows,
-                 outcomeLabel=s["outcomeLabel"], outcome=oc, confirm=s["confirm"], confirmed=s["confirmed"])
+        # already booked during the call: no button, nothing left for the team to approve
+        rows = [(a, b) for a, b in s["leadRows"]]
+        d = dict(notifTitle=s["leadNotifTitleA"], notifBody=s["leadNotifBodyA"], sheetTitle=s["sheetTitle"], sheetSub=s["bizPlumb"], rows=rows,
+                 outcomeLabel=s["outcomeLabelA"], outcome=s["outcomeA"], outcomeDone=True, confirm=None, confirmed=None)
     elif variant == "B":
         rows = [(a, b) for a, b in s["leadRowsB"]]
         d = dict(notifTitle=s["leadNotifTitle"], notifBody=s["leadNotifBodyB"], sheetTitle=s["sheetTitleB"], sheetSub=s["bizElec"], rows=rows,
@@ -97,7 +114,7 @@ def spec_lead(lang, dur, notif_at, tap_notif_at, card_at, outcome_at, confirm_ta
                  outcomeLabel=s["cOutcomeLabel"], outcome=s["cOutcome"], confirm=s["cBtn"], confirmed=s["cBtn"])
     d.update(type="lead", dur=dur, fps=C.FPS, time=time, clock=time, date=date or s["date"], now=s["now"], badge=s["badge"],
              notifAt=notif_at, tapNotifAt=tap_notif_at, cardAt=card_at, outcomeAt=outcome_at, confirmTapAt=confirm_tap_at,
-             rowGap=0.22)
+             rowGap=row_gap)
     return d
 
 def spec_transfer(lang, dur, answer_at, time="9:48"):
