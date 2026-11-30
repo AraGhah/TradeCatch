@@ -3,6 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import {
+  SAMPLE_CAPTURE_BITS_PER_SECOND,
+  SAMPLE_CAPTURE_CONSTRAINTS,
+} from "@/product/receptionist/custom-voice/model";
+
 const MAX_SECONDS = 180;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -90,11 +95,14 @@ export function VoiceRecorder({
     }
     try {
       const media = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
+        audio: { ...SAMPLE_CAPTURE_CONSTRAINTS },
       });
       stream.current = media;
       const type = pickRecorderType();
-      const rec = new MediaRecorder(media, type ? { mimeType: type } : undefined);
+      const rec = new MediaRecorder(media, {
+        audioBitsPerSecond: SAMPLE_CAPTURE_BITS_PER_SECOND,
+        ...(type ? { mimeType: type } : {}),
+      });
       recorder.current = rec;
       chunks.current = [];
       rec.ondataavailable = (event) => {
