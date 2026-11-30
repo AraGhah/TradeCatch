@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { trackEvent } from "@/lib/analytics";
@@ -128,105 +129,116 @@ export function WatchDemoButton({
         {children}
       </button>
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-8"
-          role="presentation"
-        >
-          <button
-            type="button"
-            aria-label={t("close")}
-            className="absolute inset-0 bg-navy/80 backdrop-blur-[2px]"
-            onClick={close}
-          />
-
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            aria-describedby={transcriptId}
-            className="relative z-[1] max-h-[calc(100dvh-2rem)] w-full max-w-[620px] overflow-y-auto rounded-[14px] border border-white/12 bg-[#0a1018] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.75)] lg:max-w-[900px]"
-          >
-            <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-5">
-              <h2
-                id={titleId}
-                className="truncate text-[15px] font-semibold tracking-[-0.01em] text-white"
-              >
-                {t(`${copyKey}.playerTitle`)}
-              </h2>
+      {/* Rendered on <body>: inside a section that makes its own stacking
+          context, z-80 cannot rise above the sticky header or the phone booking
+          bar, and they cover the Close button. */}
+      {open
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-8"
+              role="presentation"
+            >
               <button
-                ref={closeRef}
                 type="button"
+                aria-label={t("close")}
+                className="absolute inset-0 bg-navy/80 backdrop-blur-[2px]"
                 onClick={close}
-                className="rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[13px] font-semibold text-white/90 transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+              />
+
+              <div
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                aria-describedby={transcriptId}
+                className="relative z-[1] max-h-[calc(100dvh-2rem)] w-full max-w-[620px] overflow-y-auto rounded-[14px] border border-white/12 bg-[#0a1018] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.75)] lg:max-w-[900px]"
               >
-                {t("close")}
-              </button>
-            </div>
+                <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-5">
+                  <h2
+                    id={titleId}
+                    className="truncate text-[15px] font-semibold tracking-[-0.01em] text-white"
+                  >
+                    {t(`${copyKey}.playerTitle`)}
+                  </h2>
+                  <button
+                    ref={closeRef}
+                    type="button"
+                    onClick={close}
+                    className="min-h-11 shrink-0 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[13px] font-semibold text-white/90 transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+                  >
+                    {t("close")}
+                  </button>
+                </div>
 
-            {/* Portrait (4:5): stacked on phones, video beside the text from lg up.
+                {/* Portrait (4:5): stacked on phones, video beside the text from lg up.
                 The video is never taller than a fixed share of the viewport so its controls stay on screen. */}
-            <div className="lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
-              <div className="mx-auto aspect-[4/5] w-[min(100%,calc(62dvh*0.8))] bg-black lg:mx-0 lg:w-[calc(min(74dvh,720px)*0.8)]">
-                <video
-                  ref={videoRef}
-                  key={`${video}-${locale}`}
-                  className="h-full w-full"
-                  controls
-                  playsInline
-                  preload="metadata"
-                  poster={poster}
-                  src={media.video[locale]}
-                  onPlay={() =>
-                    trackEvent("demo_video_started", { locale, video })
-                  }
-                  onEnded={() =>
-                    trackEvent("demo_video_completed", { locale, video })
-                  }
-                >
-                  <track
-                    kind="captions"
-                    srcLang={locale}
-                    label={t("captionsLabel")}
-                    src={media.captions[locale]}
-                  />
-                </video>
-              </div>
+                <div className="lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
+                  <div className="mx-auto aspect-[4/5] w-[min(100%,calc(62dvh*0.8))] bg-black lg:mx-0 lg:w-[calc(min(74dvh,720px)*0.8)]">
+                    <video
+                      ref={videoRef}
+                      key={`${video}-${locale}`}
+                      className="h-full w-full"
+                      controls
+                      playsInline
+                      preload="metadata"
+                      poster={poster}
+                      src={media.video[locale]}
+                      onPlay={() =>
+                        trackEvent("demo_video_started", { locale, video })
+                      }
+                      onEnded={() =>
+                        trackEvent("demo_video_completed", { locale, video })
+                      }
+                    >
+                      <track
+                        kind="captions"
+                        srcLang={locale}
+                        label={t("captionsLabel")}
+                        src={media.captions[locale]}
+                      />
+                    </video>
+                  </div>
 
-              <div className="lg:flex lg:flex-col lg:border-l lg:border-white/10 lg:[&>*:first-child]:border-t-0">
-                <p className="border-t border-white/10 px-4 py-3 text-[13px] leading-relaxed text-white/80 sm:px-5">
-                  {t(`${copyKey}.disclosure`)}
-                </p>
+                  <div className="lg:flex lg:flex-col lg:border-l lg:border-white/10 lg:[&>*:first-child]:border-t-0">
+                    <p className="border-t border-white/10 px-4 py-3 text-[13px] leading-relaxed text-white/80 sm:px-5">
+                      {t(`${copyKey}.disclosure`)}
+                    </p>
 
-                <details className="border-t border-white/10 px-4 py-3 sm:px-5">
-                  <summary className="cursor-pointer text-[13px] font-semibold text-white/85">
-                    {t("transcriptTitle")}
-                  </summary>
-                  <p
-                    id={transcriptId}
-                    className="mt-2 max-h-40 overflow-y-auto text-[13px] leading-relaxed text-white/70"
-                  >
-                    {t(`${copyKey}.transcript`)}
-                  </p>
-                </details>
-                <div className="border-t border-white/10 px-4 py-3 sm:px-5 lg:mt-auto">
-                  <Link
-                    href="/book-audit"
-                    onClick={() =>
-                      trackEvent("demo_video_audit_click", { locale, video })
-                    }
-                    className="inline-flex rounded-md bg-orange px-4 py-3 font-semibold text-navy"
-                  >
-                    {t("auditCta")}
-                  </Link>
-                  <p className="mt-2 text-sm text-white/75">{t("auditHint")}</p>
+                    <details className="border-t border-white/10 px-4 py-3 sm:px-5">
+                      <summary className="cursor-pointer text-[13px] font-semibold text-white/85">
+                        {t("transcriptTitle")}
+                      </summary>
+                      <p
+                        id={transcriptId}
+                        className="mt-2 max-h-40 overflow-y-auto text-[13px] leading-relaxed text-white/70"
+                      >
+                        {t(`${copyKey}.transcript`)}
+                      </p>
+                    </details>
+                    <div className="border-t border-white/10 px-4 py-3 sm:px-5 lg:mt-auto">
+                      <Link
+                        href="/book-audit"
+                        onClick={() =>
+                          trackEvent("demo_video_audit_click", {
+                            locale,
+                            video,
+                          })
+                        }
+                        className="inline-flex rounded-md bg-orange px-4 py-3 font-semibold text-navy"
+                      >
+                        {t("auditCta")}
+                      </Link>
+                      <p className="mt-2 text-sm text-white/75">
+                        {t("auditHint")}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
