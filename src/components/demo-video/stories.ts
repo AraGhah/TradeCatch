@@ -9,14 +9,10 @@
  * the calendar and books the visit during the call. Booking is a Professional
  * feature (Google Calendar, tested with the customer at setup), so the end card,
  * the note beside the card and the player's disclosure all say so; Essential
- * only takes a request that the team confirms. It does not show a call
- * transfer, voice cloning or any feature that is not part of the launch plans.
+ * only takes a request that the team confirms. It shows only features that are
+ * part of the launch plans.
  *
- * "The ladder" and "After hours" (and the 16:9 platform and missed-call cuts in
- * cuts.ts) stay in the repository but are not offered on the public site:
- * "After hours" shows a call being transferred and the 16:9 platform cut shows
- * a transfer scene, and TradeCatch must never present a transfer as something
- * it does. To bring one back, add its id here and its copy under
+ * To offer another story, add its id here and its copy under
  * `demoVideo.<copyKey>` and `demoStories.cards.<copyKey>`.
  *
  * The video is a fictional business, not a customer story. The player shows

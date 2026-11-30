@@ -24,16 +24,11 @@ import { useTimelineClock } from "./useTimelineClock";
 import { useDemoAudio } from "./useDemoAudio";
 import { CaptionOverlay } from "./parts/CaptionOverlay";
 import { PlaybackControls } from "./parts/PlaybackControls";
-import { AnswerScene } from "./scenes/AnswerScene";
 import { ClosingScene } from "./scenes/ClosingScene";
 import { ContractorScene } from "./scenes/ContractorScene";
-import { FollowUpsScene } from "./scenes/FollowUpsScene";
 import { LeadCapturedScene } from "./scenes/LeadCapturedScene";
-import { LiveCallScene } from "./scenes/LiveCallScene";
 import { QuoteFollowUpScene } from "./scenes/QuoteFollowUpScene";
 import { TextBackScene } from "./scenes/TextBackScene";
-import { TransferScene } from "./scenes/TransferScene";
-import { WorkspaceScene } from "./scenes/WorkspaceScene";
 
 export type SceneProps = {
   /** Progress inside the current scene, 0 → 1. */
@@ -53,11 +48,6 @@ export type SceneProps = {
  */
 const SCENE_ZOOM: Record<SceneKey, number> = {
   contractor: 1,
-  answer: 1.08,
-  liveCall: 1.08,
-  transfer: 1.1,
-  workspace: 1.12,
-  followUps: 1.12,
   closing: 1.06,
   textBack: 1,
   leadCaptured: 1.14,
@@ -66,11 +56,6 @@ const SCENE_ZOOM: Record<SceneKey, number> = {
 
 const SCENE_COMPONENTS: Record<SceneKey, ComponentType<SceneProps>> = {
   contractor: ContractorScene,
-  answer: AnswerScene,
-  liveCall: LiveCallScene,
-  transfer: TransferScene,
-  workspace: WorkspaceScene,
-  followUps: FollowUpsScene,
   closing: ClosingScene,
   textBack: TextBackScene,
   leadCaptured: LeadCapturedScene,
@@ -102,7 +87,7 @@ function DemoVideoExperienceInner() {
   const locale: DemoLocale = rawLocale === "fr" ? "fr" : "en";
   const searchParams = useSearchParams();
   const rawCut = searchParams.get("cut");
-  const cut: DemoCut = isDemoCut(rawCut) ? rawCut : "platform";
+  const cut: DemoCut = isDemoCut(rawCut) ? rawCut : "missed-call";
   const copy = getCopy(cut, locale);
   const recording = searchParams.get("record") === "1";
   const voiceFromUrl = searchParams.get("voice") !== "0";
