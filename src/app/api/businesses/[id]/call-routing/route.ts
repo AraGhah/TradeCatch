@@ -33,6 +33,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     organizationId: id,
     client,
     role: access.role,
+    plan: access.organization.plan,
     userEmail: access.userEmail,
     callHandlingMode: body.callHandlingMode,
     businessHours: body.businessHours,

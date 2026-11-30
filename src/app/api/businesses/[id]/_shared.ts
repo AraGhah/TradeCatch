@@ -5,7 +5,11 @@ import type { ClientAccount } from "@/product/missed-call/types";
 import { getSaasStore } from "@/product/saas/runtime";
 import { requireTenantContext } from "@/product/saas/tenant";
 import type { Organization, TenantContext } from "@/product/saas/types";
-import { orgHasFeature } from "@/product/saas/entitlements";
+import {
+  orgHasFeature,
+  soldPlanWith,
+  type FeatureId,
+} from "@/product/saas/entitlements";
 
 export type BusinessAccess =
   | {
@@ -18,9 +22,33 @@ export type BusinessAccess =
     }
   | { ok: false; response: NextResponse };
 
+/**
+ * The answer when the business plan does not include `feature`: the same
+ * 402 body the /api/app routes send (see forbiddenFeatureResponse), plus the
+ * code the dashboard forms already understand.
+ */
+function planRequired(feature: FeatureId) {
+  return NextResponse.json(
+    {
+      error: "Feature not included in your plan.",
+      code: "plan_upgrade_required",
+      feature,
+      upgrade: soldPlanWith(feature),
+    },
+    { status: 402 },
+  );
+}
+
+/**
+ * Authorizes a /api/businesses/[id] request. With `options.feature`, the
+ * business plan must also include that feature, whoever is asking (an ops
+ * bearer included): what a plan includes belongs to the business, not to the
+ * person acting on it.
+ */
 export async function authorizeBusinessMemberOrAdmin(
   request: NextRequest,
   organizationId: string,
+  options: { feature?: FeatureId } = {},
 ): Promise<BusinessAccess> {
   const admin = await authorizeAdminRequest(request);
   if (admin.ok) {
@@ -30,6 +58,9 @@ export async function authorizeBusinessMemberOrAdmin(
         ok: false,
         response: NextResponse.json({ error: "Not found" }, { status: 404 }),
       };
+    }
+    if (options.feature && !orgHasFeature(org.plan, options.feature)) {
+      return { ok: false, response: planRequired(options.feature) };
     }
     return {
       ok: true,
@@ -75,6 +106,12 @@ export async function authorizeBusinessMemberOrAdmin(
         { status: 403 },
       ),
     };
+  }
+  if (
+    options.feature &&
+    !orgHasFeature(tenant.ctx.organization.plan, options.feature)
+  ) {
+    return { ok: false, response: planRequired(options.feature) };
   }
   return {
     ok: true,
