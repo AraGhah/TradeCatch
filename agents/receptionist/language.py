@@ -7,9 +7,12 @@ language it heard, and this module turns those reports into one decision:
   * The first clear sentence decides the language. One or two short words
     ("allô", "hello", "oui") only count if two of them agree.
   * Once decided, a different language needs sustained evidence before the call
-    switches: two clear utterances in a row (three right after the caller asked
-    for a language out loud), or one long, confident one. A borrowed word, a name
-    or a French sentence with "weekend" in it does not flip the call.
+    switches: two substantial, confident utterances in a row (three right after
+    the caller asked for a language out loud). One sentence never does, however
+    long: on a phone line the recogniser sometimes labels a whole French sentence
+    as English, and a call that flips on one mislabel then answers in English
+    until the caller has spoken French twice more. A borrowed word, a name or a
+    French sentence with "weekend" in it does not flip the call either.
   * If nothing is clear after two utterances, the agent asks once, in both
     languages. The caller's next answer decides. If that does not settle it
     either, the call stays in the line's starting language and carries on.
@@ -33,10 +36,11 @@ from typing import Literal, Mapping, Sequence
 # reports one, this much confidence. Shorter speech is too easy to mislabel.
 MIN_WORDS = 3
 MIN_CONFIDENCE = 0.6
-# One long, confident sentence in the other language is enough to switch on its own.
-LONG_WORDS = 8
-LONG_CONFIDENCE = 0.85
-# Clear utterances in a row, in the other language, that switch a decided call.
+# An utterance only counts towards switching a decided call when it is this
+# substantial: a short or hesitant one is where mislabels happen.
+SWITCH_MIN_WORDS = 4
+SWITCH_MIN_CONFIDENCE = 0.75
+# Such utterances in a row, in the other language, that switch a decided call.
 SWITCH_STREAK = 2
 SWITCH_STREAK_AFTER_REQUEST = 3
 # Utterances heard without a decision before the agent asks which language.
@@ -78,11 +82,10 @@ class Heard:
         )
 
     @property
-    def long_and_confident(self) -> bool:
-        return (
-            self.words >= LONG_WORDS
-            and self.confidence is not None
-            and self.confidence >= LONG_CONFIDENCE
+    def counts_for_switch(self) -> bool:
+        """Enough to count towards switching a call whose language is decided."""
+        return self.words >= SWITCH_MIN_WORDS and (
+            self.confidence is None or self.confidence >= SWITCH_MIN_CONFIDENCE
         )
 
 
@@ -128,6 +131,11 @@ class CallLanguage:
     @property
     def detecting(self) -> bool:
         return self._detect and not self.detection_failed
+
+    @property
+    def leaning(self) -> str | None:
+        """The other language, while the caller is part-way to switching to it."""
+        return self._streak_language
 
     def observe(self, heard: Heard) -> Verdict | None:
         """One utterance. A Verdict when the agent has something to do, else None."""
@@ -187,12 +195,14 @@ class CallLanguage:
         if language == self.language:
             self._streak_language, self._streak = None, 0
             return None
+        if not heard.counts_for_switch:
+            return None  # too thin to move a decided call, too clear to dismiss the streak
         if self._streak_language == language:
             self._streak += 1
         else:
             self._streak_language, self._streak = language, 1
         needed = SWITCH_STREAK_AFTER_REQUEST if self._explicit else SWITCH_STREAK
-        if self._streak >= needed or (heard.long_and_confident and not self._explicit):
+        if self._streak >= needed:
             self.language = language
             self._streak_language, self._streak = None, 0
             return Verdict("switch", language, "sustained_speech", self._heard)

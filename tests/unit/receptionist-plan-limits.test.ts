@@ -238,7 +238,14 @@ describe("activation and settings are gated on the server", () => {
     assert.equal(result.status, 200);
   });
 
-  function save(plan: PlanId, phoneBooking: boolean) {
+  function save(
+    plan: PlanId,
+    phoneBooking: boolean,
+    numbers: Record<string, string> = {
+      emergencyTransferE164: "+14385597003",
+      fallbackTransferE164: "+14385597004",
+    },
+  ) {
     const deps = activationDeps(plan);
     return saveOwnerSettings(
       { ...deps, getClient: deps.getClient },
@@ -248,8 +255,7 @@ describe("activation and settings are gated on the server", () => {
         userEmail: "owner@example.com",
         body: {
           notifyEmail: "owner@example.com",
-          emergencyTransferE164: "+14385597003",
-          fallbackTransferE164: "+14385597004",
+          ...numbers,
           appointmentSettings: { phoneBooking },
         },
       },
@@ -263,7 +269,17 @@ describe("activation and settings are gated on the server", () => {
   });
 
   it("a Growth owner can still save the rest of their settings", async () => {
-    assert.equal((await save("growth", false)).status, 200);
+    assert.equal((await save("growth", false, {})).status, 200);
+  });
+
+  it("a Growth owner cannot set transfer or emergency numbers", async () => {
+    const result = await save("growth", false);
+    assert.equal(result.status, 403);
+    assert.equal(result.body.code, "plan_upgrade_required");
+    assert.deepEqual(result.body.features, [
+      "AI_CALL_TRANSFER",
+      "AI_EMERGENCY_ROUTING",
+    ]);
   });
 
   it("a Receptionist Plus owner can switch on booking during the call", async () => {

@@ -341,8 +341,10 @@ export function createVoiceService(deps: VoiceServiceDeps): VoiceService {
         ({ voiceId } = await provider.createVoice({
           name: `TradeCatch ${actor.organizationId}`.slice(0, 100),
           description: "Receptionist voice recorded and consented to by the business owner.",
-          labels: { source: "tradecatch" },
+          // The language the owner read in: the provider uses it to describe the voice.
+          labels: { source: "tradecatch", language: checked.locale },
           sample: file,
+          removeBackgroundNoise: true,
         }));
       } catch (error) {
         await event(actor, "clone_failed", { stage: "create" });
@@ -404,6 +406,8 @@ export function createVoiceService(deps: VoiceServiceDeps): VoiceService {
           // Fixed server-side text: the endpoint cannot be used as a free TTS service.
           text: PREVIEW_TEXT[locale],
           model: DEFAULT_TTS_MODEL,
+          // Pinned like on a call, so the owner hears the pronunciation callers get.
+          language: locale,
         });
       } catch (error) {
         return fail(providerFailure(error));

@@ -3,17 +3,16 @@ import type { ReceptionistCallCopy } from "@/components/ui/receptionist-call-pho
 /**
  * The hero phone's call, assembled from the `productPreview` messages for the
  * launch flags in force. This is where the page decides what it promises:
- * booking only once scheduling is verified, a live connection to the owner
- * only once the operator has switched call transfer on. Otherwise the same
- * call ends the way the product handles it in that mode: a request the team
- * confirms, and a callback flagged for the owner.
+ * booking only once scheduling is verified; otherwise a request the team
+ * confirms. A caller who asks for the owner always gets a callback flagged for
+ * the owner (transfers to a person were removed from the product).
  *
  * `t` resolves keys inside `productPreview`. Pure, so tests can run every flag
  * combination against both locales.
  */
 export function receptionistCallCopy(
   t: (key: string) => string,
-  { booking, transfer }: { booking: boolean; transfer: boolean },
+  { booking }: { booking: boolean },
 ): ReceptionistCallCopy {
   const v = (key: string) => t(`voice.${key}`);
 
@@ -46,17 +45,14 @@ export function receptionistCallCopy(
   });
   lines.push({ who: "caller", text: v("lineAskOwner") });
   const handoff = lines.length;
-  lines.push({
-    who: "agent",
-    text: transfer ? v("transfer.line") : v("lineCallback"),
-  });
+  lines.push({ who: "agent", text: v("lineCallback") });
 
   return {
     screenLabel: v("screenLabel"),
     summaryText: [
       v("summaryIntro"),
       booking ? v("summaryBooked") : v("summaryRequest"),
-      transfer ? v("transfer.summary") : v("summaryCallback"),
+      v("summaryCallback"),
       v("summaryEnd"),
     ].join(" "),
     incoming: v("incoming"),
@@ -66,7 +62,6 @@ export function receptionistCallCopy(
     answering: v("answering"),
     answered: v("answered"),
     onCall: v("onCall"),
-    onHold: v("onHold"),
     callEnded: v("callEnded"),
     speakerAgent: v("speakerAgent"),
     speakerCaller: v("speakerCaller"),
@@ -105,19 +100,10 @@ export function receptionistCallCopy(
           items: [v("reqNeed"), v("reqPrefers"), v("reqConfirm")],
           busy: "",
         },
-    handoff: transfer
-      ? {
-          title: [v("transfer.title"), v("transfer.done")],
-          rows: [
-            v("transfer.ringing"),
-            v("transfer.briefing"),
-            v("transfer.connected"),
-          ],
-        }
-      : {
-          title: [v("callbackTitle"), v("callbackDone")],
-          rows: [v("callbackTopic"), v("callbackNumber"), v("callbackFlag")],
-        },
+    handoff: {
+      title: [v("callbackTitle"), v("callbackDone")],
+      rows: [v("callbackTopic"), v("callbackNumber"), v("callbackFlag")],
+    },
     notifyApp: v("notifyApp"),
     notifyNow: v("notifyNow"),
     notifyTitle: v("notifyTitle"),
@@ -134,7 +120,7 @@ export function receptionistCallCopy(
         v("rowOutcome"),
         booking ? v("rowOutcomeBooked") : v("rowOutcomeRequest"),
       ],
-      [v("rowNext"), transfer ? v("transfer.next") : v("rowNextCallback")],
+      [v("rowNext"), v("rowNextCallback")],
     ],
     outcomeRow: 3,
     // Texting complements the call: a confirmation text follows a booking.

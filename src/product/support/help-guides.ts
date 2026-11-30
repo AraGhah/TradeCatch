@@ -112,40 +112,6 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       fr: "Paramètres téléphone avant la connexion d’une ligne. Les exemples et espaces réservés ne sont pas des numéros de production attribués.",
     },
   },
-  transfers: {
-    steps: {
-      en: [
-        "Open Calls → Phone settings and find Human transfer settings.",
-        "Enter an authorized, reachable human transfer number and a different backup destination if needed. Avoid forwarding either number back to the TradeCatch line.",
-        "Choose the ring timeout between 10 and 60 seconds and save. Review fallback settings with support so an unanswered transfer has a voicemail or approved backup path.",
-        "Arrange a live test with the recipient: verify the answered case, then the no-answer case. Confirm that the caller reaches the agreed fallback.",
-      ],
-      fr: [
-        "Ouvrez Appels → Paramètres téléphone et repérez les paramètres de transfert humain.",
-        "Saisissez un numéro humain autorisé et joignable, puis un secours différent si nécessaire. Ne renvoyez pas ces numéros vers la ligne TradeCatch.",
-        "Choisissez un délai de sonnerie entre 10 et 60 secondes, puis enregistrez. Vérifiez le repli avec le soutien pour qu’un transfert sans réponse utilise la messagerie ou le secours approuvé.",
-        "Organisez un essai réel avec le destinataire : testez une réponse, puis une absence de réponse. Confirmez que l’appelant atteint le repli prévu.",
-      ],
-    },
-    expected: {
-      en: "The human can answer within the configured timeout. When unavailable, the tested fallback receives the caller rather than ending the call silently.",
-      fr: "Le destinataire peut répondre dans le délai configuré. En cas d’absence, le repli testé reçoit l’appelant au lieu d’une fin silencieuse.",
-    },
-    troubleshooting: {
-      en: [
-        "Transfer never answers: confirm the recipient number, availability and carrier blocking before extending the timeout.",
-        "Backup loops or disconnects: stop using that route and contact support with the call reference. Do not test emergency-service numbers.",
-      ],
-      fr: [
-        "Aucune réponse au transfert : vérifiez le numéro, la disponibilité et les blocages de l’opérateur avant d’allonger le délai.",
-        "Boucle ou coupure du secours : cessez d’utiliser ce routage et contactez le soutien avec la référence d’appel. Ne testez pas de numéros d’urgence.",
-      ],
-    },
-    screenshot: {
-      en: "Human transfer and backup fields in Phone settings. The displayed values are configuration examples, not a live transfer result.",
-      fr: "Champs de transfert humain et de secours dans Paramètres téléphone. Ces valeurs illustrent la configuration, pas un transfert réel réussi.",
-    },
-  },
   calendar: {
     steps: {
       en: [

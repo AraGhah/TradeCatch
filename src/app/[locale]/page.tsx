@@ -13,7 +13,7 @@ import { lossRecoveryCopy } from "@/components/home/loss-recovery-copy";
 import { TradeCatchCinematicHero } from "@/components/ui/tradecatch-cinematic-hero";
 import { StoryDemos } from "@/components/StoryDemos";
 import { WatchDemoButton } from "@/components/WatchDemoButton";
-import { launchFlagEnabled, schedulingVerified } from "@/lib/launch-flags";
+import { schedulingVerified } from "@/lib/launch-flags";
 import { buildMetadata } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -52,7 +52,7 @@ export default async function HomePage({
       {/* One hero for every width; the sections below differ by screen size. */}
       <TradeCatchCinematicHero
         showScheduling={schedulingVerified()}
-        showTransfer={launchFlagEnabled("callTransfer")}
+        showTransfer={false}
       />
 
       <HomeMobile locale={locale} />
@@ -122,7 +122,7 @@ export default async function HomePage({
         </section>
 
         {/* 3b. The one public demo video */}
-        <StoryDemos locale={locale} id="on-the-job" />
+        <StoryDemos locale={locale} id="on-the-job" simulator />
 
         {/* 4. The two plans (full detail lives on /pricing) */}
         <section

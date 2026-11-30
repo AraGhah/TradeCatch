@@ -9,6 +9,10 @@ import {
 } from "@/product/telephony/phone-settings";
 import { defaultProfileSettings } from "@/product/receptionist/profile";
 import { getReceptionistRuntime } from "@/product/receptionist/runtime";
+import {
+  lockedVoiceSettingChanges,
+  lockedVoiceSettingsBody,
+} from "@/product/receptionist/plan-limits";
 import { authorizeBusinessMemberOrAdmin, loadClientForOrg } from "../_shared";
 
 export const dynamic = "force-dynamic";
@@ -104,6 +108,17 @@ export async function PUT(request: NextRequest, { params }: Params) {
         }
       : {}),
   };
+
+  // The transfer lines are Professional: the form sends them back unchanged,
+  // and nothing else may set them on a plan without live transfer.
+  const locked = lockedVoiceSettingChanges(
+    access.organization.plan,
+    base,
+    nextSettings,
+  );
+  if (locked.length > 0) {
+    return NextResponse.json(lockedVoiceSettingsBody(locked), { status: 403 });
+  }
 
   // If a TradeCatch number is set and profile has none, store it on activation fields carefully:
   // saveSettings does not change phoneNumberE164 — ops/owner activate still owns that.

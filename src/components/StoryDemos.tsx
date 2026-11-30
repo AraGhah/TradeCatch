@@ -10,6 +10,20 @@ import {
   STORY_MEDIA,
   formatRunTime,
 } from "@/components/demo-video/stories";
+import {
+  CallSimulator,
+  type CallSimulatorCopy,
+} from "@/components/call-demo/CallSimulator";
+import type { CallUi } from "@/components/call-demo/copy";
+import { callDemoData } from "@/components/call-demo/data";
+import { SCENARIO_IDS } from "@/components/call-demo/scenarios";
+import { DemoTabs } from "@/components/home/DemoTabs";
+import { TradeProvider } from "@/components/home/trade-context";
+import {
+  MissedCallSimulator,
+  type SimulatorCopy,
+} from "@/components/home/MissedCallSimulator";
+import { schedulingVerified } from "@/lib/launch-flags";
 
 function PlayGlyph() {
   return (
@@ -37,11 +51,17 @@ export async function StoryDemos({
   locale,
   id,
   compact = false,
+  simulator = false,
 }: {
   locale: string;
   id?: string;
   /** Tighter vertical rhythm for the mobile homepage composition. */
   compact?: boolean;
+  /**
+   * Home page: three tabs. "Simulate a call" opens first (the receptionist
+   * handling a call, per trade), then the story video and the text follow-up.
+   */
+  simulator?: boolean;
 }) {
   const t = await getTranslations("demoStories");
   const cta = await getTranslations("cta");
@@ -50,6 +70,7 @@ export async function StoryDemos({
   const media = STORY_MEDIA[DEFAULT_STORY_ID];
   const title = t(`cards.${key}.title`);
   const benefits = t.raw("benefits") as string[];
+  const sim = simulator ? await simulatorCopy(locale) : null;
 
   const story = (
     <div
@@ -142,8 +163,107 @@ export async function StoryDemos({
       style={compact ? undefined : { padding: "var(--section-y) 0" }}
     >
       <Container>
-        {story}
+        {sim ? (
+          <TradeProvider initial={SCENARIO_IDS[0]}>
+            <DemoTabs
+              label={sim.call.tabsLabel}
+              tabs={[sim.call.tabStory, sim.call.tabCall, sim.call.tabSms]}
+              initial={1}
+              panels={[
+                story,
+                <CallSimulator
+                  key="call"
+                  ui={sim.call.ui}
+                  copy={sim.call.copy}
+                  trades={sim.call.trades}
+                  demos={sim.call.demos}
+                />,
+                <MissedCallSimulator
+                  key="sms"
+                  copy={sim.copy}
+                  booked={sim.booked}
+                />,
+              ]}
+            />
+          </TradeProvider>
+        ) : (
+          story
+        )}
       </Container>
     </section>
   );
+}
+
+/** The simulators' strings, resolved here so the client parts need no namespace. */
+async function simulatorCopy(locale: string) {
+  const t = await getTranslations("demoStories.simulator");
+  const p = await getTranslations("productPreview");
+  const c = await getTranslations("callDemo");
+  const booked = schedulingVerified();
+  const flags = { booking: booked, transfer: false };
+  const raw = (key: string) => c.raw(key);
+  const call = {
+    tabsLabel: c("sim.tabsLabel"),
+    tabStory: c("sim.tabStory"),
+    tabCall: c("sim.tabCall"),
+    tabSms: c("sim.tabSms"),
+    ui: c.raw("ui") as CallUi,
+    copy: {
+      badge: c("sim.badge"),
+      title: c("sim.title"),
+      intro: c("sim.intro"),
+      tradeLabel: c("sim.tradeLabel"),
+      scenario: c.raw("sim.scenario") as CallSimulatorCopy["scenario"],
+      note: c("sim.note"),
+      proLink: c("sim.proLink"),
+    } satisfies CallSimulatorCopy,
+    trades: SCENARIO_IDS.map((id) => ({ id, label: c(`scenarios.${id}.label`) })),
+    demos: Object.fromEntries(
+      SCENARIO_IDS.map((id) => [id, callDemoData(raw, locale, id, flags)]),
+    ) as Record<(typeof SCENARIO_IDS)[number], ReturnType<typeof callDemoData>>,
+  };
+  const copy: SimulatorCopy = {
+    badge: t("badge"),
+    title: t("title"),
+    intro: t("intro"),
+    tradeLabel: t("tradeLabel"),
+    trades: t.raw("trades") as SimulatorCopy["trades"],
+    start: t("start"),
+    again: t("again"),
+    skip: t("skip"),
+    note: t("note"),
+    appTitle: t("appTitle"),
+    today: t("today"),
+    newToday: t("newToday"),
+    empty: t("empty"),
+    newCustomer: t("newCustomer"),
+    line: p("line"),
+    textBack: t("textBack"),
+    reply: p("sms4"),
+    confirm: booked ? p("sms7Booked") : p("sms7Request"),
+    threadLabel: t("threadLabel"),
+    fieldService: t("fieldService"),
+    fieldName: t("fieldName"),
+    fieldAddress: t("fieldAddress"),
+    fieldWhen: booked ? t("fieldBooked") : t("fieldRequest"),
+    name: t("name"),
+    address: t("address"),
+    when: booked ? p("slotThu") : t("prefers"),
+    weekLabel: t("weekLabel"),
+    days: t.raw("days") as string[],
+    otherJob: t("otherJob"),
+    tentative: t("tentative"),
+    notifyTitle: booked ? p("notifyBookedTitle") : p("notifyRequestTitle"),
+    resultFrom: p("resultFrom"),
+    resultTo: booked ? p("resultBooked") : p("resultRequest"),
+    status: {
+      ringing: t("status.ringing"),
+      missed: t("status.missed"),
+      texted: t("status.texted"),
+      replied: t("status.replied"),
+      captured: t("status.captured"),
+      scheduled: booked ? t("status.booked") : t("status.request"),
+    },
+  };
+  return { booked, copy, call };
 }

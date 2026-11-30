@@ -38,7 +38,7 @@ export type SceneWindow = {
 };
 
 export function isDemoCut(value: string | null | undefined): value is DemoCut {
-  return value === "platform" || value === "missed-call";
+  return value === "missed-call";
 }
 
 function buildScenes(cut: DemoCut, locale: DemoLocale): SceneWindow[] {
@@ -218,20 +218,6 @@ export type SfxSound = "ring" | "missed" | "sms" | "notify" | "confirm" | "answe
 type SfxAt = number | { line: number; edge: "start" | "end"; offset: number };
 
 const SFX_CUES: Record<DemoCut, { sound: SfxSound; scene: SceneKey; at: SfxAt }[]> = {
-  platform: [
-    { sound: "ring", scene: "contractor", at: 0.05 },
-    { sound: "ring", scene: "contractor", at: 0.3 },
-    { sound: "missed", scene: "contractor", at: 0.62 },
-    { sound: "ring", scene: "answer", at: 0.12 },
-    { sound: "answer", scene: "answer", at: 0.42 },
-    { sound: "notify", scene: "transfer", at: { line: 0, edge: "start", offset: 1 } },
-    { sound: "ring", scene: "transfer", at: { line: 1, edge: "end", offset: -0.6 } },
-    { sound: "confirm", scene: "transfer", at: { line: 1, edge: "end", offset: 0.9 } },
-    { sound: "notify", scene: "workspace", at: 0.06 },
-    { sound: "confirm", scene: "workspace", at: 0.72 },
-    { sound: "sms", scene: "followUps", at: 0.12 },
-    { sound: "sms", scene: "followUps", at: 0.45 },
-  ],
   "missed-call": [
     { sound: "ring", scene: "contractor", at: 0.05 },
     { sound: "ring", scene: "contractor", at: 0.3 },
@@ -264,7 +250,7 @@ export function sfxMarks(
 }
 
 /** Scenes carried by dialogue: the music bed ducks under the voices. */
-export const DIALOGUE_SCENES: SceneKey[] = ["liveCall", "transfer"];
+export const DIALOGUE_SCENES: SceneKey[] = [];
 
 export const DEMO_DATA = {
   company: "NorthStar Plumbing",
@@ -272,14 +258,6 @@ export const DEMO_DATA = {
   location: "Laval, Québec",
   customer: "Sarah Martin",
   customerPhone: "438-555-0148",
-  /** Platform cut callers; both voiced, so their names match their voices. */
-  caller: "Daniel Roy",
-  callerInitials: "DR",
-  callerPhone: "514-555-0136",
-  caller2: "Luc Gagnon",
-  caller2Initials: "LG",
-  caller2Phone: "450-555-0172",
-  onCall: "Marc D.",
   secondaryCustomer: "Michael Turner",
   secondaryValue: "CA$4,800",
   /** The closing card shows the domain only: no personal inbox and no public phone. */
@@ -317,61 +295,7 @@ const BASE_UI = {
     headline1: "You're busy on the job.",
     headline2: "Every unanswered call is a potential lost opportunity.",
 
-    // Receptionist answers
-    answerIncoming: "Incoming call",
-    answeredBy: "Answered by TradeCatch Receptionist",
-    answerTagline: "Your business answers. Even when you can't.",
-    answerLanguages: "French · English",
-    answerLive: "Live call",
-
-    // Live call
-    onCall: "On the call",
-    receptionist: "Receptionist",
-    caller: "Caller",
-    capturedTitle: "Captured during the call",
-    fieldService: "Service",
     valueService: "Kitchen sink leak",
-    fieldArea: "Service area",
-    valueArea: "Laval · served",
-    fieldUrgency: "Urgency",
-    valueUrgency: "Routine · no flooding",
-    fieldTime: "Preferred time",
-    valueTime: "Tomorrow · 10 a.m.",
-    fieldNext: "Next step",
-    valueNext: "Team confirms by text",
-    liveTags: ["Answers questions", "Qualifies the job", "Takes the appointment request"],
-
-    // Transfer
-    emergencyDetected: "Emergency detected",
-    emergencyType: "Basement flooding",
-    transferringTo: "Transferring to",
-    onCallTech: "On-call technician",
-    transferRinging: "Ringing…",
-    transferConnected: "Connected",
-    transferTag: "Urgent request → On-call transfer",
-
-    // Workspace
-    workspace: "Workspace",
-    todaysCalls: "Today's calls",
-    newLeadToast: "New lead from a Receptionist call",
-    leadSourceCall: "Receptionist call · 2:51 p.m.",
-    leadSourceTransfer: "Transferred to on-call · 2:58 p.m.",
-    callbackLabel: "Callback",
-    summaryLabel: "Call summary",
-    summaryText:
-      "Kitchen sink leaking since yesterday, no flooding. Customer in Laval asks for a visit tomorrow around 10 a.m.",
-    apptRequest: "Appointment request",
-    apptValue: "Tomorrow · 10:00 a.m.",
-    awaitingConfirm: "Awaiting your confirmation",
-    confirmVisit: "Confirm visit",
-    visitConfirmed: "Confirmed · SMS sent to the customer",
-    workspaceHeadline: "One workspace. Every opportunity.",
-
-    // Follow-ups
-    followUpsHeadline: "Smart follow-ups. Less manual work.",
-    missedTextBack: "Missed call · text-back",
-    quoteFollowUpDay: "Quote follow-up · day 3",
-    replyStops: "A reply stops the sequence",
 
     // Missed-call text-back
     textBackFlow: ["Missed call", "Automatic SMS", "Customer reply"],
@@ -440,56 +364,7 @@ const BASE_UI = {
     headline1: "Vous êtes sur un chantier.",
     headline2: "Chaque appel sans réponse est une occasion potentiellement perdue.",
 
-    answerIncoming: "Appel entrant",
-    answeredBy: "Répondu par la réceptionniste TradeCatch",
-    answerTagline: "Votre entreprise répond. Même quand vous ne pouvez pas.",
-    answerLanguages: "Français · Anglais",
-    answerLive: "Appel en cours",
-
-    onCall: "En ligne",
-    receptionist: "Réceptionniste",
-    caller: "Client",
-    capturedTitle: "Saisi pendant l'appel",
-    fieldService: "Service",
     valueService: "Fuite d'évier de cuisine",
-    fieldArea: "Territoire",
-    valueArea: "Laval · desservi",
-    fieldUrgency: "Urgence",
-    valueUrgency: "Courante · aucune inondation",
-    fieldTime: "Moment souhaité",
-    valueTime: "Demain · 10 h",
-    fieldNext: "Prochaine étape",
-    valueNext: "L'équipe confirme par texto",
-    liveTags: ["Répond aux questions", "Qualifie le travail", "Prend la demande de rendez-vous"],
-
-    emergencyDetected: "Urgence détectée",
-    emergencyType: "Sous-sol inondé",
-    transferringTo: "Transfert vers",
-    onCallTech: "Technicien de garde",
-    transferRinging: "Ça sonne…",
-    transferConnected: "En ligne",
-    transferTag: "Demande urgente → Transfert de garde",
-
-    workspace: "Espace de travail",
-    todaysCalls: "Appels d'aujourd'hui",
-    newLeadToast: "Nouvelle demande d'un appel à la réceptionniste",
-    leadSourceCall: "Appel à la réceptionniste · 14 h 51",
-    leadSourceTransfer: "Transféré à la garde · 14 h 58",
-    callbackLabel: "Rappel",
-    summaryLabel: "Résumé de l'appel",
-    summaryText:
-      "Évier de cuisine qui fuit depuis hier, aucune inondation. Client à Laval qui demande une visite demain vers 10 h.",
-    apptRequest: "Demande de rendez-vous",
-    apptValue: "Demain · 10 h",
-    awaitingConfirm: "En attente de votre confirmation",
-    confirmVisit: "Confirmer la visite",
-    visitConfirmed: "Confirmé · texto envoyé au client",
-    workspaceHeadline: "Un seul espace. Toutes les occasions.",
-
-    followUpsHeadline: "Relances intelligentes. Moins de travail manuel.",
-    missedTextBack: "Appel manqué · texto de retour",
-    quoteFollowUpDay: "Relance de soumission · jour 3",
-    replyStops: "Une réponse arrête la séquence",
 
     textBackFlow: ["Appel manqué", "Texto automatique", "Réponse du client"],
     textBackSms:
@@ -537,18 +412,6 @@ export type DemoCopy = {
 
 /** Per-cut wording on top of the shared copy. */
 const CUT_UI: Record<DemoCut, Record<DemoLocale, Partial<DemoCopy>>> = {
-  platform: {
-    en: {
-      callerName: DEMO_DATA.caller,
-      callerInitials: DEMO_DATA.callerInitials,
-      callerPhone: DEMO_DATA.callerPhone,
-    },
-    fr: {
-      callerName: DEMO_DATA.caller,
-      callerInitials: DEMO_DATA.callerInitials,
-      callerPhone: DEMO_DATA.callerPhone,
-    },
-  },
   "missed-call": {
     en: {
       headline1: "You're working. A customer calls.",

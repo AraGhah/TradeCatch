@@ -85,6 +85,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     organizationId: id,
     client,
     role: access.role,
+    plan: access.organization.plan,
     userEmail: access.userEmail,
     body,
   });

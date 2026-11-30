@@ -38,7 +38,6 @@ const RAW_FETCH_ALLOWED: Record<string, string> = {
   "src/app/global-error.tsx": "error-boundary reporting: fire and forget, no UI state to clear",
   "src/app/[locale]/error.tsx": "error-boundary reporting: fire and forget, no UI state to clear",
   "src/components/useDemoVoice.ts": "streams audio; a total-time cap would cut speech off",
-  "src/components/demo-video/useDemoAudio.ts": "streams audio; a total-time cap would cut speech off",
 };
 
 /** The ways a write is protected from running twice at once. */

@@ -222,3 +222,42 @@ class DirectiveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplyLanguageTests(unittest.TestCase):
+    def test_plain_french_and_english_replies_are_recognised(self):
+        self.assertEqual(
+            phrases.reply_language("Parfait, je note votre adresse. Quel jour vous conviendrait le mieux?"),
+            "fr",
+        )
+        self.assertEqual(phrases.reply_language("Très bien, à mardi!"), "fr")
+        self.assertEqual(
+            phrases.reply_language("Perfect, I have your address. Which day works best for you?"),
+            "en",
+        )
+
+    def test_short_mixed_or_name_only_lines_are_not_judged(self):
+        for text in ("OK.", "123 rue Principale, Montréal.", "Merci!", "", None, "Merci, thank you."):
+            self.assertIsNone(phrases.reply_language(text), text)
+
+    def test_the_languages_a_caller_names_are_found(self):
+        self.assertEqual(phrases.languages_named("Pouvez-vous me parler en anglais?"), {"en"})
+        self.assertEqual(phrases.languages_named("Can you speak FRENCH please"), {"fr"})
+        self.assertEqual(phrases.languages_named("En français, s'il vous plaît"), {"fr"})
+        self.assertEqual(phrases.languages_named("J'ai un problème de chauffe-eau"), set())
+        self.assertEqual(phrases.languages_named(None), set())
+
+    def test_the_correction_names_only_the_calls_language(self):
+        text = phrases.language_drift_update("fr")
+        self.assertIn("LANGUAGE CORRECTION", text)
+        self.assertIn("Speak only Canadian French", text)
+        self.assertNotIn("English", text)
+
+    def test_the_directive_says_a_misrecognised_sentence_is_not_a_switch(self):
+        for language in ("fr", "en"):
+            text = phrases.language_directive(language)
+            self.assertIn("in the wrong language", text)
+            self.assertIn("in every reply", text)
+
+    def test_a_french_greeting_on_an_english_sentence_is_still_english(self):
+        self.assertEqual(phrases.reply_language("Bonjour, how are you today?"), "en")

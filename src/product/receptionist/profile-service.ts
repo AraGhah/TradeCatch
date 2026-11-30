@@ -6,7 +6,11 @@
 
 import type { ClientAccount } from "@/product/missed-call/types";
 import type { PlanId } from "@/product/saas/entitlements";
-import { voiceCapabilitiesForPlan } from "./plan-limits";
+import {
+  lockedVoiceSettingChanges,
+  lockedVoiceSettingsBody,
+  voiceCapabilitiesForPlan,
+} from "./plan-limits";
 import {
   defaultProfileSettings,
   profileSettingsSchema,
@@ -33,11 +37,11 @@ export type OwnerSaveDeps = {
 export async function saveOwnerSettings(
   deps: OwnerSaveDeps,
   input: {
-    /** `plan` limits what can be switched on; unset (tests, tooling) = no limits. */
+    /** `plan` limits what can be switched on or reconfigured. */
     organization: {
       id: string;
       missedCallClientId: string | null;
-      plan?: PlanId;
+      plan: PlanId;
     };
     role: "owner" | "admin" | "member" | "viewer";
     userEmail: string;
@@ -76,24 +80,17 @@ export async function saveOwnerSettings(
     };
   }
 
-  const capabilities = input.organization.plan
-    ? voiceCapabilitiesForPlan(input.organization.plan)
-    : undefined;
-  // Nobody can switch on what the plan does not include. Anything already
-  // saved (transfer numbers, departments) is simply not used at runtime; see
+  const capabilities = voiceCapabilitiesForPlan(input.organization.plan);
+  // Nobody can switch on or reconfigure what the plan does not include.
+  // Anything saved before a downgrade is kept but not used at runtime; see
   // plan-limits.ts.
-  if (capabilities && !capabilities.phoneBooking) {
-    if (parsed.data.appointmentSettings?.phoneBooking === true) {
-      return {
-        status: 403,
-        body: {
-          error:
-            "Booking appointments during the call is part of the Professional plan.",
-          code: "plan_upgrade_required",
-          feature: "AI_PHONE_BOOKING",
-        },
-      };
-    }
+  const locked = lockedVoiceSettingChanges(
+    input.organization.plan,
+    existing?.settings ?? defaultProfileSettings(),
+    parsed.data,
+  );
+  if (locked.length > 0) {
+    return { status: 403, body: lockedVoiceSettingsBody(locked) };
   }
 
   const client = input.organization.missedCallClientId
@@ -159,8 +156,8 @@ export type ActivateDeps = {
   getOrganization(id: string): Promise<{
     id: string;
     missedCallClientId: string | null;
-    /** Unset (tests, tooling) = no plan limits. */
-    plan?: PlanId;
+    /** Decides what the line may do; there is no "no limits" default. */
+    plan: PlanId;
   } | null>;
   getClient(clientAccountId: string): Promise<ClientAccount | null>;
   refresh(force: boolean): Promise<void>;
@@ -318,10 +315,10 @@ export async function activateProfile(
   if (!client)
     return { status: 404, body: { error: "Missed-call client not found." } };
 
-  const capabilities = org.plan ? voiceCapabilitiesForPlan(org.plan) : undefined;
+  const capabilities = voiceCapabilitiesForPlan(org.plan);
   // Backend gate: the phone line is only switched on for a plan that includes
   // the voice receptionist. Switching it off is always allowed.
-  if (input.activated && capabilities && !capabilities.voice) {
+  if (input.activated && !capabilities.voice) {
     return {
       status: 403,
       body: {
