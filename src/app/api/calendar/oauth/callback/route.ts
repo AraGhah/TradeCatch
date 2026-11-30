@@ -11,8 +11,7 @@ import {
   getSchedulingService,
   getSchedulingStore,
 } from "@/product/scheduling/runtime";
-import { requireTenantContext } from "@/product/saas/tenant";
-import { allows } from "@/product/security/permissions";
+import { requireSchedulingAccess } from "@/product/scheduling/access";
 import { hasGoogleCalendarPilot } from "@/product/scheduling/availability";
 
 export const dynamic = "force-dynamic";
@@ -32,16 +31,14 @@ export async function GET(request: NextRequest) {
   }
   const parsed = readOAuthState(state);
   if (!parsed) return NextResponse.redirect(`${back}?calendar=expired`);
-  const tenant = await requireTenantContext();
-  if (!tenant.ok) return NextResponse.redirect(`${back}?calendar=forbidden`);
-  const { ctx } = tenant;
+  // Same gate as every scheduling endpoint: a member of this business (or a
+  // platform admin), allowed to change settings, on a plan with appointments.
+  // A plan change between "Connect" and Google sending the owner back counts.
+  const access = await requireSchedulingAccess(parsed.organizationId, "write");
+  if (!access.ok) return NextResponse.redirect(`${back}?calendar=forbidden`);
   // The state was minted for one person acting on one business. Someone else who
   // is handed the link (or a replay after a role change) must not attach a calendar.
-  if (
-    ctx.user.id !== parsed.userId ||
-    (ctx.organization.id !== parsed.organizationId && !ctx.isPlatformAdmin) ||
-    !allows(ctx.membership.role, "manage_settings", ctx.isPlatformAdmin)
-  ) {
+  if (access.ctx.user.id !== parsed.userId) {
     return NextResponse.redirect(`${back}?calendar=forbidden`);
   }
   try {

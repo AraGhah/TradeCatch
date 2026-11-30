@@ -10,7 +10,9 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function PUT(request: NextRequest, { params }: Params) {
   const { id } = await params;
-  const access = await authorizeBusinessMemberOrAdmin(request, id);
+  const access = await authorizeBusinessMemberOrAdmin(request, id, {
+    feature: "AI_CALL_TRANSFER",
+  });
   if (!access.ok) return access.response;
 
   const client = await loadClientForOrg(access.organization);
@@ -36,6 +38,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     organizationId: id,
     client,
     role: access.role,
+    plan: access.organization.plan,
     userEmail: access.userEmail,
     transferSettings: body.transferSettings ?? {},
     emergencyTransferE164: body.emergencyTransferE164,

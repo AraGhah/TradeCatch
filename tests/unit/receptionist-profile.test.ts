@@ -284,8 +284,16 @@ import {
   saveOwnerSettings,
 } from "../../src/product/receptionist/profile-service";
 
+// These suites save transfer and emergency numbers on Professional, which
+// only includes live transfer once it is launched.
+process.env.LAUNCH_ENABLE_CALL_TRANSFER = "1";
+
 describe("owner + ops profile service (end to end)", () => {
-  const org = { id: "org_a", missedCallClientId: "client_a" as string | null };
+  const org = {
+    id: "org_a",
+    missedCallClientId: "client_a" as string | null,
+    plan: "professional" as const,
+  };
   const body = {
     greetingFr: "Allô, ici Nord Plomberie!",
     routing: [{ name: "Facturation", phoneE164: "+14385597002", keywords: ["facture"] }],
@@ -401,7 +409,7 @@ describe("owner + ops profile service (end to end)", () => {
     assert.equal(bad.status, 400);
     assert.match(JSON.stringify(bad.body.issues), /Canadian/);
     assert.equal((await h.save({ body: { languages: [] } })).status, 400);
-    assert.equal((await h.save({ organization: { id: "org_unlinked", missedCallClientId: null } })).status, 409);
+    assert.equal((await h.save({ organization: { id: "org_unlinked", missedCallClientId: null, plan: "professional" } })).status, 409);
 
     // Trying to smuggle activation / number through the owner API has no effect.
     const sneaky = await h.save({ body: { ...body, activated: true, phoneNumberE164: "+14385597999" } });

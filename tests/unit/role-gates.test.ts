@@ -60,7 +60,12 @@ describe("forbiddenUnless", () => {
 });
 
 describe("receptionist settings are owner/admin only, whichever writer is used", () => {
-  const base = { organizationId: "org_a", client: demoClientAccount(), userEmail: "someone@example.com" };
+  const base = {
+    organizationId: "org_a",
+    client: demoClientAccount(),
+    userEmail: "someone@example.com",
+    plan: "professional" as const,
+  };
 
   for (const role of ["member", "viewer"] as const) {
     it(`refuses ${role} on every writer, with valid input`, async () => {

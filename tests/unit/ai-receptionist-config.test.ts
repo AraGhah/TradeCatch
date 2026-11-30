@@ -30,6 +30,10 @@ import { createReceptionistNotifier } from "../../src/product/receptionist/notif
 import { createMemorySmsPort } from "../../src/product/missed-call/twilio";
 import type { Organization } from "../../src/product/saas/types";
 
+// These suites save transfer and emergency numbers on Professional, which
+// only includes live transfer once it is launched.
+process.env.LAUNCH_ENABLE_CALL_TRANSFER = "1";
+
 const clientA = demoClientAccount({
   id: "client_a",
   contractorDisplayName: "Montreal Plumbing Pro",
@@ -266,6 +270,7 @@ describe("settings persistence + overview", () => {
       organizationId: "org_a",
       client: clientA,
       role: "owner",
+      plan: "professional",
       userEmail: "owner@example.com",
       env: { NODE_ENV: "development" } as NodeJS.ProcessEnv,
       body: {
@@ -313,6 +318,7 @@ describe("settings persistence + overview", () => {
       organizationId: "org_a",
       client: clientA,
       role: "member",
+      plan: "professional",
       userEmail: "member@example.com",
       body: { receptionistName: "Nope" },
     });
