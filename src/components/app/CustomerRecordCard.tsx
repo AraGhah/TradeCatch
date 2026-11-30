@@ -100,7 +100,7 @@ export function CustomerRecordCard({
 
       {details ? (
         <details className="group mt-3">
-          <summary className="cursor-pointer text-sm font-semibold text-navy underline-offset-2 hover:underline">
+          <summary className="-my-2.5 cursor-pointer py-2.5 text-sm font-semibold text-navy underline-offset-2 hover:underline">
             <span className="group-open:hidden">{labels.moreDetails}</span>
             <span className="hidden group-open:inline">
               {labels.lessDetails}
