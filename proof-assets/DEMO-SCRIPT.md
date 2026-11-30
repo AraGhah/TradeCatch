@@ -1,5 +1,7 @@
 # TradeCatch — product demo scripts
 
+> **Retired (2026-11-27).** The interactive `/demo-video` player, its recording scripts (`record-demo-video.mjs`, `preview-demo-frames.mjs`) and the published cut videos, captions and narration listed below were removed from the repository. The site now ships the "under-the-sink" story (`src/components/demo-video/stories.ts`). This page is kept as the record of what the cuts said; recovering them means restoring those files from git history.
+
 There are two demo videos, both rendered from the interactive `/demo-video` experience with a fictional business (NorthStar Plumbing). They follow `docs/CAPABILITY_MATRIX.md`; do not strengthen any status claim when editing or recording.
 
 | Cut | `?cut=` | Length (EN / FR) | Used on |

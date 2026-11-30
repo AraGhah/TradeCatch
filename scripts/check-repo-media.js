@@ -96,90 +96,11 @@ function lastCaptionEnd(vtt) {
     : null;
 }
 
-/** Scene windows, media paths and honesty markers, straight from the timeline. */
-function timelineMedia() {
-  try {
-    return JSON.parse(
-      execSync("npx tsx scripts/demo-media.ts windows", {
-        cwd: ROOT,
-        encoding: "utf8",
-      }),
-    );
-  } catch (error) {
-    errors.push(
-      `Could not read the demo timeline: ${error instanceof Error ? error.message : error}`,
-    );
-    return {};
-  }
-}
-
-const media = timelineMedia();
-
-for (const [cut, locales] of Object.entries(media)) {
-  for (const locale of LOCALES) {
-    const entry = locales[locale];
-    const label = `${cut} ${locale.toUpperCase()}`;
-    if (!entry) {
-      errors.push(`${label}: missing from the demo timeline`);
-      continue;
-    }
-    const videoPath = path.join(ROOT, "public", entry.video);
-    const captionsPath = path.join(ROOT, "public", entry.captions);
-
-    try {
-      const videoDuration = durationSeconds(videoPath);
-      const expectedDuration = entry.durations.reduce((sum, value) => sum + value, 0);
-      if (Math.abs(videoDuration - expectedDuration) > 0.75) {
-        errors.push(
-          `${label} MP4 is ${videoDuration.toFixed(2)}s but the timeline is ${expectedDuration}s`,
-        );
-      }
-
-      const captions = fs.readFileSync(captionsPath, "utf8");
-      const normalizedCaptions = captions.replace(/\s+/g, " ");
-      if (!captions.replace(/^\uFEFF/, "").startsWith("WEBVTT")) {
-        errors.push(`${label} captions do not start with WEBVTT`);
-      }
-      const captionEnd = lastCaptionEnd(captions);
-      if (captionEnd === null || Math.abs(captionEnd - videoDuration) > 0.75) {
-        errors.push(
-          `${label} captions end at ${captionEnd ?? "unknown"}s but the MP4 is ${videoDuration.toFixed(2)}s`,
-        );
-      }
-      for (const marker of entry.honesty) {
-        if (!normalizedCaptions.includes(marker)) {
-          errors.push(`${label} captions are missing honesty marker: ${marker}`);
-        }
-      }
-
-      entry.durations.forEach((sceneWindow, i) => {
-        const narrationPath = path.join(
-          ROOT,
-          "public/demo-video/narration",
-          cut,
-          locale,
-          `scene-${i + 1}.mp3`,
-        );
-        const narrationDuration = durationSeconds(narrationPath);
-        // Scene files are mixed to their exact window; anything else means the
-        // timeline and the audio were generated from different scripts.
-        if (Math.abs(narrationDuration - sceneWindow) > 0.3) {
-          errors.push(
-            `${label} narration scene ${i + 1} is ${narrationDuration.toFixed(2)}s but its window is ${sceneWindow}s`,
-          );
-        }
-      });
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
-    }
-  }
-}
-
 // Portrait "on the job" stories (src/components/demo-video/stories.ts): each needs
 // its MP4, WebVTT captions that end inside the video (the end card runs a little
 // past the last spoken line) and a poster. Captions are spoken-word only, so the
 // honesty label is checked in the message files by tests/demo-and-pilot.spec.ts.
-for (const story of ["under-the-sink", "the-ladder", "after-hours"]) {
+for (const story of ["under-the-sink"]) {
   const base = path.join(ROOT, "public/demo-video/stories");
   const poster = path.join(base, `${story}-poster.jpg`);
   if (!fs.existsSync(poster)) errors.push(`${story}: poster is missing`);
