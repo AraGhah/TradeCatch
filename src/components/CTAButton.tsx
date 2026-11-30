@@ -92,6 +92,7 @@ export function CTAButton({
           onClick?.(e);
         }}
         className={classes}
+        data-cta-kind={isLink ? "link" : "button"}
         {...(props as Omit<ComponentProps<typeof NextLink>, "href">)}
       >
         {children}
@@ -107,6 +108,7 @@ export function CTAButton({
         onClick?.(e);
       }}
       className={classes}
+      data-cta-kind={isLink ? "link" : "button"}
       {...props}
     >
       {children}
