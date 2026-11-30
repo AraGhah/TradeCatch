@@ -66,6 +66,12 @@ test.describe("first-demo journeys", () => {
     await page.goto("/");
     await rejectCookiesIfVisible(page);
 
+    // The demonstrations open on "Simulate a call"; the story is its own tab.
+    await page
+      .getByRole("tab", { name: "View the story" })
+      .filter({ visible: true })
+      .first()
+      .click();
     const card = page.getByRole("button", {
       name: /Watch the video.*Under the sink/,
     });
@@ -100,6 +106,11 @@ test.describe("first-demo journeys", () => {
       .click({ timeout: 2_000 })
       .catch(() => undefined);
 
+    await page
+      .getByRole("tab", { name: /Voir l.histoire/ })
+      .filter({ visible: true })
+      .first()
+      .click();
     const card = page.getByRole("button", {
       name: /Regarder la vidéo.*Sous l’évier/,
     });
