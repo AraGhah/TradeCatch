@@ -4,7 +4,13 @@
  */
 
 import type { ClientAccount } from "@/product/missed-call/types";
+import type { PlanId } from "@/product/saas/entitlements";
 import type { Organization } from "@/product/saas/types";
+import {
+  lockedVoiceSettingChanges,
+  lockedVoiceSettingsBody,
+  voiceCapabilitiesForPlan,
+} from "./plan-limits";
 import { DEFAULT_VOICES } from "./config";
 import {
   appointmentSettingsSchema,
@@ -144,6 +150,8 @@ export async function patchAiReceptionistSettings(
     organizationId: string;
     client: ClientAccount;
     role: "owner" | "admin" | "member" | "viewer";
+    /** The business plan: Professional-only settings are refused without it. */
+    plan: PlanId;
     userEmail: string;
     body: unknown;
     env?: NodeJS.ProcessEnv;
@@ -201,6 +209,13 @@ export async function patchAiReceptionistSettings(
     },
   });
 
+  // Nothing the plan does not include may be switched on or reconfigured,
+  // whichever route the change came through.
+  const locked = lockedVoiceSettingChanges(input.plan, base, merged);
+  if (locked.length > 0) {
+    return { ok: false, status: 403, body: lockedVoiceSettingsBody(locked) };
+  }
+
   // One transfer number, two pages: the phone settings copy wins when the
   // config is built, so a number saved here must also land there, or the
   // receptionist keeps dialing the old one (the phone settings route mirrors
@@ -222,7 +237,11 @@ export async function patchAiReceptionistSettings(
       settings: merged,
       updatedAt: new Date().toISOString(),
     },
-    { client: input.client, env: input.env },
+    {
+      client: input.client,
+      env: input.env,
+      capabilities: voiceCapabilitiesForPlan(input.plan),
+    },
   );
   if (!checked.ok) {
     return {
@@ -246,6 +265,8 @@ export async function putKnowledge(
     organizationId: string;
     client: ClientAccount;
     role: "owner" | "admin" | "member" | "viewer";
+    /** The business plan: Professional-only settings are refused without it. */
+    plan: PlanId;
     userEmail: string;
     knowledge: unknown;
     faqs?: unknown;
@@ -286,6 +307,7 @@ export async function putKnowledge(
     organizationId: input.organizationId,
     client: input.client,
     role: input.role,
+    plan: input.plan,
     userEmail: input.userEmail,
     env: input.env,
     body: {
@@ -302,6 +324,8 @@ export async function putCallRouting(
     organizationId: string;
     client: ClientAccount;
     role: "owner" | "admin" | "member" | "viewer";
+    /** The business plan: Professional-only settings are refused without it. */
+    plan: PlanId;
     userEmail: string;
     callHandlingMode: unknown;
     businessHours?: unknown;
@@ -322,6 +346,7 @@ export async function putCallRouting(
     organizationId: input.organizationId,
     client: input.client,
     role: input.role,
+    plan: input.plan,
     userEmail: input.userEmail,
     env: input.env,
     body: {
@@ -339,6 +364,8 @@ export async function putTransferSettings(
     organizationId: string;
     client: ClientAccount;
     role: "owner" | "admin" | "member" | "viewer";
+    /** The business plan: Professional-only settings are refused without it. */
+    plan: PlanId;
     userEmail: string;
     transferSettings: unknown;
     emergencyTransferE164?: unknown;
@@ -357,6 +384,7 @@ export async function putTransferSettings(
     organizationId: input.organizationId,
     client: input.client,
     role: input.role,
+    plan: input.plan,
     userEmail: input.userEmail,
     env: input.env,
     body: {
@@ -375,6 +403,8 @@ export async function putAppointmentSettings(
     organizationId: string;
     client: ClientAccount;
     role: "owner" | "admin" | "member" | "viewer";
+    /** The business plan: Professional-only settings are refused without it. */
+    plan: PlanId;
     userEmail: string;
     appointmentSettings: unknown;
     env?: NodeJS.ProcessEnv;
@@ -397,6 +427,7 @@ export async function putAppointmentSettings(
     organizationId: input.organizationId,
     client: input.client,
     role: input.role,
+    plan: input.plan,
     userEmail: input.userEmail,
     env: input.env,
     body: { appointmentSettings: parsed.data },
