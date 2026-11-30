@@ -1,18 +1,28 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
-import { receptionistCallCopy } from "@/components/ui/receptionist-call-copy";
-import { ReceptionistCallPhone } from "@/components/ui/receptionist-call-phone";
+import { CallDemoPlayer } from "@/components/call-demo/CallDemoPlayer";
+import type { CallUi } from "@/components/call-demo/copy";
+import { callDemoData } from "@/components/call-demo/data";
+import { HeroDemoSwitch } from "@/components/call-demo/HeroDemoSwitch";
+import { HERO_SCENARIO } from "@/components/call-demo/scenarios";
+import {
+  WorkflowPhone,
+  type WorkflowPhoneCopy,
+} from "@/components/ui/workflow-phone";
 
 /**
- * What TradeCatch does, shown on a phone: a customer calls, the receptionist
- * answers and holds the conversation, captures the job, books it or prepares
- * it for the team, handles a request for a person, and the call ends as a
- * summary on the contractor's dashboard. Everything is an illustration with a
- * fictional business (the one in the demo video); no real names or numbers.
+ * What TradeCatch does, shown on a phone, two ways. First and by default, a
+ * phone call: the receptionist answers, talks with the customer, checks the
+ * calendar and books the job (or, before booking is verified, prepares the
+ * request), and the call ends as a summary on the contractor's dashboard. It
+ * plays silently; the visitor can turn on the recording. Second, the text
+ * follow-up that complements it: a call missed while the contractor is on a
+ * job, texted back, followed to a visit and a notification.
  *
- * Strings are resolved here, on the server, so the client player needs no
- * message namespace of its own; receptionistCallCopy decides what the call
- * promises for the launch flags passed in.
+ * Everything is an illustration with a fictional business; the recordings
+ * are generated from the same script as the captions. Strings are resolved
+ * here, on the server, so the client players need no message namespace, and
+ * the launch flags decide what the call and the texts promise.
  */
 export function TradeCatchProductPreview({
   className,
@@ -29,10 +39,58 @@ export function TradeCatchProductPreview({
   showCaption?: boolean;
 }) {
   const t = useTranslations("productPreview");
-  const copy = receptionistCallCopy(t, {
+  const c = useTranslations("callDemo");
+  const locale = useLocale();
+  const ui = c.raw("ui") as CallUi;
+  const call = callDemoData((key) => c.raw(key), locale, HERO_SCENARIO, {
     booking: showScheduling,
     transfer: showTransfer,
   });
+
+  // Booking is promised only once the operator has verified scheduling.
+  // Before that, the same conversation ends with a request the owner
+  // confirms, which is what the product does in that mode.
+  const booked = showScheduling;
+  const copy: WorkflowPhoneCopy = {
+    screenLabel: booked ? t("screenLabelBooked") : t("screenLabelRequest"),
+    busy: t("busy"),
+    incoming: t("incoming"),
+    line: t("line"),
+    customer: t("customer"),
+    service: t("service"),
+    decline: t("decline"),
+    answer: t("answer"),
+    missed: t("missed"),
+    textingBack: t("textingBack"),
+    auto: t("auto"),
+    sms1: t("sms1"),
+    sms2: t("sms2"),
+    sms3: t("sms3"),
+    sms4: t("sms4"),
+    sms5: booked ? t("sms5Booked") : t("sms5Request"),
+    sms6: t("sms6"),
+    sms7: booked ? t("sms7Booked") : t("sms7Request"),
+    cardTitle: booked ? t("calTitle") : t("reqTitle"),
+    cardWorking: booked ? t("calWorking") : t("reqWorking"),
+    cardFound: booked ? t("calFound") : t("reqDone"),
+    cardDone: booked ? t("calDone") : t("reqDone"),
+    chips: booked
+      ? [t("slotWed"), t("slotThu"), t("slotFri")]
+      : [t("reqService"), t("reqName"), t("reqAddress")],
+    slotBusy: t("slotBusy"),
+    notifyApp: t("notifyApp"),
+    notifyNow: t("notifyNow"),
+    notifyTitle: booked ? t("notifyBookedTitle") : t("notifyRequestTitle"),
+    notifyBody: booked ? t("notifyBookedBody") : t("notifyRequestBody"),
+    resultFrom: t("resultFrom"),
+    resultTo: booked ? t("resultBooked") : t("resultRequest"),
+    resultNote: t("resultNote"),
+    composer: t("composer"),
+    noticeLeft: t("noticeLeft"),
+    noticeRight: booked ? t("noticeBooked") : t("noticeRequest"),
+    pause: t("pause"),
+    play: t("play"),
+  };
 
   return (
     <figure
@@ -52,18 +110,13 @@ export function TradeCatchProductPreview({
         className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange/15 blur-3xl"
       />
 
-      <p className="m-0 flex items-center justify-between gap-3 px-1 text-[13px]">
-        <span className="font-bold text-ember-text">{t("badge")}</span>
-        <span className="text-secondary">{t("example")}</span>
-      </p>
-
-      <div className="mt-3">
-        <ReceptionistCallPhone
-          copy={copy}
-          booking={showScheduling}
-          transfer={showTransfer}
-        />
-      </div>
+      <HeroDemoSwitch
+        label={ui.workflowLabel}
+        tabs={[ui.tabCall, ui.tabSms]}
+        notes={[ui.example, ui.exampleSms]}
+        call={<CallDemoPlayer data={call} ui={ui} notices />}
+        sms={<WorkflowPhone copy={copy} booked={booked} />}
+      />
 
       {showCaption ? (
         <figcaption className="mx-auto mt-4 max-w-sm pb-2 text-center">

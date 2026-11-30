@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTrade } from "@/components/home/trade-context";
 import {
   BellRing,
   CalendarCheck,
@@ -100,8 +101,12 @@ export function MissedCallSimulator({
   copy: SimulatorCopy;
   booked: boolean;
 }) {
-  const [tradeId, setTradeId] = useState(copy.trades[0]?.id ?? "");
-  const [phase, setPhase] = useState<Phase>("idle");
+  // The trade is shared with the call simulation (TradeProvider). A run
+  // belongs to the trade it started with: once the trade changes, it is idle.
+  const { trade: tradeId, setTrade: setTradeId } = useTrade(copy.trades[0]?.id ?? "");
+  const [current, setCurrent] = useState<{ trade: string; phase: Phase }>({ trade: tradeId, phase: "idle" });
+  const phase = current.trade === tradeId ? current.phase : "idle";
+  const setPhase = (p: Phase, trade = tradeId) => setCurrent({ trade, phase: p });
   const timers = useRef<number[]>([]);
   const trade = copy.trades.find((t) => t.id === tradeId) ?? copy.trades[0];
   const at = ORDER(phase);
@@ -122,7 +127,7 @@ export function MissedCallSimulator({
     }
     setPhase("idle");
     for (const [p, ms] of Object.entries(AT) as [Phase, number][]) {
-      timers.current.push(window.setTimeout(() => setPhase(p), ms + 60));
+      timers.current.push(window.setTimeout(() => setPhase(p, tradeId), ms + 60));
     }
   };
 
@@ -135,7 +140,7 @@ export function MissedCallSimulator({
   const pickTrade = (id: string) => {
     clear();
     setTradeId(id);
-    setPhase("idle");
+    setPhase("idle", id);
   };
 
   const status =
