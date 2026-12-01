@@ -1,3 +1,4 @@
+import { fetchWithoutRedirect } from "@/lib/no-redirect-fetch";
 import { installationRegistry } from "./registry";
 import { normalizeInstallationOrigin } from "./model";
 
@@ -23,9 +24,8 @@ export async function verifyAtAuthority(
   secret: string,
   origin: string,
 ): Promise<boolean> {
-  const response = await fetch(INSTALLATION_AUTHORITY_URL, {
+  const response = await fetchWithoutRedirect(INSTALLATION_AUTHORITY_URL, {
     method: "POST",
-    redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
     headers: {
