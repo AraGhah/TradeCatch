@@ -15,11 +15,29 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from address import (
+    PART_LABELS,
+    PARTS,
+    Address,
+    caller_agreed,
+    caller_amended,
+    caller_denied,
+    caller_objected,
+    merge,
+    parse_parts,
+    province_conflict,
+    readback_complete,
+    readback_heard,
+    unheard_parts,
+)
+
+# How far back a full read-back said just before the address was saved still counts.
+RECENT_READBACK_TURNS = 6
+
 # tool argument -> (report slot, max characters). Limits match agent-api.ts.
+# The address is not here: it is kept as parts (`CallRecord.address`), see update_address.
 SLOT_FIELDS: Mapping[str, tuple[str, int]] = {
     "caller_name": ("callerName", 80),
-    "address": ("serviceAddress", 300),
-    "city": ("location", 120),
     "service": ("service", 120),
     "project": ("project", 300),
     "reason": ("issue", 600),
@@ -72,6 +90,21 @@ def is_e164(value: str | None) -> bool:
 
 
 @dataclass(frozen=True)
+class AddressUpdate:
+    """What saving an address changed, for the message the model reads."""
+
+    address: Address
+    changed: bool
+    # Parts still needed before the address is usable, in the order to ask.
+    missing: list[str]
+    # Parts given but unusable ("postal_code": "not a valid ..."): ask for those again.
+    problems: dict[str, str]
+    # Parts saved although the caller never seems to have said them (an assumption).
+    unheard: list[str]
+    confirmed: bool
+
+
+@dataclass(frozen=True)
 class Offer:
     start_at: str
     label: str
@@ -115,12 +148,34 @@ class CallRecord:
     emergency: bool = False
     end_reason: str | None = None
     started_at: float = field(default_factory=time.monotonic)
+    # The service address, part by part. It is usable for a booking only when complete
+    # AND confirmed: read back aloud by the receptionist, and not denied by the caller.
+    address: Address = field(default_factory=Address)
+    address_confirmed: bool = False
+    # Parts the caller never seems to have said (judged against the transcript).
+    address_unheard: list[str] = field(default_factory=list)
+    # Turns ever added (the transcript itself is capped), and the count at the last
+    # address change: only what was said after it can confirm the new address.
+    turns_total: int = 0
+    address_changed_at: int = 0
+    # What the caller is saying right now, not yet a finished turn (interim speech-to-text).
+    pending_caller_text: str = ""
+    # The voice session failed once and the call carried on with a backup voice.
+    resumed: bool = False
+    # A booking request got no answer (timeout, 5xx): it may still have been made. Only
+    # that same time may be retried (the server never books one time twice for a call).
+    uncertain_booking_at: str | None = None
 
     # -- caller details -------------------------------------------------
 
     def update(self, **fields: str | None) -> list[str]:
         """Keep the details the model supplied. Returns the names that were rejected."""
         rejected: list[str] = []
+        address_text = fields.pop("address", None)
+        city = fields.pop("city", None)
+        if (address_text and address_text.strip()) or (city and city.strip()):
+            result = self.update_address(full=address_text, city=city)
+            rejected.extend(f"address.{p}" for p in result.problems)
         for name, value in fields.items():
             if value is None:
                 continue
@@ -150,6 +205,145 @@ class CallRecord:
             self.slots["callbackE164"] = str(self.from_e164)
             return True
         return False
+
+    # -- the service address --------------------------------------------
+
+    def caller_lines(self, since: int | None = None) -> list[str]:
+        """What the caller said (since turn `since`), including the turn in progress."""
+        lines = [t["text"] for t in self._turns_since(since) if t.get("speaker") == "caller"]
+        if self.pending_caller_text:
+            lines.append(self.pending_caller_text)
+        return lines
+
+    def agent_lines(self, since: int | None = None) -> list[str]:
+        return [t["text"] for t in self._turns_since(since) if t.get("speaker") == "agent"]
+
+    def _turns_since(self, since: int | None) -> list[dict[str, str]]:
+        if since is None:
+            return list(self.transcript)
+        newer = self.turns_total - since
+        if newer <= 0:
+            return []
+        return self.transcript[-newer:]
+
+    def update_address(
+        self,
+        *,
+        street_number: str | None = None,
+        street_name: str | None = None,
+        unit: str | None = None,
+        city: str | None = None,
+        province: str | None = None,
+        postal_code: str | None = None,
+        full: str | None = None,
+    ) -> AddressUpdate:
+        """Save what was heard of the address. A part given again replaces only that
+        part; any change means the address must be read back and confirmed again."""
+        parsed = parse_parts(
+            street_number=street_number,
+            street_name=street_name,
+            unit=unit,
+            city=city,
+            province=province,
+            postal_code=postal_code,
+            full=full,
+        )
+        problems = dict(parsed.problems)
+        merged = merge(self.address, parsed.address)
+        if province_conflict(merged):
+            problems["postal_code"] = (
+                f"the postal code {merged.postal_code} does not belong to {merged.province}"
+            )
+            merged = Address(**{**{p: merged.get(p) for p in PARTS}, "postal_code": None})
+        changed = merged != self.address
+        if changed:
+            self.address = merged
+            self.address_confirmed = False
+            self.address_changed_at = self.turns_total
+        self.address_unheard = unheard_parts(self.address, self.caller_lines())
+        self._sync_address_slots()
+        return AddressUpdate(
+            address=self.address,
+            changed=changed,
+            missing=[] if self.address.empty and not changed else self.address.missing(),
+            problems=problems,
+            unheard=list(self.address_unheard),
+            confirmed=self.address_confirmed,
+        )
+
+    def _sync_address_slots(self) -> None:
+        if self.address.complete:
+            self.slots["serviceAddress"] = self.address.formatted()[:300]
+        else:
+            self.slots.pop("serviceAddress", None)
+        if self.address.city:
+            self.slots["location"] = self.address.city[:120]
+
+    def address_read_back(self) -> bool:
+        """The receptionist said the current address aloud since it last changed."""
+        return readback_heard(self.address, self.agent_lines(since=self.address_changed_at))
+
+    def confirm_address(self) -> str | None:
+        """Mark the address confirmed if the transcript shows it: read back since the
+        last change, and the caller did not answer no. Returns why not, else None."""
+        if not self.address.complete:
+            return "incomplete"
+        if self.address_confirmed:
+            return None
+        turns = self._turns_since(self.address_changed_at)
+        readback_at = None
+        for i, turn in enumerate(turns):
+            if turn.get("speaker") == "agent" and readback_heard(self.address, [turn["text"]]):
+                readback_at = i
+        if readback_at is None:
+            # Read back in full just before it was saved ("C'est bien le 4250 boulevard
+            # Saint-Laurent?" "Oui."), then saved with the confirmation: one read-back is
+            # enough, the caller is not asked twice. Every part must have been said.
+            turns = self.transcript[-RECENT_READBACK_TURNS:]
+            for i, turn in enumerate(turns):
+                if turn.get("speaker") == "agent" and readback_complete(self.address, turn["text"]):
+                    readback_at = i
+            if readback_at is None:
+                return "not_read_back"
+        answers = [t["text"] for t in turns[readback_at + 1 :] if t.get("speaker") == "caller"]
+        if self.pending_caller_text:
+            answers.append(self.pending_caller_text)
+        if not answers:
+            return "no_answer"  # read back, but the caller has not answered yet
+        if caller_denied(answers[0]):
+            return "denied"
+        if caller_objected(answers[0]):
+            return "unclear"  # "Oui, mais c'est l'appartement 5", "Pardon?": not a yes
+        self.address_confirmed = True
+        self.address_unheard = []
+        return None
+
+    def _maybe_confirm_from(self, caller_text: str) -> None:
+        """A "yes" right after the receptionist read the address back confirms it."""
+        if self.address_confirmed or not self.address.complete:
+            return
+        previous = [t for t in self.transcript[:-1]][-1:] if len(self.transcript) > 1 else []
+        if not previous or previous[0].get("speaker") != "agent":
+            return
+        if not readback_heard(self.address, [previous[0]["text"]]):
+            return
+        if self.turns_total - 1 <= self.address_changed_at:
+            return  # read back before the latest change
+        if caller_agreed(caller_text) and not caller_amended(caller_text):
+            self.address_confirmed = True
+            self.address_unheard = []
+
+    def address_status(self, language: str) -> str:
+        """One line for the model: what is on file for the address and what to do next."""
+        a = self.address
+        if a.empty:
+            return "Address: none yet."
+        if not a.complete:
+            need = ", ".join(PART_LABELS[p] for p in a.missing())
+            have = a.readback(language) or "nothing usable"
+            return f"Address so far: {have}. Still missing: {need}."
+        state = "confirmed by the caller" if self.address_confirmed else "NOT yet confirmed"
+        return f'Address: "{a.readback(language)}" ({state}).'
 
     # -- booking facts --------------------------------------------------
 
@@ -188,8 +382,12 @@ class CallRecord:
         if not cleaned or speaker not in ("agent", "caller"):
             return
         self.transcript.append({"speaker": speaker, "text": cleaned})
+        self.turns_total += 1
         if len(self.transcript) > MAX_TRANSCRIPT_TURNS:
             del self.transcript[: len(self.transcript) - MAX_TRANSCRIPT_TURNS]
+        if speaker == "caller":
+            self.pending_caller_text = ""
+            self._maybe_confirm_from(cleaned)
 
     def duration_seconds(self) -> int:
         return max(0, int(time.monotonic() - self.started_at))
@@ -217,11 +415,26 @@ class CallRecord:
         if not self.emergency and "callerName" not in self.slots:
             needed.append("the caller's name")
         if "callbackE164" not in self.slots:
-            needed.append("a callback number (confirm the number they are calling from)")
-        if "serviceAddress" not in self.slots:
+            if is_e164(self.from_e164):
+                # Without this the model told a caller it "cannot see" the number they
+                # call from (spoken test, 2026-12-01) instead of saving it.
+                needed.append(
+                    "a callback number: their caller ID is known (you do not need to read it "
+                    "out); ask if the team can call them back at the number they are calling "
+                    "from, and on a yes save callback_same_as_caller_id=true"
+                )
+            else:
+                needed.append("a callback number (their caller ID is withheld: ask for one)")
+        if self.address.empty:
             needed.append(
                 "the street address of the work: number, street and city "
                 "(a city or neighbourhood alone is not enough)"
+            )
+        elif not self.address.complete:
+            needed.append(
+                "only the missing part of the address: "
+                + ", ".join(PART_LABELS[p] for p in self.address.missing())
+                + " (do not ask again for the parts you already have)"
             )
         if not self.emergency and not self.booked and "preferredTime" not in self.slots:
             needed.append("the day and time of day they would like the visit")
@@ -245,8 +458,43 @@ class CallRecord:
             return "message"
         return None
 
+    def on_file(self, language: str) -> str:
+        """Everything already known about the caller, for the model: it must never ask
+        for any of it again (only confirm or correct it)."""
+        s = self.slots
+        items = []
+        if s.get("callerName"):
+            items.append(f"name: {s['callerName']}")
+        if s.get("callbackE164"):
+            digits = s["callbackE164"][-10:]
+            items.append(f"callback number: {digits[:3]} {digits[3:6]} {digits[6:]}")
+        if not self.address.empty:
+            items.append(self.address_status(language).rstrip("."))
+        for key, label in (
+            ("issue", "the problem"),
+            ("service", "service"),
+            ("project", "project"),
+            ("preferredTime", "preferred time"),
+            ("email", "email"),
+            ("message", "message"),
+        ):
+            if s.get(key):
+                items.append(f"{label}: {s[key]}")
+        if self.booking:
+            items.append(f"BOOKED for {self.booking.get('label')}")
+        if not items:
+            return "Nothing is on file yet."
+        return "On file (never ask for these again; only confirm or correct them): " + "; ".join(items) + "."
+
     def report_slots(self) -> dict[str, str]:
         slots = dict(self.slots)
+        if "serviceAddress" not in slots and not self.address.empty:
+            # The team still gets what was heard, clearly marked as not usable as is.
+            note = "adresse incomplète" if self.language != "en" else "incomplete address"
+            slots["serviceAddress"] = f"{self.address.formatted()} ({note})"[:300]
+        elif "serviceAddress" in slots and not self.address_confirmed and not self.booked:
+            note = "non confirmée" if self.language != "en" else "not confirmed by the caller"
+            slots["serviceAddress"] = f"{slots['serviceAddress']} ({note})"[:300]
         if "issue" not in slots:
             summary = " — ".join(
                 v for v in (slots.get("service"), slots.get("project")) if v

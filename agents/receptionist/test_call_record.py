@@ -56,7 +56,8 @@ class UpdateTests(unittest.TestCase):
             {
                 "callerName": "Marie Tremblay",
                 "callbackE164": "+15145550199",
-                "serviceAddress": "12 rue des Pins, Laval",
+                "serviceAddress": "12 rue des Pins, Laval, QC",
+                "location": "Laval",
                 "service": "peinture",
                 "project": "cuisine",
                 "preferredTime": "jeudi matin",
@@ -67,9 +68,9 @@ class UpdateTests(unittest.TestCase):
 
     def test_a_correction_replaces_the_earlier_value(self):
         r = record()
-        r.update(address="12 rue des Pins")
-        r.update(address="21 rue des Pins")
-        self.assertEqual(r.slots["serviceAddress"], "21 rue des Pins")
+        r.update(address="12 rue des Pins, Laval")
+        r.update(address="21 rue des Pins, Laval")
+        self.assertEqual(r.slots["serviceAddress"], "21 rue des Pins, Laval, QC")
 
     def test_a_bad_phone_number_is_rejected_and_not_stored(self):
         r = record()
@@ -100,10 +101,11 @@ class UpdateTests(unittest.TestCase):
 
     def test_values_are_bounded_to_what_the_server_accepts(self):
         r = record()
-        r.update(caller_name="x" * 500, reason="y" * 5000, address="z" * 900)
+        r.update(caller_name="x" * 500, reason="y" * 5000, address="12 " + "z" * 900 + ", Laval")
         self.assertEqual(len(r.slots["callerName"]), 80)
         self.assertEqual(len(r.slots["issue"]), 600)
-        self.assertEqual(len(r.slots["serviceAddress"]), 300)
+        self.assertLessEqual(len(r.slots["serviceAddress"]), 300)
+        self.assertLessEqual(len(r.payload()["slots"]["serviceAddress"]), 300)
 
     def test_using_the_caller_id_as_the_callback_number(self):
         r = record()
@@ -180,7 +182,9 @@ class PayloadTests(unittest.TestCase):
         r = record()
         r.update(city="Laval", address="12 rue des Pins")
         slots = r.payload()["slots"]
-        self.assertEqual((slots["location"], slots["serviceAddress"]), ("Laval", "12 rue des Pins"))
+        self.assertEqual(slots["location"], "Laval")
+        # Not read back to the caller yet: the team is told so.
+        self.assertEqual(slots["serviceAddress"], "12 rue des Pins, Laval, QC (non confirmée)")
 
 
 class StillNeededTests(unittest.TestCase):
@@ -222,8 +226,10 @@ class StillNeededTests(unittest.TestCase):
         r.update(**{**self.FULL, "address": None, "city": "Laval"})
         needed = r.still_needed()
         self.assertEqual(len(needed), 1)
-        self.assertIn("street address", needed[0])
-        self.assertIn("a city or neighbourhood alone is not enough", needed[0])
+        # Only the missing parts are asked for: the city is already known.
+        self.assertIn("the civic (street) number", needed[0])
+        self.assertIn("the street name", needed[0])
+        self.assertIn("do not ask again", needed[0])
 
     def test_the_appointment_is_always_asked_for(self):
         r = record()
