@@ -1,0 +1,353 @@
+[
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "multi (before the language is known)",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at eighty eight Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 8.2
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "multi + key terms",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at 88 Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 8.0
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "en",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at eighty eight Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 8.2
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "en + key terms",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at 88 Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 8.2
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "fr-CA + key terms (English caller on a French line)",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi, c'est Karen Smith à un mètre 8 8 Westminster avenue North en Montreal Ouest.",
+    "facts": 5,
+    "heard": 4,
+    "missed": [
+      "montreal west"
+    ],
+    "seconds": 8.2
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "multi (before the language is known)",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h four x one z eight.",
+    "facts": 1,
+    "heard": 1,
+    "missed": [],
+    "seconds": 6.5
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "multi + key terms",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h 4 x 1 z 8.",
+    "facts": 1,
+    "heard": 1,
+    "missed": [],
+    "seconds": 6.7
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "en",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h four x one z eight.",
+    "facts": 1,
+    "heard": 1,
+    "missed": [],
+    "seconds": 6.5
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "en + key terms",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h 4 x 1 z 8.",
+    "facts": 1,
+    "heard": 1,
+    "missed": [],
+    "seconds": 6.6
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "fr-CA + key terms (English caller on a French line)",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "Le postal code est H 4 X un Z 8.",
+    "facts": 1,
+    "heard": 1,
+    "missed": [],
+    "seconds": 6.6
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "multi (before the language is known)",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at fifty five twenty St. Lauren Boulevard, unit seven in Montreal.",
+    "facts": 4,
+    "heard": 3,
+    "missed": [
+      "saint laurent"
+    ],
+    "seconds": 7.8
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "multi + key terms",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at 55 20 Saint-Laurent Boulevard, unit 7 in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 7.8
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "en",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at fifty five twenty Saint Laurent Boulevard, unit seven in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 7.8
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "en + key terms",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at 55 20 Saint Laurent Boulevard, unit 7 in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 7.8
+  },
+  {
+    "condition": "phone, normal pace",
+    "language": "en",
+    "setting": "fr-CA + key terms (English caller on a French line)",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "A mètre 55 20 Saint-Laurent boulevard Unet 7 en Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 7.8
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "multi (before the language is known)",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at eighty eight Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 7.2
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "multi + key terms",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at 88 Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 7.2
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "en",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at eighty eight Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 7.3
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "en + key terms",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi. This is Karen Smith. I'm at 88 Westminster Avenue North in Montreal West.",
+    "facts": 5,
+    "heard": 5,
+    "missed": [],
+    "seconds": 7.2
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "fr-CA + key terms (English caller on a French line)",
+    "text": "Hi, this is Karen Smith, I'm at eighty-eight Westminster Avenue North, in Montreal West.",
+    "transcript": "Hi, c'est Pierre Smith, on a 8 8, Westminster avenue nord, en Montreal Ouest.",
+    "facts": 5,
+    "heard": 2,
+    "missed": [
+      "karen smith",
+      "north",
+      "montreal west"
+    ],
+    "seconds": 7.4
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "multi (before the language is known)",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h four x one v eight.",
+    "facts": 1,
+    "heard": 0,
+    "missed": [
+      "@H4X1Z8"
+    ],
+    "seconds": 6.2
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "multi + key terms",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h 4 x 1 v 8.",
+    "facts": 1,
+    "heard": 0,
+    "missed": [
+      "@H4X1Z8"
+    ],
+    "seconds": 6.3
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "en",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h four x one v eight.",
+    "facts": 1,
+    "heard": 0,
+    "missed": [
+      "@H4X1Z8"
+    ],
+    "seconds": 6.0
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "en + key terms",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "The postal code is h 4 x 1 v 8.",
+    "facts": 1,
+    "heard": 0,
+    "missed": [
+      "@H4X1Z8"
+    ],
+    "seconds": 6.1
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "fr-CA + key terms (English caller on a French line)",
+    "text": "The postal code is H four X, one Z eight.",
+    "transcript": "Repose ton code est 8 4 f un V",
+    "facts": 1,
+    "heard": 0,
+    "missed": [
+      "@H4X1Z8"
+    ],
+    "seconds": 6.2
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "multi (before the language is known)",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at fifty five twenty Saint Laurent Boulevard, unit seven in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 6.7
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "multi + key terms",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at 55 20 Saint-Laurent Boulevard, unit 7 in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 6.6
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "en",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at fifty five twenty Saint Laurent Boulevard, unit seven in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 6.6
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "en + key terms",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "I'm at 55 20 Saint Laurent Boulevard, unit 7 in Montreal.",
+    "facts": 4,
+    "heard": 4,
+    "missed": [],
+    "seconds": 6.6
+  },
+  {
+    "condition": "phone, fast + street noise",
+    "language": "en",
+    "setting": "fr-CA + key terms (English caller on a French line)",
+    "text": "I'm at fifty-five twenty Saint-Laurent Boulevard, unit seven, in Montreal.",
+    "transcript": "À Metapie Pie-Trente-Saint-Laurent Boulevard du Methsleven de Montreal.",
+    "facts": 4,
+    "heard": 2,
+    "missed": [
+      "#5520",
+      "#7"
+    ],
+    "seconds": 6.7
+  }
+]
