@@ -278,10 +278,55 @@ def quiet_instruction(cfg: Mapping[str, Any] | None, language: str | None, kind:
     """
     index = 0 if kind == "check_in" else 1
     if language:
-        return say_instruction(language, silence_texts(cfg, language)[index])
-    first = start_language(cfg)
-    order = [first] + [lang for lang in enabled_languages(cfg) if lang != first]
-    return _say_exactly([(lang, silence_texts(cfg, lang)[index]) for lang in order[:2]])
+        line = say_instruction(language, silence_texts(cfg, language)[index])
+    else:
+        first = start_language(cfg)
+        order = [first] + [lang for lang in enabled_languages(cfg) if lang != first]
+        line = _say_exactly([(lang, silence_texts(cfg, lang)[index]) for lang in order[:2]])
+    if kind != "check_in":
+        return line
+    # A realtime voice says a queued line when it next can, which may be after the caller
+    # spoke over it or answered: the condition keeps a stale check-in from being said.
+    return (
+        "ONLY IF the caller has said nothing at all since your last words. If the caller has "
+        "spoken since then, even a few words, or starts speaking now, do NOT say this: reply "
+        "to what they said instead. " + line
+    )
+
+
+# Words of a "can you still hear me?" check-in, folded; the configured lines are added.
+_CHECK_IN_MARKERS = ("toujours la", "still there", "m'entendez", "hear me", "allo?")
+
+
+def _fold(text: str) -> str:
+    return (
+        unicodedata.normalize("NFKD", text or "")
+        .encode("ascii", "ignore")
+        .decode()
+        .lower()
+        .replace("’", "'")
+    )
+
+
+def is_check_in(text: str | None, cfg: Mapping[str, Any] | None = None) -> bool:
+    """Is this agent turn a "are you still there?" check-in (and nothing more)?"""
+    folded = _fold(text or "").strip()
+    if not folded or len(folded) > 120:
+        return False
+    markers = list(_CHECK_IN_MARKERS)
+    for language in ("fr", "en"):
+        configured = _fold(silence_texts(cfg, language)[0]).strip(" ?!.")
+        if configured:
+            markers.append(configured)
+    return any(m in folded for m in markers)
+
+
+def caller_language(lines: list[str]) -> str | None:
+    """The language the caller has been speaking, when their recent turns agree."""
+    found = [lang for lang in (reply_language(t) for t in lines[-3:]) if lang]
+    if found and all(lang == found[-1] for lang in found[-2:]):
+        return found[-1]
+    return None
 
 
 def silence_settings(cfg: Mapping[str, Any] | None) -> tuple[float, int]:
@@ -292,4 +337,44 @@ def silence_settings(cfg: Mapping[str, Any] | None) -> tuple[float, int]:
     return (
         float(seconds) if isinstance(seconds, (int, float)) and seconds > 0 else 8.0,
         int(check_ins) if isinstance(check_ins, int) and check_ins >= 0 else 1,
+    )
+
+
+def answer_caller_instruction(language: str | None) -> str:
+    """The caller answered and nothing came back: reply to them, never "are you there?"."""
+    spoken = (
+        f"in {LANGUAGE_NAMES.get(language, language)}"
+        if language
+        else "in the language the caller speaks"
+    )
+    return (
+        "The caller already answered you a moment ago and is waiting for you. Reply now, "
+        f"{spoken}, to what they just said: acknowledge it briefly and carry on with the next "
+        "step. Do not ask whether they are still there, do not greet again and do not repeat "
+        "a question they already answered. If they asked you to wait, just say you are here "
+        "and to take their time."
+    )
+
+
+def memo_update(on_file: str) -> str:
+    """What the caller already gave, restated as a standing rule (long call, reconnect)."""
+    return (
+        "# WHAT THE CALLER ALREADY GAVE YOU\n"
+        f"{on_file} Carry on from where the conversation is; never ask again for any of "
+        "this. Only ask for what is missing, and confirm what is not confirmed yet."
+    )
+
+
+def resume_instruction(language: str | None, on_file: str) -> str:
+    """Picking the call back up after the voice session failed: short, no greeting."""
+    spoken = (
+        f"in {LANGUAGE_NAMES.get(language, language)}"
+        if language
+        else "in French, then the same in English"
+    )
+    return (
+        f"The line had a short technical problem. Say, {spoken}, in one short sentence, "
+        "sorry, there was a small problem on the line, and that you are listening, then carry "
+        "on exactly where the conversation stopped. Do not greet or introduce yourself again. "
+        f"{on_file}"
     )
