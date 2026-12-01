@@ -1,3 +1,4 @@
+import { fetchWithoutRedirect, type FetchLike } from "@/lib/no-redirect-fetch";
 import { resolveLlmConfig } from "@/product/receptionist/llm";
 import type { Probe } from "./service";
 import type { ServiceName } from "./types";
@@ -15,13 +16,15 @@ export function providerFailureDetail(error: unknown): string {
     return "Provider check timed out after 4 s";
   if (name === "SyntaxError")
     return "Provider check failed (response was not JSON)";
+  if (name === "RedirectRefusedError")
+    return "Provider check failed (the provider answered with a redirect)";
   return `Provider check failed (${/^[A-Za-z]{1,40}$/.test(name) ? name : "error"})`;
 }
 
 /** Connectivity is not proof of a call, payment, inference or delivery. */
 export async function providerProbes(
   env: Partial<NodeJS.ProcessEnv>,
-  fetchImpl = fetch,
+  fetchImpl?: FetchLike,
 ): Promise<Probe[]> {
   async function check(
     service: ServiceName,
@@ -30,11 +33,11 @@ export async function providerProbes(
     valid: (body: Record<string, unknown>) => boolean,
   ): Promise<Probe> {
     try {
-      const response = await fetchImpl(url, {
-        headers,
-        redirect: "error",
-        signal: AbortSignal.timeout(4000),
-      });
+      const response = await fetchWithoutRedirect(
+        url,
+        { headers, signal: AbortSignal.timeout(4000) },
+        fetchImpl,
+      );
       if (!response.ok) {
         await response.body?.cancel();
         return {
