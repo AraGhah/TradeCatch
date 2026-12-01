@@ -8,17 +8,16 @@
  * What it adds over "here is a number" is the truth about the routing:
  *
  * - the number is the one the receptionist is really configured on
- *   (`config.phoneNumberE164`, the number the webhook matches), plus any Bland
- *   line routed to this business, plus the owner's public line when callers
+ *   (`config.phoneNumberE164`, the number the webhook matches), plus the
+ *   owner's public line when callers
  *   reach TradeCatch through carrier forwarding. The business's own contact
  *   phone is never offered as a test number: it is the owner's phone.
  * - what a call will do right now comes from `resolveInboundRouting`, the same
  *   function the live webhook uses;
  * - what the receptionist will say (greeting, language, voice) comes from the
- *   same config the engine and the Bland configuration endpoint read.
+ *   same config the engine and the voice agent's configuration endpoint read.
  */
 
-import { getBlandRoutes } from "@/product/bland/routes";
 import { shouldAnswerCall } from "@/product/receptionist/call-handling";
 import { greetingStatement } from "@/product/receptionist/prompts";
 import { firstLanguage } from "@/product/receptionist/language-select";
@@ -46,9 +45,7 @@ export type LiveTestCheckCode =
   | "number_assigned"
   | "number_reaches_this_business"
   | "number_routed_to_tradecatch"
-  | "answering_now"
-  | "bland_route"
-  | "bland_secrets";
+  | "answering_now";
 
 export type LiveTestCheck = {
   code: LiveTestCheckCode;
@@ -58,7 +55,7 @@ export type LiveTestCheck = {
 export type LiveTestNumber = {
   e164: string;
   /** Where a call to this number is answered. */
-  via: "tradecatch" | "bland" | "carrier_forwarding";
+  via: "tradecatch" | "carrier_forwarding";
 };
 
 export type LiveTestInstructions = {
@@ -111,10 +108,10 @@ export function buildLiveTestInstructions(input: {
   /** Every receptionist config on this server, to prove the number reaches this business. */
   configs: readonly ReceptionistConfig[];
   now?: Date;
+  /** Accepted for compatibility; nothing in the checklist reads the environment since Bland was removed. */
   env?: Record<string, string | undefined>;
 }): LiveTestInstructions {
   const now = input.now ?? new Date();
-  const env = input.env ?? process.env;
   const phone = parsePhoneSettings(input.profile.settings.phoneSettings);
   const checks: LiveTestCheck[] = [];
   const add = (code: LiveTestCheckCode, status: LiveTestCheck["status"]) =>
@@ -148,25 +145,12 @@ export function buildLiveTestInstructions(input: {
     }
     numbers.push({ e164: config.phoneNumberE164, via: "tradecatch" });
   }
-  if (config) {
-    for (const route of getBlandRoutes(env).routes) {
-      if (route.configId === config.id) {
-        numbers.push({ e164: route.toE164, via: "bland" });
-      }
-    }
-  }
   add("number_assigned", numbers.length > 0 ? "ok" : "problem");
 
   // Every number must lead to THIS business and no other.
   if (config && numbers.length > 0) {
     const owners = (e164: string, via: LiveTestNumber["via"]) => {
       if (via === "carrier_forwarding") return [config];
-      if (via === "bland") {
-        return getBlandRoutes(env)
-          .routes.filter((r) => key(r.toE164) === key(e164))
-          .map((r) => input.configs.find((c) => c.id === r.configId))
-          .filter((c): c is ReceptionistConfig => Boolean(c));
-      }
       return input.configs.filter(
         (c) => c.enabled && key(c.phoneNumberE164) === key(e164),
       );
@@ -181,9 +165,15 @@ export function buildLiveTestInstructions(input: {
   }
 
   const routingCheck = phone.numberRoutingCheck?.result;
+  // A SIP trunk is how a LiveKit line is meant to reach the agent (production's
+  // only number works this way), so it is only a problem where the contractor's
+  // own phone must ring first, as resolveAiCallHandling says
+  // ("number_routed_to_sip_trunk"). It used to be reported as a problem always.
+  const trunkIsTheRoute =
+    phone.voiceEngine === "livekit" && phone.aiCallMode !== "missed_calls_only";
   add(
     "number_routed_to_tradecatch",
-    routingCheck === "webhook"
+    routingCheck === "webhook" || (routingCheck === "sip_trunk" && trunkIsTheRoute)
       ? "ok"
       : routingCheck === "sip_trunk" || routingCheck === "elsewhere"
         ? "problem"
@@ -192,17 +182,6 @@ export function buildLiveTestInstructions(input: {
 
   const answeringNow = config ? shouldAnswerCall(config, now) : false;
   add("answering_now", answeringNow ? "ok" : "problem");
-
-  if (config && getBlandRoutes(env).routes.some((r) => r.configId === config!.id)) {
-    add("bland_route", "ok");
-    // Presence only: the values are secrets and are never read out.
-    const toolSecret = (env.BLAND_TOOL_SECRET ?? "").trim();
-    const webhookSecret = (env.BLAND_WEBHOOK_SECRET ?? "").trim();
-    add(
-      "bland_secrets",
-      toolSecret.length >= 32 && webhookSecret.length > 0 ? "ok" : "problem",
-    );
-  }
 
   let routing: LiveTestInstructions["routing"] = null;
   let expected: LiveTestInstructions["expected"] = null;

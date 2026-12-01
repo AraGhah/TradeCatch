@@ -3,7 +3,7 @@
  *
  * Simulations run the real receptionist engine on the business's saved
  * configuration, so these tests drive the real pieces: the dashboard route
- * with signed sessions, the Twilio voice webhook, the Bland config endpoint
+ * with signed sessions, the Twilio voice webhook
  * and the stores behind them. Time is pinned (or the business is open 24/7)
  * so nothing depends on when the suite runs, and `fetch` is stubbed to prove
  * that no test, and no simulation, reaches a carrier or voice provider.
@@ -15,12 +15,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { NextRequest } from "next/server";
 import { withRequest } from "../support/next-request-context";
-import { GET as blandConfig } from "../../src/app/api/bland/config/route";
 import { GET as getRuns, POST as postRun } from "../../src/app/api/businesses/[id]/calls/test/route";
 import { POST as twilioStep } from "../../src/app/api/twilio/voice/receptionist/[step]/route";
 import { demoClientAccount } from "../../src/product/missed-call/fixtures";
 import { getMissedCallRuntime } from "../../src/product/missed-call/runtime";
-import { resetBlandRoutesForTests } from "../../src/product/bland/routes";
 import { isPracticeCall, ownerVisibleCalls } from "../../src/product/receptionist/call-history";
 import { buildProfileConfig, profileSettingsSchema, type ReceptionistProfile } from "../../src/product/receptionist/profile";
 import { greetingStatement } from "../../src/product/receptionist/prompts";
@@ -98,7 +96,6 @@ beforeEach(() => {
   env.LAUNCH_ENABLE_CALL_TRANSFER = "1";
   for (const g of RESET_GLOBALS) delete globals[g];
   resetReceptionistRuntimeForTests();
-  resetBlandRoutesForTests();
   saas = createMemorySaasStore();
   globals.__tradecatchSaas = { store: saas, durable: false };
   fetched = [];
@@ -116,7 +113,6 @@ afterEach(() => {
   mock.restoreAll();
   for (const g of RESET_GLOBALS) delete globals[g];
   resetReceptionistRuntimeForTests();
-  resetBlandRoutesForTests();
   for (const [k, v] of saved) {
     if (v === undefined) delete env[k];
     else env[k] = v;
@@ -618,6 +614,22 @@ describe("SIM-04 greeting and language follow the saved configuration", () => {
     assert.match(live.expected!.greeting, /Lucie/);
   });
 
+  it("a SIP trunk is the right route for a LiveKit line, and a problem where the contractor must ring first", () => {
+    const at = "2026-12-01T12:00:00.000Z";
+    const check = (phone: Record<string, unknown>) =>
+      buildLiveTestInstructions({
+        organizationId: "org_a",
+        profile: profile("ai_first", {}, { numberRoutingCheck: { result: "sip_trunk", checkedAt: at }, ...phone }),
+        client,
+        configs: [],
+        now: BUSINESS_HOURS,
+        env: {},
+      }).checks!.find((c) => c.code === "number_routed_to_tradecatch")?.status;
+    assert.equal(check({ voiceEngine: "livekit" }), "ok");
+    assert.equal(check({ voiceEngine: "livekit", aiCallMode: "missed_calls_only" }), "problem");
+    assert.equal(check({ voiceEngine: "gather" }), "problem");
+  });
+
   it("a language the receptionist does not speak is refused with a clear error", async () => {
     await assert.rejects(
       () => simulate("receptionist_response", "ai_first", { language: "en", over: { languages: ["fr"], defaultLanguage: "fr" } }),
@@ -625,27 +637,13 @@ describe("SIM-04 greeting and language follow the saved configuration", () => {
     );
   });
 
-  it("the greeting the dashboard shows, the Twilio TwiML and the Bland configuration are the same words", async () => {
+  it("the greeting the dashboard shows and the Twilio TwiML are the same words", async () => {
     const w = await business({ strategy: "ai_first" });
-    env.BLAND_TOOL_SECRET = "tool-secret-for-tests-0123456789abcdef";
-    env.BLAND_ROUTES_JSON = JSON.stringify([{ toE164: "+14385550100", configId: `rc_org_${w.orgId}` }]);
-    resetBlandRoutesForTests();
-
     const sim = (await simulateVia(w, "receptionist_response")).body.run!;
     const twiml = await (await twilioStep(...hook("incoming", { CallSid: "CAgreet1", From: SIMULATED_CALLER_E164, To: w.number }))).text();
-    const bland = await blandConfig(
-      new NextRequest(`http://localhost/api/bland/config?to=${encodeURIComponent("+14385550100")}&call_id=call-sim-greeting-1`, {
-        headers: { authorization: `Bearer ${env.BLAND_TOOL_SECRET}` },
-      }),
-    );
-    assert.equal(bland.status, 200);
-    const config = ((await bland.json()) as { config: Record<string, string> }).config;
 
     assert.match(sim.receptionist.greeting, /^Bonjour, ici Sophie de testTradeCatch/);
     assert.ok(twiml.includes(sim.receptionist.greeting.replace(/[.!?]+$/, "")), twiml);
-    assert.equal(config.greeting, sim.receptionist.greeting);
-    assert.equal(config.language, "fr");
-    assert.equal(config.business_name, BUSINESS);
   });
 });
 
@@ -1358,33 +1356,15 @@ describe("SIM-13 a real call to the displayed number reaches the configured rece
     assert.equal((await eventsFor(b.orgId, "CAiso1")).length, 0);
   });
 
-  it("a Bland line routed to this business reaches the same configuration: name, language, greeting", async () => {
+  it("Bland AI is gone: a leftover BLAND_ROUTES_JSON adds no line and no check (removed 2026-12-01)", async () => {
     const w = await business({ strategy: "ai_first" });
-    const other = await business({ name: "Beta Toiture", over: { defaultLanguage: "en", languages: ["en", "fr"] } });
-    env.BLAND_TOOL_SECRET = "tool-secret-for-tests-0123456789abcdef";
-    env.BLAND_WEBHOOK_SECRET = "webhook-secret-for-tests-0123456789abc";
-    env.BLAND_ROUTES_JSON = JSON.stringify([
-      { toE164: "+14385550100", configId: `rc_org_${w.orgId}` },
-      { toE164: "+14385550101", configId: `rc_org_${other.orgId}` },
-    ]);
-    resetBlandRoutesForTests();
+    env.BLAND_TOOL_SECRET = "tool-secret-for-tests-0123456789abcdef"; // secret-scan: allow
+    env.BLAND_ROUTES_JSON = JSON.stringify([{ toE164: "+14385550100", configId: `rc_org_${w.orgId}` }]);
 
     const instructions = (await send("POST", w.orgId, w.cookie, { body: { mode: "live_instructions" } })).body;
-    assert.deepEqual(instructions.numbers!.map((n) => [n.e164, n.via]), [[w.number, "tradecatch"], ["+14385550100", "bland"]]);
-    assert.equal(instructions.checks!.find((c) => c.code === "bland_route")?.status, "ok");
-    assert.equal(instructions.checks!.find((c) => c.code === "bland_secrets")?.status, "ok");
+    assert.deepEqual(instructions.numbers!.map((n) => [n.e164, n.via]), [[w.number, "tradecatch"]]);
+    assert.equal(instructions.checks!.some((c) => String(c.code).startsWith("bland")), false);
     assert.equal(instructions.checks!.find((c) => c.code === "number_reaches_this_business")?.status, "ok");
-
-    const ask = async (to: string) =>
-      ((await (await blandConfig(new NextRequest(`http://localhost/api/bland/config?to=${encodeURIComponent(to)}&call_id=call-sim-${to.slice(-4)}`, { headers: { authorization: `Bearer ${env.BLAND_TOOL_SECRET}` } }))).json()) as { config: Record<string, string> }).config;
-    const mine = await ask("+14385550100");
-    const theirs = await ask("+14385550101");
-    assert.equal(mine.business_name, BUSINESS);
-    assert.equal(mine.language, "fr");
-    assert.equal(mine.greeting, instructions.expected!.greeting);
-    assert.equal(theirs.business_name, "Beta Toiture");
-    assert.equal(theirs.language, "en");
-    assert.notEqual(theirs.greeting, mine.greeting);
   });
 
   it("a number that points at another business is reported, not offered as a working test line", async () => {
