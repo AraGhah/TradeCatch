@@ -17,5 +17,6 @@
 !tradecatch_api.py
 !transfer.py
 !tuning.py
+!vad_settings.py
 !voice.py
 !warm_transfer.py
