@@ -1,5 +1,12 @@
 import type { MonitorStatus, ReliabilityService } from "@/product/reliability/service";
 import {
+  diagnoseIncident,
+  serviceVerification,
+  type Diagnosis,
+  type IncidentScope,
+  type ServiceVerification,
+} from "@/product/reliability/diagnosis";
+import {
   DISPLAY_PRIORITY_RANK,
   displayPriority,
   type AlertDelivery,
@@ -24,25 +31,32 @@ export type IntegrationConfig = {
   /** Whether the credentials this integration needs are present. Never the credentials. */
   configured: boolean;
   detail: string;
+  /**
+   * Removed from TradeCatch: listed only while its old secrets are still set,
+   * so the owner knows they can be deleted. Never counts as a dependency.
+   */
+  deprecated?: boolean;
 };
+
+/** An incident with the rule-based explanation the console shows beside it. */
+export type DiagnosedIncident = Incident & { diagnosis: Diagnosis };
+/** A service reading plus what it actually proves (verified, failing, unconfigured...). */
+export type VerifiedService = ServiceHealth & { verification: ServiceVerification };
 
 type EnvLike = Record<string, string | undefined>;
 
 /** Presence checks only: a boolean per integration, never a value. */
 export function integrationConfig(env: EnvLike = process.env): IntegrationConfig[] {
   const has = (name: string) => Boolean(env[name]?.trim());
-  const bland =
+  // Bland AI was removed on 2026-12-01 (calls and texts stay on TradeCatch's own
+  // receptionist since 2026-11-26). Old secrets are reported so they get deleted.
+  const blandLeftovers =
     has("BLAND_ROUTES_JSON") || has("BLAND_API_KEY") || has("BLAND_WEBHOOK_SECRET");
-  return [
+  const integrations: IntegrationConfig[] = [
     {
       key: "twilio",
       configured: has("TWILIO_ACCOUNT_SID") && has("TWILIO_AUTH_TOKEN"),
       detail: "Voice and SMS provider credentials",
-    },
-    {
-      key: "bland",
-      configured: bland,
-      detail: "Bland AI voice receptionist routing and webhook secret",
     },
     {
       key: "stripe",
@@ -66,6 +80,15 @@ export function integrationConfig(env: EnvLike = process.env): IntegrationConfig
         "Worker/API errors shown here are the 5xx responses and failures this app recorded itself. Cloudflare's own analytics are not connected.",
     },
   ];
+  if (blandLeftovers)
+    integrations.push({
+      key: "bland",
+      configured: false,
+      deprecated: true,
+      detail:
+        "Bland AI is no longer used. Its secrets (BLAND_ROUTES_JSON, BLAND_API_KEY, BLAND_WEBHOOK_SECRET) are still set and can be deleted.",
+    });
+  return integrations;
 }
 
 /** The parts of the platform an administrator asks about first. */
@@ -231,7 +254,7 @@ export type SystemHealth = {
   generatedAt: string;
   overall: "healthy" | "degraded" | "unavailable";
   database: { state: string; status: string; detail: string | null };
-  services: ServiceHealth[];
+  services: VerifiedService[];
   integrations: IntegrationConfig[];
   /** Per-area status: website, API, receptionist, SMS, Stripe, database, calendar, automations. */
   areas: AreaStatus[];
@@ -266,11 +289,13 @@ export type SystemHealth = {
   webhookFailures: SystemError[];
   failedOperations: FailedOperation[];
   /** Active (open or acknowledged) incidents, Critical first, then High, Warning, Low. */
-  incidents: Incident[];
+  incidents: DiagnosedIncident[];
   /** Most recently resolved first. Kept, never deleted. */
-  resolvedIncidents: Incident[];
+  resolvedIncidents: DiagnosedIncident[];
   /** Remaining active incidents per priority, and how many are resolved. */
   incidentCounts: IncidentCounts;
+  /** Active incidents that affect every business vs. one business. */
+  incidentScopes: Record<IncidentScope, number>;
   jobs: { pending: number; failed: number; dead: number; resolved: number };
   /** Counts over the filtered set, for the summary tiles. */
   totals: { openErrors: number; webhookFailures: number; failedOperations: number; openIncidents: number };
@@ -325,6 +350,14 @@ export async function loadSystemHealth(
     .sort((a, b) => (b.resolvedAt ?? b.createdAt).localeCompare(a.resolvedAt ?? a.createdAt));
   const incidentCounts: IncidentCounts = { critical: 0, high: 0, warning: 0, low: 0, resolved: resolvedIncidents.length };
   for (const incident of incidents) incidentCounts[displayPriority(incident)] += 1;
+  // Twins are looked up across everything, so a filtered view still recognises a duplicate.
+  const diagnose = (incident: Incident): DiagnosedIncident => ({
+    ...incident,
+    diagnosis: diagnoseIncident(incident, platformIncidents),
+  });
+  const activeDiagnosed = incidents.slice(0, 200).map(diagnose);
+  const incidentScopes: Record<IncidentScope, number> = { platform: 0, business: 0 };
+  for (const incident of incidents) incidentScopes[incident.organizationId ? "business" : "platform"] += 1;
 
   const failedOperations = operations
     .filter((o) => !filter.organizationId || o.organizationId === filter.organizationId)
@@ -350,7 +383,10 @@ export async function loadSystemHealth(
       status: database?.status ?? "unknown",
       detail: database?.detail ?? null,
     },
-    services: overview.services,
+    services: overview.services.map((service) => ({
+      ...service,
+      verification: serviceVerification(service),
+    })),
     integrations: integrationConfig(env),
     areas: deriveAreas({
       incidents: platformIncidents,
@@ -373,9 +409,10 @@ export async function loadSystemHealth(
     errors: errors.slice(0, 100),
     webhookFailures: webhookFailures.slice(0, 50),
     failedOperations: failedOperations.slice(0, 100),
-    incidents: incidents.slice(0, 200),
-    resolvedIncidents: resolvedIncidents.slice(0, 50),
+    incidents: activeDiagnosed,
+    resolvedIncidents: resolvedIncidents.slice(0, 50).map(diagnose),
     incidentCounts,
+    incidentScopes,
     jobs,
     totals: {
       openErrors: errors.filter((e) => e.status !== "resolved").length,
@@ -384,4 +421,30 @@ export async function loadSystemHealth(
       openIncidents: incidents.filter((i) => i.status !== "resolved").length,
     },
   };
+}
+
+/**
+ * A short fingerprint of what the System Health console shows, for cheap
+ * change detection. Taranis AI pushes "content-free hints" (something changed,
+ * re-read through the authenticated API) instead of data; a Worker cannot hold
+ * a socket open for that, so the console polls this instead. It costs one
+ * incident read and one meta read, and never runs the provider checks that a
+ * full /api/admin/health request runs (Twilio, Stripe, the LLM: about 8 s in
+ * production on 2026-12-01).
+ *
+ * The monitor's heartbeat is left out on purpose (it moves every minute);
+ * only its state (never / stale / running) counts.
+ */
+export function healthRevision(incidents: readonly Incident[], monitorState: string): string {
+  const parts = incidents
+    .map((i) =>
+      [i.id, i.status, i.priority ?? i.severity, i.occurrenceCount ?? 0, i.lastSeenAt ?? "", i.acknowledgedAt ?? "", i.resolvedAt ?? ""].join("|"),
+    )
+    .sort();
+  let hash = 0x811c9dc5;
+  for (const char of `${monitorState};${parts.join(";")}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
 }
