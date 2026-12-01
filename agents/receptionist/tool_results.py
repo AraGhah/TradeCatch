@@ -75,9 +75,15 @@ def format_availability(result: Mapping[str, Any] | None, offers: list[Offer]) -
 
 
 def format_booking(
-    result: Mapping[str, Any] | None, offers_after: list[Offer]
+    result: Mapping[str, Any] | None,
+    offers_after: list[Offer],
+    address_missing: list[str] | None = None,
 ) -> str:
-    """`result` is the `booking` object from the endpoint, or None if it failed."""
+    """`result` is the `booking` object from the endpoint, or None if it failed.
+
+    `address_missing`: the address parts still needed, when part of it is already known,
+    so the caller is asked only for those.
+    """
     if result is None:
         return (
             "The booking system did not respond. The appointment is unconfirmed. "
@@ -106,11 +112,28 @@ def format_booking(
         missing = [
             MISSING_LABELS.get(str(m), str(m)) for m in result.get("missing") or []
         ]
+        address = result.get("address")
+        if isinstance(address, Mapping) and address.get("missing"):
+            # The server's own address check (strict booking) says which part is missing.
+            address_missing = [str(p).replace("_", " ") for p in address["missing"]]
+        if address_missing:
+            missing = [
+                ("only " + " and ".join(address_missing) + " of the address")
+                if m == MISSING_LABELS["service address"]
+                else m
+                for m in missing
+            ]
         return (
-            "Cannot book yet because these details are missing: "
+            "NOT booked: still missing "
             + ", ".join(missing)
-            + ". Ask the caller for them, one question at a time, call record_details "
-            "with each answer, then call book_appointment again."
+            + ". If the caller already told you any of it, save it with record_details now "
+            "WITHOUT asking again. Otherwise ask only for what is missing (they may give "
+            "several details at once), save it, then call book_appointment again."
+        )
+    if status == "details_conflict":
+        return (
+            "NOT booked: what you sent disagrees with what the caller already confirmed. "
+            "Check the detail with the caller, save it with record_details, then book again."
         )
     return (
         "The appointment could not be booked online and is NOT booked. "
