@@ -307,6 +307,7 @@ class FlowCase(unittest.IsolatedAsyncioTestCase):
         )
         self.agent.fake_session = FakeSession()
         self.agent._ctx = self.job
+        self.agent.quiet_grace = 0
         self.session = self.agent.fake_session
         return self.agent
 
@@ -1020,13 +1021,20 @@ class SilenceTests(FlowCase):
 
 
 class BookingTests(FlowCase):
-    def give_details(self):
+    def give_details(self, confirm=True):
         self.call.update(
             caller_name="Marie Tremblay",
             callback_number="514 555 0199",
             address="12 rue des Pins, Laval",
             reason="peinture de cuisine",
         )
+        if confirm:
+            # The receptionist read the address back and the caller agreed.
+            self.call.add_turn("agent", "Donc au 12, rue des Pins, à Laval, c'est bien ça?")
+            self.call.add_turn("caller", "Oui, c'est ça.")
+
+    async def book(self, option=1):
+        return await self.agent.book_appointment(None, option, True)
 
     async def test_availability_returns_only_real_times_and_remembers_them(self):
         self.give_details()
@@ -1039,7 +1047,7 @@ class BookingTests(FlowCase):
         self.assertEqual(body["from"], "+15145550142")
         self.assertEqual(body["language"], "fr")
         self.assertEqual(body["preferredTime"], "mardi matin")
-        self.assertEqual(body["serviceAddress"], "12 rue des Pins, Laval")
+        self.assertEqual(body["serviceAddress"], "12 rue des Pins, Laval, QC")
         self.assertEqual(self.call.offer(2).label, "mardi à 13 h 30")
 
     async def test_no_openings_is_never_turned_into_a_made_up_time(self):
@@ -1064,7 +1072,7 @@ class BookingTests(FlowCase):
     async def test_confirmed_booking_is_recorded_and_allows_saying_booked(self):
         self.give_details()
         await self.agent.check_availability(None)
-        text = await self.agent.book_appointment(None, 1)
+        text = await self.book(1)
         self.assertTrue(text.startswith("BOOKED."))
         body = self.client.book_calls[0]
         self.assertEqual(body["startAt"], OFFERS[0]["startAt"])
@@ -1078,25 +1086,25 @@ class BookingTests(FlowCase):
     async def test_a_second_booking_attempt_is_refused(self):
         self.give_details()
         await self.agent.check_availability(None)
-        await self.agent.book_appointment(None, 1)
-        again = await self.agent.book_appointment(None, 2)
+        await self.book(1)
+        again = await self.book(2)
         self.assertIn("Already booked", again)
         self.assertEqual(len(self.client.book_calls), 1)
 
     async def test_the_model_cannot_book_a_time_that_was_never_offered(self):
         self.give_details()
         await self.agent.check_availability(None)
-        self.assertIn("not in the list", await self.agent.book_appointment(None, 7))
-        self.assertIn("not in the list", await self.agent.book_appointment(None, 0))
+        self.assertIn("not in the list", await self.book(7))
+        self.assertIn("not in the list", await self.book(0))
         self.assertEqual(self.client.book_calls, [])
 
     async def test_booking_without_offers_is_refused(self):
         self.give_details()
-        self.assertIn("not in the list", await self.agent.book_appointment(None, 1))
+        self.assertIn("not in the list", await self.book(1))
 
     async def test_missing_details_are_asked_for_without_calling_the_server(self):
         await self.agent.check_availability(None)
-        text = await self.agent.book_appointment(None, 1)
+        text = await self.book(1)
         self.assertIn("missing", text)
         self.assertIn("the caller's name", text)
         self.assertEqual(self.client.book_calls, [])
@@ -1110,7 +1118,7 @@ class BookingTests(FlowCase):
             "timezone": "America/Toronto",
             "offers": [{"startAt": "2026-11-04T15:00:00Z", "label": "mercredi à 10 h"}],
         }
-        text = await self.agent.book_appointment(None, 1)
+        text = await self.book(1)
         self.assertIn("NOT booked", text)
         self.assertIn("1. mercredi à 10 h", text)
         self.assertFalse(self.call.booked)
@@ -1122,7 +1130,7 @@ class BookingTests(FlowCase):
         self.give_details()
         await self.agent.check_availability(None)
         self.client.book_result = None
-        text = await self.agent.book_appointment(None, 1)
+        text = await self.book(1)
         self.assertIn("unconfirmed", text)
         self.assertNotIn("BOOKED", text)
         self.assertFalse(self.call.booked)
@@ -1178,7 +1186,7 @@ class ExistingAppointmentTests(FlowCase):
         self.assertEqual(body["callerName"], "Hélène Tremblay")
         self.assertNotIn("serviceAddress", body)
 
-        refused = await self.agent.book_appointment(None, 1)
+        refused = await self.agent.book_appointment(None, 1, True)
         self.assertIn("for moving an existing appointment", refused)
         self.assertEqual(self.client.book_calls, [])
 
@@ -1279,15 +1287,18 @@ class CallerTextTests(FlowCase):
 
 class RecordDetailsTests(FlowCase):
     async def test_details_are_saved_silently_and_validated(self):
-        self.assertEqual(
-            await self.agent.record_details(None, caller_name="Marie", callback_number="514-555-0199"),
-            "Saved.",
+        text = await self.agent.record_details(
+            None, caller_name="Marie", callback_number="514-555-0199"
         )
+        self.assertTrue(text.startswith("Saved. On file"))
+        self.assertIn("name: Marie", text)
+        self.assertIn("callback number: 514 555 0199", text)
         self.assertEqual(self.call.slots["callbackE164"], "+15145550199")
 
     async def test_a_misheard_number_is_sent_back_for_a_repeat(self):
         text = await self.agent.record_details(None, callback_number="555-019")
-        self.assertIn("repeat it slowly", text)
+        self.assertIn("NOT saved", text)
+        self.assertIn("repeat only the number, slowly", text)
         self.assertNotIn("callbackE164", self.call.slots)
 
     async def test_the_callers_own_number_can_be_reused(self):
@@ -1322,7 +1333,9 @@ class RecordDetailsTests(FlowCase):
             reason="Le chauffe-eau de la cave fuit depuis hier.",
             preferred_time="jeudi matin",
         )
-        self.assertEqual(text, "Saved.")
+        self.assertNotIn("Still to ask", text)
+        # The address is complete but not read back yet: that is the one thing left.
+        self.assertIn('read the address back once, naturally, as: "12, rue des Pins, à Laval"', text)
 
 
 class EndCallChecksTests(FlowCase):
@@ -1632,7 +1645,8 @@ class WarmTransferFlowTests(FlowCase):
         await self.agent.transfer_call(ctx_for(self.session), "emergency")
         made = FakeScreened.made[0]
         self.assertEqual(made.facts["callerName"], "Marie Tremblay")
-        self.assertEqual(made.facts["serviceAddress"], "12 rue Saint-Denis")
+        # No city yet: the contractor hears what is known, marked incomplete.
+        self.assertEqual(made.facts["serviceAddress"], "12 rue Saint-Denis (adresse incomplète)")
         self.assertEqual(made.caller_id, "+14385550100")
         self.assertEqual(made.business_name, "")  # the test config carries no business name
         self.assertTrue(made.emergency)
