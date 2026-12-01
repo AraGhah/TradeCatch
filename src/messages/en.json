@@ -3779,7 +3779,6 @@
       "noNumber": "No number is set up for this business yet. Add one in Phone settings.",
       "numberVia": {
         "tradecatch": "TradeCatch number",
-        "bland": "Direct line to the Bland voice agent",
         "carrier_forwarding": "Your business line (your carrier forwards it to TradeCatch)"
       },
       "routingNow": {
@@ -3820,9 +3819,7 @@
           "number_assigned": "A phone number is assigned",
           "number_reaches_this_business": "Each number reaches this business and no other",
           "number_routed_to_tradecatch": "The number is routed to TradeCatch",
-          "answering_now": "The receptionist answers calls right now",
-          "bland_route": "A Bland line is routed to this business",
-          "bland_secrets": "Bland secrets are configured on the server"
+          "answering_now": "The receptionist answers calls right now"
         },
         "status": {
           "ok": "OK",
