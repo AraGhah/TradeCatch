@@ -30,6 +30,10 @@ REPORT_ATTEMPTS = 3
 CONFIG_ATTEMPTS = 2
 BOOK_ATTEMPTS = 2
 RETRY_PAUSE_SECONDS = 1.0
+# The longest a caller waits in silence on one booking-type tool, retries included.
+LIVE_TOOL_BUDGET_SECONDS = 10.0
+# A retry needs at least this long to be worth making.
+MIN_RETRY_SECONDS = 3.0
 
 
 def _seconds(name: str, default: float) -> float:
@@ -109,10 +113,25 @@ class TradeCatchClient:
         *,
         timeout: float,
         attempts: int,
+        budget: float | None = None,
     ) -> dict[str, Any] | None:
-        """POST with retries on network errors and 5xx. A 4xx is final."""
+        """POST with retries on network errors and 5xx. A 4xx is final.
+
+        `budget`: the most the caller may wait in total, retries included. A retry only
+        starts when enough of it is left for a real attempt, so a slow server costs the
+        caller one timeout, never two back to back.
+        """
+        loop = asyncio.get_running_loop()
+        started = loop.time()
         for attempt in range(1, attempts + 1):
-            answer = await self._request("POST", path, timeout=timeout, json=body)
+            limit = timeout
+            if budget is not None:
+                left = budget - (loop.time() - started)
+                if attempt > 1 and left < MIN_RETRY_SECONDS:
+                    logger.warning("%s: no time left for a retry", path)
+                    return None
+                limit = max(1.0, min(timeout, left))
+            answer = await self._request("POST", path, timeout=limit, json=body)
             if answer is not None:
                 status, data = answer
                 if status == 200 and data.get("ok") is True:
@@ -183,6 +202,7 @@ class TradeCatchClient:
             body,
             timeout=_seconds("AGENT_BOOK_TIMEOUT_SECONDS", BOOK_TIMEOUT_SECONDS),
             attempts=BOOK_ATTEMPTS,
+            budget=LIVE_TOOL_BUDGET_SECONDS,
         )
         result = data.get("booking") if data else None
         return result if isinstance(result, dict) else None
@@ -197,6 +217,7 @@ class TradeCatchClient:
             body,
             timeout=_seconds("AGENT_BOOK_TIMEOUT_SECONDS", BOOK_TIMEOUT_SECONDS),
             attempts=BOOK_ATTEMPTS,
+            budget=LIVE_TOOL_BUDGET_SECONDS,
         )
         result = data.get("result") if data else None
         return result if isinstance(result, dict) else None
