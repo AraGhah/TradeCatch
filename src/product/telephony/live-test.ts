@@ -3,7 +3,7 @@
  *
  * A simulation runs the real receptionist engine against the business's saved
  * configuration, on an in-memory store and a virtual clock. Nothing in this
- * module can reach a carrier or a voice provider: it imports no Twilio, Bland
+ * module can reach a carrier or a voice provider: it imports no Twilio
  * or LiveKit client, uses no network, and the engine it builds has no SMS,
  * notification or CRM hooks. Every event it produces is labelled as a
  * simulation.
