@@ -92,6 +92,7 @@ from transfer import (
     transfer_settings,
     with_business_ring_time,
 )
+from vad_settings import describe as describe_vad, vad_load_options
 from tuning import (
     cascade_turn_handling,
     delegation_options,
@@ -1992,7 +1993,10 @@ def prewarm(proc: Any) -> None:
     try:
         from livekit.plugins import silero
 
-        proc.userdata["vad"] = silero.VAD.load()
+        # LiveKit's defaults unless AGENT_VAD_* is set (see vad_settings.py).
+        vad_options = vad_load_options(os.environ)
+        proc.userdata["vad"] = silero.VAD.load(**vad_options)
+        logger.info(describe_vad(vad_options))
     except Exception:
         logger.warning("voice-activity model not preloaded; cloned voice unavailable", exc_info=True)
 
