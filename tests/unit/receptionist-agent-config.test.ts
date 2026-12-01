@@ -198,16 +198,21 @@ describe("agent config", () => {
     it("makes the receptionist ask for the problem, the full address and the appointment before she wraps up", () => {
       const { instructions } = buildAgentConfig(config(), OPEN);
       assert.match(instructions, /# TAKING A REQUEST/);
-      assert.match(instructions, /ask for each of these, one question at a time/);
+      assert.match(instructions, /Ask one question at a time, but callers often give several answers at once/);
+      assert.match(instructions, /never ask again for something they already said or that is on file/);
       // The problem: a clear description, not a word.
       assert.match(instructions, /described clearly: what is wrong or what is wanted, where in the home, since when/);
       assert.match(instructions, /Save it as reason, in your own words/);
       // The address: a city alone is not enough.
-      assert.match(instructions, /number, street and city\. A city or neighbourhood alone is not enough/);
+      assert.match(instructions, /civic number, street, apartment if any, and city .*A city or neighbourhood alone is not enough/);
+      // Nothing invented, only the unclear part asked again, then one read-back.
+      assert.match(instructions, /never invent, guess or complete a part they did not say/);
+      assert.match(instructions, /If only one part is unclear, ask for that part only/);
+      assert.match(instructions, /read it back once, naturally/);
       // The appointment is always asked for, and never called booked without a calendar.
       assert.match(instructions, /Always ask, even if they did not mention one: which day and time of day suit them, saved as preferred_time/);
       assert.match(instructions, /never say it is booked/);
-      assert.match(instructions, /Read back the problem, the address and the time/);
+      assert.match(instructions, /sum up once, in one or two natural sentences: the name, the address, the problem and the time/);
     });
 
     it("offers the appointment through the booking tools when phone booking is on", () => {
