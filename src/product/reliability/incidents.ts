@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { createId } from "@/lib/id";
 import { isWebsiteFingerprint, WEBSITE_FINGERPRINT, websiteRecovered } from "./rules";
+import { legacyTwin } from "./diagnosis";
 
 /** How far back the website's recovery evidence is read (well past any rule). */
 const RECOVERY_LOOKBACK_MS = 30 * 60_000;
@@ -142,6 +143,43 @@ export function createIncidentEngine(deps: IncidentEngineDeps) {
     return true;
   }
 
+  /**
+   * Incidents from the monitor that predates fingerprints have no quiet period,
+   * so nothing ever closes them: on 2026-12-01 production still showed seven,
+   * each a second copy of a check the fingerprinted engine tracks. One is
+   * closed only after its fingerprinted twin recovered on its own, i.e. after
+   * the sustained-recovery rule passed, and later than the legacy row was
+   * opened. While the twin is active the legacy row stays (and is shown as a
+   * duplicate). No recovery email: the twin already sent it.
+   */
+  async function supersedeLegacy(at: string): Promise<Incident[]> {
+    const all = await store.listIncidents();
+    const closed: Incident[] = [];
+    for (const legacy of all) {
+      if (legacy.fingerprint || legacy.status === "resolved") continue;
+      const twin = legacyTwin(legacy, all);
+      if (
+        !twin ||
+        twin.status !== "resolved" ||
+        twin.resolvedBy !== "auto" ||
+        !twin.resolvedAt ||
+        twin.resolvedAt < legacy.createdAt
+      )
+        continue;
+      const incident = await store.resolveIncident(legacy.id, { at, by: "auto" });
+      if (!incident) continue;
+      closed.push(incident);
+      await store.addIncidentEvent({
+        incidentId: legacy.id,
+        kind: "resolved",
+        detail: `Superseded by ${twin.id}, which tracks the same check and recovered on its own.`,
+        actor: "auto",
+        at,
+      });
+    }
+    return closed;
+  }
+
   return {
     /** Records that a condition is present right now. Safe to call every minute. */
     async report(input: IncidentReport): Promise<ReportOutcome> {
@@ -270,10 +308,11 @@ export function createIncidentEngine(deps: IncidentEngineDeps) {
      * runs from both the per-minute monitor and the 15-minute health tick, so
      * the rule lives here rather than in either caller.
      */
-    async sweepRecovered(): Promise<Incident[]> {
+    async sweepRecovered(options: { legacy?: boolean } = {}): Promise<Incident[]> {
       const now = deps.now();
       const at = now.toISOString();
       const resolved: Incident[] = [];
+      if (options.legacy) resolved.push(...(await supersedeLegacy(at)));
       let probes: Awaited<ReturnType<ReliabilityStore["listProbes"]>> | undefined;
       for (const candidate of await store.listRecoverableIncidents(at)) {
         let detail = "Condition cleared.";

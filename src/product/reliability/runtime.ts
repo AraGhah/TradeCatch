@@ -1,4 +1,6 @@
 import { isE2eHarness } from "@/lib/config";
+import { fetchWithoutRedirect } from "@/lib/no-redirect-fetch";
+import { schemaGapDetail } from "./diagnosis";
 import { providerProbes } from "./probes";
 import { scheduledJobFailures } from "./job-health";
 import { databaseFailureCode, getPgPool } from "@/lib/postgres-pool";
@@ -147,8 +149,13 @@ export async function probe(): Promise<Probe[]> {
     } catch (error) {
       calendar.status = "degraded";
       // The SQLSTATE says why: 42P01/42703 mean the Google Calendar tables or
-      // columns are not in this database (scheduling schema not applied).
-      calendar.detail = `Calendar check unavailable (${databaseFailureCode(error)})`;
+      // columns are not in this database. In production since 2026-11-22 this
+      // was 42703 on tc_calendar_sync_state.last_error, which only migration
+      // 062_scheduling_google_sync creates; name it so nobody chases an outage.
+      const sqlstate = databaseFailureCode(error);
+      calendar.detail =
+        schemaGapDetail("google_calendar", sqlstate) ??
+        `Calendar check unavailable (${sqlstate})`;
     }
     try {
       const r = await pool.query(`SELECT
@@ -182,10 +189,9 @@ export async function probe(): Promise<Probe[]> {
         );
         const sid = r.rows[0]?.provider_sid;
         if (/^SM[a-f0-9]{32}$/i.test(sid || "")) {
-          const response = await fetch(
+          const response = await fetchWithoutRedirect(
             `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages/${sid}.json`,
             {
-              redirect: "error",
               signal: AbortSignal.timeout(4000),
               headers: {
                 authorization: `Basic ${Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString("base64")}`,
