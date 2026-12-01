@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fetchWithoutRedirect } from "@/lib/no-redirect-fetch";
 
 /**
  * Thin, typed client for the parts of Cal.com API v2 TradeCatch uses.
@@ -108,7 +109,11 @@ async function call(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;
   try {
-    response = await (auth.fetchImpl ?? ((i, init) => fetch(i, init)))(
+    // A redirect is refused (RedirectRefusedError) and lands in the catch below,
+    // exactly as `redirect: "error"` did on Node; the Workers runtime rejects
+    // that value, so every Cal.com call there used to fail before sending.
+    const fetchImpl = auth.fetchImpl;
+    response = await fetchWithoutRedirect(
       url.toString(),
       {
         method: options.method,
@@ -116,9 +121,9 @@ async function call(
         body:
           options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: AbortSignal.timeout(options.timeoutMs),
-        redirect: "error",
         cache: "no-store",
       },
+      fetchImpl ? (input, init) => fetchImpl(String(input), init ?? {}) : undefined,
     );
   } catch {
     return { ok: false, kind: "ambiguous", code: "network_error" };

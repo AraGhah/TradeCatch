@@ -103,8 +103,20 @@ describe("Cal.com credentials and environment", () => {
     for (const { url, init } of seen) {
       assert.ok(!url.includes(CALCOM_KEY));
       assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${CALCOM_KEY}`);
-      assert.equal(init.redirect, "error", "a redirect would carry the key elsewhere");
+      // "manual", never "error": the Workers runtime throws on "error", which made
+      // every Cal.com call fail in production. The redirect itself is refused below.
+      assert.equal(init.redirect, "manual", "a redirect would carry the key elsewhere");
     }
+    const followed: string[] = [];
+    const redirected = await getMe({
+      apiKey: CALCOM_KEY,
+      fetchImpl: async (url) => {
+        followed.push(url);
+        return new Response(null, { status: 302, headers: { location: "https://elsewhere.test/steal" } });
+      },
+    });
+    assert.deepEqual(redirected.ok ? "ok" : `${redirected.kind}:${"code" in redirected ? redirected.code : ""}`, "ambiguous:network_error");
+    assert.equal(followed.length, 1, "the redirect target is never requested with the key");
   });
 
   it("seals the key so it can only be opened with this deployment's secret", () => {
