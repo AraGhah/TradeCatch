@@ -531,6 +531,8 @@ export function createAgentCallService(deps: AgentCallDeps) {
          * province) instead of any non-empty text. The Bland agent uses it.
          */
         strictAddress?: boolean;
+        /** The work to do: kept on the call with the booking. */
+        issue?: string;
       },
     ): Promise<AgentBooking> {
       if (!bookingEnabled(config)) {
@@ -602,11 +604,12 @@ export function createAgentCallService(deps: AgentCallDeps) {
 
       if (reserved?.status === "confirmed") {
         const label = spokenSlotLabel(reserved.startAt, timezone, input.language);
+        const issue = clip(input.issue);
         await mutate(session.id, (s) => ({
           ...s,
           intent: "appointment",
           outcome: "appointment_booked",
-          slots: { ...s.slots, ...slots },
+          slots: { ...s.slots, ...(issue && !s.slots.issue ? { issue } : {}), ...slots },
           // The appointment now holds these details: the call record must agree with it.
           confirmedFields: [...DETAIL_FIELDS],
           booking: {

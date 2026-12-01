@@ -274,6 +274,42 @@ describe("voice agent — booking", () => {
     assert.equal(session.slots.callerName, "Marie Tremblay");
   });
 
+  it("accepts the LiveKit agent's checked address as is and keeps the problem with the booking", async () => {
+    const { scheduler, calls } = fakeScheduler();
+    const { service, store, config } = setup({ scheduler });
+    // Exactly what agents/receptionist/address.py formats for a confirmed address.
+    const formatted = "1230 rue Saint-Denis, #4, Montréal, QC H2X 1Y4";
+    const result = await service.book(config, {
+      ...base,
+      callerName: "Marie Tremblay",
+      callbackE164: CALLER,
+      serviceAddress: formatted,
+      strictAddress: true,
+      issue: "Le chauffe-eau du sous-sol fuit depuis ce matin.",
+      startAt: "2026-10-22T13:00:00Z",
+    });
+    assert.equal(result.status, "confirmed");
+    assert.equal(calls.reserve[0]!.serviceAddress, formatted);
+    const session = (await store.getSessionByCallSid("lk_call-abc123"))!;
+    assert.equal(session.slots.issue, "Le chauffe-eau du sous-sol fuit depuis ce matin.");
+  });
+
+  it("refuses to book an incomplete address in strict mode and says which part is missing", async () => {
+    const { scheduler, calls } = fakeScheduler();
+    const { service, config } = setup({ scheduler });
+    const result = await service.book(config, {
+      ...base,
+      callerName: "Marie Tremblay",
+      callbackE164: CALLER,
+      serviceAddress: "rue Saint-Denis, Montréal",
+      strictAddress: true,
+      startAt: "2026-10-22T13:00:00Z",
+    });
+    assert.equal(result.status, "missing_details");
+    assert.ok(result.status === "missing_details" && result.address?.missing?.includes("street_number"));
+    assert.equal(calls.reserve.length, 0);
+  });
+
   it("asks for missing details without touching the calendar", async () => {
     const { scheduler, calls } = fakeScheduler();
     const { service, config } = setup({ scheduler });
@@ -571,6 +607,15 @@ describe("voice agent — report schema", () => {
       answerConfirmed: false,
       mechanism: "blind",
     });
+  });
+
+  it("lets the LiveKit agent ask for a strict address check on booking, and an older agent omit it", async () => {
+    const { bookSchema } = await import("../../src/product/receptionist/agent-api");
+    const booking = { ...body, startAt: "2026-10-22T13:00:00Z" };
+    const strict = bookSchema.parse({ ...booking, strictAddress: true, issue: "Fuite" });
+    assert.equal(strict.strictAddress, true);
+    assert.equal(strict.issue, "Fuite");
+    assert.equal(bookSchema.parse(booking).strictAddress, undefined);
   });
 
   it("still accepts an older agent's report, and refuses an unknown mechanism", async () => {
