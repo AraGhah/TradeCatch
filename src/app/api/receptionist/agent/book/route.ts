@@ -27,6 +27,8 @@ export async function POST(request: NextRequest) {
         callerName: body.callerName,
         callbackE164: body.callbackE164,
         serviceAddress: body.serviceAddress,
+        strictAddress: body.strictAddress === true,
+        issue: body.issue,
       }),
     }),
   );
