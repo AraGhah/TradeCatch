@@ -1,0 +1,9 @@
+# FR: drain bouché; the caller answers just as the 8 s check-in starts; full booking.
+Bonjour, Jean Gagnon. Mon drain de cuisine est bouché depuis hier, l'eau descend plus pantoute.
+WAIT 7.6
+Euh, c'est au quarante-deux cinquante, boulevard Saint-Laurent, à Montréal.
+Oui, c'est ça.
+Le plus tôt possible, idéalement mardi matin.
+Oui, vous pouvez me rappeler au numéro d'où j'appelle.
+Neuf heures, c'est parfait.
+Oui, tout est correct.
