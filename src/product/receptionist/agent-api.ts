@@ -97,6 +97,13 @@ export const bookSchema = agentBaseSchema.extend({
   callerName: short(80),
   callbackE164: short(20),
   serviceAddress: short(300),
+  /**
+   * Re-check the address server-side and refuse an incomplete one. The LiveKit
+   * agent sends it with every booking; older agents omit it (any text is kept).
+   */
+  strictAddress: z.boolean().optional(),
+  /** What the work is, so the booked call record carries it even without a report. */
+  issue: short(600),
 });
 
 const slotsSchema = z
