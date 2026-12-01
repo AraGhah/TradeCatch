@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from urllib.parse import quote
 from typing import Any, Mapping
 
 from persona import name_gender, receptionist_name
@@ -208,3 +209,48 @@ def cascade_settings(env: Mapping[str, str]) -> CascadeSettings:
         llm=_descriptor(env, "AGENT_CUSTOM_VOICE_LLM", DEFAULT_LLM),
         fallback_tts=_descriptor(env, "AGENT_FALLBACK_TTS", DEFAULT_FALLBACK_TTS),
     )
+
+
+# Speech-to-text, cloned-voice pipeline. "multi" (code-switching) is needed only until
+# the caller's language is known; a monolingual model hears Québec French addresses and
+# numbers markedly better, so the language is pinned as soon as the call decides it.
+STT_LANGUAGES = {"fr": "fr-CA", "en": "en"}
+# Deepgram keyterm prompting, through LiveKit Inference. Measured 2026-12-01: the session
+# opens with 55 of these terms (about 1.26 KB once URL-encoded) and is refused with 60
+# (about 1.38 KB: "Provider deepgram error (status 400): websocket: bad handshake"), at
+# connect time, when nothing can fall back. Stay well inside that.
+MAX_KEYTERMS = 40
+MAX_KEYTERM_QUERY_BYTES = 900
+
+
+def stt_language(language: str) -> str:
+    return STT_LANGUAGES.get(language, language)
+
+
+def stt_extra(env: Mapping[str, str], terms: list[str]) -> dict:
+    """extra_kwargs for the Deepgram speech-to-text: spoken numbers as digits (civic
+    numbers, phone numbers, postal codes) and a bias toward the street and city names
+    callers actually say. AGENT_STT_KEYTERMS=off drops the bias."""
+    extra: dict = {"numerals": True}
+    if _flag_off(env, "AGENT_STT_KEYTERMS"):
+        return extra
+    chosen: list[str] = []
+    used = 0
+    for term in terms:
+        term = term.strip()
+        if not term or term in chosen:
+            continue
+        # Each term travels as "&keyterm=<url-encoded term>" in the connection URL.
+        size = len("&keyterm=") + len(quote(term, safe=""))
+        if len(chosen) >= MAX_KEYTERMS or used + size > MAX_KEYTERM_QUERY_BYTES:
+            break
+        chosen.append(term)
+        used += size
+    if chosen:
+        extra["keyterm"] = chosen
+    return extra
+
+
+def pin_stt_enabled(env: Mapping[str, str]) -> bool:
+    """AGENT_STT_PIN_LANGUAGE=off keeps "multi" for the whole call."""
+    return not _flag_off(env, "AGENT_STT_PIN_LANGUAGE")
