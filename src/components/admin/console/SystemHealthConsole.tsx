@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { AreaState, SystemHealth } from "@/product/admin-console/health";
+import type { AreaState, SystemHealth, VerifiedService } from "@/product/admin-console/health";
+import { PRIORITY_LEVEL, type Diagnosis } from "@/product/reliability/diagnosis";
 import {
   DISPLAY_PRIORITIES,
   displayPriority,
@@ -9,7 +10,6 @@ import {
   type DisplayPriority,
   type FailedOperation,
   type Incident,
-  type ServiceHealth,
   type SystemError,
 } from "@/product/reliability/types";
 import { Link } from "@/i18n/navigation";
@@ -42,7 +42,101 @@ import {
 const en = {
   title: "System health",
   intro:
-    "Live readings from the platform: the website, API, voice receptionist, SMS, Stripe, database, calendar and automations, plus the incidents, errors, webhook failures and failed jobs TradeCatch has recorded. Refreshed every minute while this page is open.",
+    "Live readings from the platform: the website, API, voice receptionist, SMS, Stripe, database, calendar and automations, plus the incidents, errors, webhook failures and failed jobs TradeCatch has recorded. While this page is open it checks for changes every 15 seconds and reloads as soon as something changes.",
+  liveOn: "Live: checking for changes every 15 seconds.",
+  liveOff: "Live updates paused: the last change check failed. The page still reloads every 5 minutes.",
+  levels: { P0: "P0", P1: "P1", P2: "P2", P3: "P3" } as Record<string, string>,
+  scopes: { platform: "Platform-wide", business: "One business" } as Record<string, string>,
+  scopeCounts: "{platform} platform-wide · {business} business-specific",
+  verifications: {
+    confirmed: "Confirmed failure",
+    configuration: "Configuration problem",
+    monitoring_defect: "Monitoring defect",
+    unverified: "Unverified",
+    legacy: "Legacy record",
+  } as Record<string, string>,
+  serviceVerifications: {
+    verified: "Verified",
+    failing: "Failing",
+    check_failed: "Check could not run",
+    misconfigured: "Misconfigured",
+    unverified: "Unverified",
+    unconfigured: "Not configured",
+  } as Record<string, string>,
+  deprecated: "Deprecated (removed)",
+  rootCause: "Root cause",
+  actionsTitle: "Recommended actions",
+  nextStep: "Next step",
+  selfHealing: "Closes on its own once the checks pass again.",
+  needsChange: "Will not close on its own: someone has to make the change below.",
+  twinStatus: { active: "still active", resolved: "resolved" } as Record<string, string>,
+  migrationFromCheck: "<the id that --check reports missing>",
+  rules: {
+    check_runtime_error: {
+      cause: "The check itself failed with a {kind} before any request reached the provider, so it says nothing about the provider. Until 2026-12-01 every Twilio and Stripe check failed this way: the Worker rejects the fetch option redirect: \"error\".",
+      actions: [
+        "Deploy the release that contains src/lib/no-redirect-fetch.ts.",
+        "No provider change is needed; the incident closes after the checks pass for the quiet period.",
+        "If it appears after that release, the check has a new defect: find the {kind} in the Worker logs.",
+      ],
+    },
+    credentials_rejected: {
+      cause: "The provider refused the stored credentials (HTTP {http}).",
+      actions: ["Compare the key in the Worker secrets with the provider's live key.", "Rotate it if it was revoked, then wait for the next check."],
+    },
+    provider_server_error: {
+      cause: "The provider answered with a server error (HTTP {http}), which usually means an outage on their side.",
+      actions: ["Check the provider's status page.", "Nothing to change if they are down; the incident closes once checks pass."],
+    },
+    provider_timeout: {
+      cause: "The provider did not answer within 4 seconds.",
+      actions: ["Check the provider's status page.", "If it repeats while the provider is up, look for CPU-limit or network errors in the Worker logs."],
+    },
+    schema_missing: {
+      cause: "The database answers, but a table or column this check reads is missing (SQLSTATE {sqlstate}). Production's schema is behind the code: migration {migration} was not applied. This is not an outage.",
+      actions: [
+        "Back up first: npm run db:backup.",
+        "Compare: node scripts/schema-targeted.js --check (against production).",
+        "Apply: node scripts/schema-targeted.js --apply {migration} --yes",
+      ],
+    },
+    worker_cpu_limit: {
+      cause: "Cloudflare stopped the Worker for exceeding its CPU limit (error 1102).",
+      actions: ["Confirm the account is on Workers Paid (the Free plan allows 10 ms per request).", "Check Worker CPU time in the Cloudflare dashboard for the hours affected."],
+    },
+    website_unavailable: {
+      cause: "Several availability checks in a row could not load the public site or API.",
+      actions: ["Open the site and the API health address yourself.", "Check the latest deploy and Cloudflare's status; roll back if the failures started with a deploy."],
+    },
+    database_unavailable: {
+      cause: "The database did not answer the monitor's SELECT 1.",
+      actions: ["Check the Supabase project's status and connection limits.", "Check DATABASE_URL in the Worker secrets."],
+    },
+    receptionist_runtime: {
+      cause: "Recorded when the receptionist runtime could not answer a call. Only a real call proves it works again, so this never closes on its own.",
+      actions: ["Call the business number and speak French, then English.", "Read the LiveKit agent logs for that call.", "Mark it resolved once the call was answered and recorded."],
+    },
+    job_failures: {
+      cause: "A scheduled job failed or did not report in time.",
+      actions: ["Open the reliability desk to see which job and its last error.", "Retry it there once the cause is fixed."],
+    },
+    legacy_duplicate: {
+      cause: "A second copy of the {service} check, recorded by the monitor that predates incident grouping. Incident {twin} tracks the same check and is {twinStatus}.",
+      actions: ["Nothing to do here: this closes automatically once {twin} recovers on its own. Work on {twin} instead."],
+    },
+    legacy_untracked: {
+      cause: "Recorded by the monitor that predates incident grouping. It has no recovery rule, so it never closes on its own.",
+      actions: ["Check the matching service in the Services list below.", "Mark it resolved once that service is verified."],
+    },
+    unverified_check: {
+      cause: "Nothing failed, but no check has proved this service works.",
+      actions: ["Perform a real operation (a call, an SMS, a payment) and confirm it in the provider's dashboard."],
+    },
+    unclassified: {
+      cause: "No diagnosis rule matches this incident, so no cause is suggested.",
+      actions: ["Read the errors behind it below, and the Worker logs for its request reference."],
+    },
+  } as Record<string, { cause: string; actions: string[] }>,
   overall: "Overall",
   overallStates: { healthy: "Healthy", degraded: "Degraded", unavailable: "Unavailable" } as Record<string, string>,
   checked: "Checked",
@@ -134,7 +228,7 @@ const en = {
   notConfigured: "Not configured",
   notConnected: "Not connected",
   serviceNames: {
-    api: "API", database: "Database", ai_receptionist: "Voice receptionist (Bland AI)", twilio_voice: "Twilio voice",
+    api: "API", database: "Database", ai_receptionist: "Voice receptionist", twilio_voice: "Twilio voice",
     twilio_sms: "Twilio SMS", google_calendar: "Google Calendar", stripe: "Stripe", jobs: "Background jobs",
     notifications: "Notifications", website: "Website", calcom: "Calendar bookings", scheduling: "Scheduling",
   } as Record<string, string>,
@@ -243,7 +337,101 @@ type Copy = typeof en;
 const fr: Copy = {
   title: "Santé du système",
   intro:
-    "Relevés en direct de la plateforme : site Web, API, réceptionniste vocale, SMS, Stripe, base de données, agenda et automatisations, ainsi que les incidents, erreurs, échecs de webhook et tâches en échec consignés par TradeCatch. Actualisés chaque minute tant que cette page est ouverte.",
+    "Relevés en direct de la plateforme : site Web, API, réceptionniste vocale, SMS, Stripe, base de données, agenda et automatisations, ainsi que les incidents, erreurs, échecs de webhook et tâches en échec consignés par TradeCatch. Tant que cette page est ouverte, elle vérifie les changements toutes les 15 secondes et se recharge dès que quelque chose change.",
+  liveOn: "En direct : vérification des changements toutes les 15 secondes.",
+  liveOff: "Mises à jour en direct en pause : la dernière vérification a échoué. La page se recharge quand même toutes les 5 minutes.",
+  levels: { P0: "P0", P1: "P1", P2: "P2", P3: "P3" },
+  scopes: { platform: "Toute la plateforme", business: "Une entreprise" },
+  scopeCounts: "{platform} touchant toute la plateforme · {business} propres à une entreprise",
+  verifications: {
+    confirmed: "Panne confirmée",
+    configuration: "Problème de configuration",
+    monitoring_defect: "Défaut de surveillance",
+    unverified: "Non vérifié",
+    legacy: "Ancien enregistrement",
+  },
+  serviceVerifications: {
+    verified: "Vérifié",
+    failing: "En échec",
+    check_failed: "Vérification impossible",
+    misconfigured: "Mal configuré",
+    unverified: "Non vérifié",
+    unconfigured: "Non configuré",
+  },
+  deprecated: "Abandonné (retiré)",
+  rootCause: "Cause",
+  actionsTitle: "Actions recommandées",
+  nextStep: "Prochaine étape",
+  selfHealing: "Se ferme de lui-même quand les vérifications réussissent de nouveau.",
+  needsChange: "Ne se fermera pas seul : quelqu'un doit faire le changement ci-dessous.",
+  twinStatus: { active: "encore actif", resolved: "résolu" },
+  migrationFromCheck: "<l'identifiant que --check indique comme manquant>",
+  rules: {
+    check_runtime_error: {
+      cause: "La vérification elle-même a échoué (« {kind} ») avant qu'une requête n'atteigne le fournisseur : elle ne dit donc rien du fournisseur. Jusqu'au 2026-12-01, toutes les vérifications Twilio et Stripe échouaient ainsi, car le Worker refuse l'option fetch redirect: \"error\".",
+      actions: [
+        "Déployer la version qui contient src/lib/no-redirect-fetch.ts.",
+        "Aucun changement chez le fournisseur n'est nécessaire ; l'incident se ferme après la période de calme.",
+        "S'il réapparaît après cette version, la vérification a un nouveau défaut : chercher « {kind} » dans les journaux du Worker.",
+      ],
+    },
+    credentials_rejected: {
+      cause: "Le fournisseur a refusé les identifiants enregistrés (HTTP {http}).",
+      actions: ["Comparer la clé des secrets du Worker avec la clé active du fournisseur.", "La remplacer si elle a été révoquée, puis attendre la vérification suivante."],
+    },
+    provider_server_error: {
+      cause: "Le fournisseur a répondu par une erreur serveur (HTTP {http}), ce qui signale en général une panne de son côté.",
+      actions: ["Consulter la page d'état du fournisseur.", "Rien à changer s'il est en panne ; l'incident se ferme quand les vérifications réussissent."],
+    },
+    provider_timeout: {
+      cause: "Le fournisseur n'a pas répondu en 4 secondes.",
+      actions: ["Consulter la page d'état du fournisseur.", "Si cela se répète alors qu'il fonctionne, chercher des erreurs de limite CPU ou de réseau dans les journaux du Worker."],
+    },
+    schema_missing: {
+      cause: "La base de données répond, mais une table ou une colonne lue par cette vérification manque (SQLSTATE {sqlstate}). Le schéma de production est en retard sur le code : la migration {migration} n'a pas été appliquée. Ce n'est pas une panne.",
+      actions: [
+        "Sauvegarder d'abord : npm run db:backup.",
+        "Comparer : node scripts/schema-targeted.js --check (sur la production).",
+        "Appliquer : node scripts/schema-targeted.js --apply {migration} --yes",
+      ],
+    },
+    worker_cpu_limit: {
+      cause: "Cloudflare a arrêté le Worker pour dépassement de sa limite CPU (erreur 1102).",
+      actions: ["Confirmer que le compte est sur Workers Paid (le forfait gratuit permet 10 ms par requête).", "Vérifier le temps CPU du Worker dans le tableau de bord Cloudflare pour les heures touchées."],
+    },
+    website_unavailable: {
+      cause: "Plusieurs vérifications de disponibilité de suite n'ont pas pu charger le site public ou l'API.",
+      actions: ["Ouvrir soi-même le site et l'adresse de santé de l'API.", "Vérifier le dernier déploiement et l'état de Cloudflare ; revenir en arrière si les échecs ont commencé avec un déploiement."],
+    },
+    database_unavailable: {
+      cause: "La base de données n'a pas répondu au SELECT 1 de la surveillance.",
+      actions: ["Vérifier l'état du projet Supabase et ses limites de connexions.", "Vérifier DATABASE_URL dans les secrets du Worker."],
+    },
+    receptionist_runtime: {
+      cause: "Consigné quand la réceptionniste n'a pas pu répondre à un appel. Seul un vrai appel prouve qu'elle fonctionne de nouveau : il ne se ferme donc jamais seul.",
+      actions: ["Appeler le numéro de l'entreprise et parler français, puis anglais.", "Lire les journaux de l'agent LiveKit pour cet appel.", "Le marquer résolu une fois l'appel répondu et consigné."],
+    },
+    job_failures: {
+      cause: "Une tâche planifiée a échoué ou n'a pas rendu compte à temps.",
+      actions: ["Ouvrir le poste de fiabilité pour voir quelle tâche et sa dernière erreur.", "La relancer depuis là une fois la cause corrigée."],
+    },
+    legacy_duplicate: {
+      cause: "Une deuxième copie de la vérification {service}, consignée par l'ancienne surveillance, avant le regroupement des incidents. L'incident {twin} suit la même vérification et est {twinStatus}.",
+      actions: ["Rien à faire ici : il se ferme automatiquement quand {twin} se rétablit de lui-même. Traiter plutôt {twin}."],
+    },
+    legacy_untracked: {
+      cause: "Consigné par l'ancienne surveillance, avant le regroupement des incidents. Il n'a pas de règle de rétablissement et ne se ferme donc jamais seul.",
+      actions: ["Vérifier le service correspondant dans la liste Services ci-dessous.", "Le marquer résolu une fois ce service vérifié."],
+    },
+    unverified_check: {
+      cause: "Rien n'a échoué, mais aucune vérification n'a prouvé que ce service fonctionne.",
+      actions: ["Faire une vraie opération (un appel, un SMS, un paiement) et la confirmer dans le tableau de bord du fournisseur."],
+    },
+    unclassified: {
+      cause: "Aucune règle de diagnostic ne correspond à cet incident : aucune cause n'est donc proposée.",
+      actions: ["Lire les erreurs ci-dessous et les journaux du Worker pour sa référence de requête."],
+    },
+  },
   overall: "Ensemble",
   overallStates: { healthy: "En bonne santé", degraded: "Dégradé", unavailable: "Indisponible" },
   checked: "Vérifié",
@@ -335,7 +523,7 @@ const fr: Copy = {
   notConfigured: "Non configurée",
   notConnected: "Non connectée",
   serviceNames: {
-    api: "API", database: "Base de données", ai_receptionist: "Réceptionniste vocale (Bland AI)", twilio_voice: "Voix Twilio",
+    api: "API", database: "Base de données", ai_receptionist: "Réceptionniste vocale", twilio_voice: "Voix Twilio",
     twilio_sms: "SMS Twilio", google_calendar: "Google Agenda", stripe: "Stripe", jobs: "Tâches en arrière-plan",
     notifications: "Notifications", website: "Site Web", calcom: "Réservations d’agenda", scheduling: "Planification",
   },
@@ -449,6 +637,58 @@ const STATUS_TONE: Record<string, Tone> = {
 const HEALTH_TONE: Record<string, Tone> = { healthy: "good", degraded: "warn", unavailable: "bad", unknown: "neutral" };
 const AREA_TONE: Record<AreaState, Tone> = { healthy: "good", degraded: "warn", incident: "bad", unknown: "neutral" };
 const DELIVERY_TONE: Record<string, Tone> = { pending: "warn", sent: "good", exhausted: "bad" };
+const VERIFICATION_TONE: Record<string, Tone> = {
+  confirmed: "bad", configuration: "warn", monitoring_defect: "info", unverified: "neutral", legacy: "neutral",
+};
+const SERVICE_VERIFICATION_TONE: Record<string, Tone> = {
+  verified: "good", failing: "bad", check_failed: "info", misconfigured: "warn", unverified: "neutral", unconfigured: "neutral",
+};
+/** How often the console asks whether anything changed, and how often it reloads anyway. */
+const REVISION_POLL_MS = 15_000;
+const FULL_REFRESH_MS = 5 * 60_000;
+
+/** "P1 · High": the level first, so it reads the same in both languages. */
+const levelLabel = (t: Copy, priority: DisplayPriority) =>
+  `${t.levels[PRIORITY_LEVEL[priority]]} · ${t.priorities[priority] ?? priority}`;
+
+/** The diagnosis rule's copy, with its parameters filled in. */
+function diagnosisText(t: Copy, diagnosis: Diagnosis): { cause: string; actions: string[] } {
+  const copy = t.rules[diagnosis.rule] ?? t.rules.unclassified;
+  const params: Record<string, string> = {
+    ...diagnosis.params,
+    service: t.serviceNames[diagnosis.params.service] ?? diagnosis.params.service ?? "",
+    twinStatus: t.twinStatus[diagnosis.params.twinStatus] ?? diagnosis.params.twinStatus ?? "",
+    migration: diagnosis.params.migration ?? t.migrationFromCheck,
+  };
+  const fill = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => params[key] ?? "");
+  return { cause: fill(copy.cause), actions: copy.actions.map(fill) };
+}
+
+function DiagnosisBadges({ t, diagnosis }: { t: Copy; diagnosis: Diagnosis }) {
+  return (
+    <>
+      <Badge tone={diagnosis.scope === "business" ? "info" : "neutral"}>{t.scopes[diagnosis.scope]}</Badge>
+      <Badge tone={VERIFICATION_TONE[diagnosis.verification] ?? "neutral"}>{t.verifications[diagnosis.verification]}</Badge>
+    </>
+  );
+}
+
+function DiagnosisPanel({ t, diagnosis }: { t: Copy; diagnosis: Diagnosis }) {
+  const text = diagnosisText(t, diagnosis);
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-navy/10 bg-white px-4 py-3" data-testid="incident-diagnosis" data-rule={diagnosis.rule}>
+      <h3 className="text-sm font-semibold text-navy">{t.rootCause}</h3>
+      <p className="break-words text-sm text-navy/80">{text.cause}</p>
+      <h3 className="text-sm font-semibold text-navy">{t.actionsTitle}</h3>
+      <ol className="list-decimal pl-5 text-sm text-navy/80">
+        {text.actions.map((action) => (
+          <li key={action} className="break-words">{action}</li>
+        ))}
+      </ol>
+      <p className="text-xs text-navy/70">{diagnosis.selfHealing ? t.selfHealing : t.needsChange}</p>
+    </div>
+  );
+}
 
 const SERVICES = [
   "website", "api", "database", "ai_receptionist", "twilio_voice", "twilio_sms", "google_calendar", "stripe", "jobs", "notifications",
@@ -457,6 +697,7 @@ const SERVICES = [
 type Response = SystemHealth & { ok: true };
 type IncidentEvent = { kind: string; detail?: string; actor?: string; at: string };
 type DetailResponse = {
+  diagnosis?: Diagnosis;
   ok: true;
   incident: Incident;
   events: IncidentEvent[];
@@ -587,14 +828,17 @@ function IncidentDetail({
                 {incident.title}
               </h2>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge tone={PRIORITY_TONE[priority]}>{t.priorities[priority]}</Badge>
+                <Badge tone={PRIORITY_TONE[priority]}>{levelLabel(t, priority)}</Badge>
                 <Badge tone={STATUS_TONE[incident.status] ?? "neutral"}>{t.statuses[incident.status] ?? incident.status}</Badge>
+                {detail.data?.diagnosis ? <DiagnosisBadges t={t} diagnosis={detail.data.diagnosis} /> : null}
                 {incident.simulated ? <Badge tone="info">{t.simulated}</Badge> : null}
               </div>
               {incident.summary ? <p className="mt-2 break-words text-sm text-navy/80">{incident.summary}</p> : null}
             </div>
             <button type="button" className={secondaryButton} onClick={onClose}>{common.close}</button>
           </div>
+
+          {detail.data?.diagnosis ? <DiagnosisPanel t={t} diagnosis={detail.data.diagnosis} /> : null}
 
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             <Fact label={t.service}>{t.serviceNames[incident.service] ?? incident.service}</Fact>
@@ -706,7 +950,7 @@ function IncidentRow({
   onToggle,
   onSelect,
 }: {
-  incident: Incident;
+  incident: Incident & { diagnosis?: Diagnosis };
   t: Copy;
   when: (iso: string) => string;
   selected: boolean;
@@ -749,8 +993,9 @@ function IncidentRow({
           >
             {incident.title}
           </button>
-          <Badge tone={PRIORITY_TONE[priority]}>{t.priorities[priority]}</Badge>
+          <Badge tone={PRIORITY_TONE[priority]}>{levelLabel(t, priority)}</Badge>
           {!resolved ? <Badge tone={STATUS_TONE[incident.status] ?? "neutral"}>{t.statuses[incident.status] ?? incident.status}</Badge> : null}
+          {incident.diagnosis ? <DiagnosisBadges t={t} diagnosis={incident.diagnosis} /> : null}
           {count > 1 ? <Badge tone="neutral">{t.occurrencesShort.replace("{n}", String(count))}</Badge> : null}
           {incident.reopenCount ? <Badge tone="warn">{t.reopenedShort.replace("{n}", String(incident.reopenCount))}</Badge> : null}
           {incident.simulated ? <Badge tone="info">{t.simulated}</Badge> : null}
@@ -763,6 +1008,11 @@ function IncidentRow({
             ? `${t.resolvedAt} ${when(incident.resolvedAt)}${resolvedBy}`
             : `${t.lastSeen} ${when(incident.lastSeenAt ?? incident.createdAt)}`}
         </p>
+        {!resolved && incident.diagnosis ? (
+          <p className="mt-0.5 break-words text-xs text-navy/80" data-testid="incident-next-step">
+            <span className="font-semibold">{t.nextStep}:</span> {diagnosisText(t, incident.diagnosis).actions[0]}
+          </p>
+        ) : null}
       </div>
     </li>
   );
@@ -790,7 +1040,30 @@ export function SystemHealthConsole() {
   const [tickError, setTickError] = useState(false);
 
   const url = `/api/admin/health${queryString({ businessId, status, service, from, to })}`;
-  const { data, error, loading, refresh, updatedAt } = useAdminData<Response>(url, { autoRefreshMs: 60_000 });
+  const { data, error, loading, refresh, updatedAt } = useAdminData<Response>(url, { autoRefreshMs: FULL_REFRESH_MS });
+  // Live updates: a cheap revision check every 15 s (no provider calls); the
+  // full view, which runs the provider checks, reloads only when it moved.
+  const [live, setLive] = useState(true);
+  useEffect(() => {
+    let last: string | null = null;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const answer = await adminFetch<{ revision: string }>("/api/admin/health/revision");
+        if (stopped) return;
+        setLive(true);
+        if (last !== null && answer.revision !== last) refresh();
+        last = answer.revision;
+      } catch {
+        if (!stopped) setLive(false);
+      }
+    }, REVISION_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [refresh]);
   const filtered = Boolean(businessId || status || service || from || to);
 
   const when = (iso: string) => formatDateTime(iso, locale);
@@ -886,7 +1159,7 @@ export function SystemHealthConsole() {
     </section>
   );
 
-  const serviceRow = (row: ServiceHealth) => (
+  const serviceRow = (row: VerifiedService) => (
     <li key={row.service} className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="font-medium text-navy">
@@ -898,6 +1171,9 @@ export function SystemHealthConsole() {
       <div className="flex flex-wrap items-center gap-2">
         {row.state ? <span className="text-xs text-navy/70">{t.serviceState[row.state] ?? row.state}</span> : null}
         <Badge tone={HEALTH_TONE[row.status] ?? "neutral"}>{t.healthStatus[row.status] ?? row.status}</Badge>
+        {row.verification ? (
+          <Badge tone={SERVICE_VERIFICATION_TONE[row.verification] ?? "neutral"}>{t.serviceVerifications[row.verification]}</Badge>
+        ) : null}
         <span className="text-xs text-navy/70">{when(row.checkedAt)}</span>
       </div>
     </li>
@@ -959,6 +1235,7 @@ export function SystemHealthConsole() {
             {data.monitor.state === "running" ? (
               <p className="text-xs text-navy/70">{t.monitorRunning.replace("{ago}", ago(data.monitor.ageMs ?? 0))}</p>
             ) : null}
+            <p className="text-xs text-navy/70" data-testid="live-status" data-live={live ? "on" : "off"}>{live ? t.liveOn : t.liveOff}</p>
 
             {section("areas-title", t.areasTitle, (
               <>
@@ -1065,13 +1342,13 @@ export function SystemHealthConsole() {
                         type="button"
                         data-priority={p}
                         aria-pressed={pressed}
-                        aria-label={`${t.priorities[p]}: ${data.incidentCounts[p]}. ${t.filterPriority.replace("{priority}", t.priorities[p])}`}
+                        aria-label={`${levelLabel(t, p)}: ${data.incidentCounts[p]}. ${t.filterPriority.replace("{priority}", levelLabel(t, p))}`}
                         onClick={() => setPriorityFilter(pressed ? null : p)}
                         className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60 ${
                           pressed ? "border-navy bg-navy text-white" : "border-navy/20 bg-white text-navy"
                         }`}
                       >
-                        <span>{t.priorities[p]}</span>
+                        <span>{levelLabel(t, p)}</span>
                         <span>{data.incidentCounts[p]}</span>
                       </button>
                     );
@@ -1082,6 +1359,13 @@ export function SystemHealthConsole() {
                     </button>
                   ) : null}
                 </div>
+                {data.incidentScopes ? (
+                  <p className="text-xs text-navy/70" data-testid="incident-scopes">
+                    {t.scopeCounts
+                      .replace("{platform}", String(data.incidentScopes.platform))
+                      .replace("{business}", String(data.incidentScopes.business))}
+                  </p>
+                ) : null}
                 {known && !canResolve ? <Notice tone="neutral">{t.cannotTick}</Notice> : null}
                 {tickError ? <Notice tone="bad">{t.tickFailed}</Notice> : null}
                 <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
@@ -1174,7 +1458,9 @@ export function SystemHealthConsole() {
                         <p className="font-medium text-navy">{t.integrationNames[integration.key] ?? integration.key}</p>
                         <p className="break-words text-xs text-navy/70">{integration.detail}</p>
                       </div>
-                      {integration.key === "cloudflare" ? (
+                      {integration.deprecated ? (
+                        <Badge tone="neutral">{t.deprecated}</Badge>
+                      ) : integration.key === "cloudflare" ? (
                         <Badge tone="neutral">{t.notConnected}</Badge>
                       ) : (
                         <Badge tone={integration.configured ? "good" : "warn"}>{integration.configured ? t.configured : t.notConfigured}</Badge>
