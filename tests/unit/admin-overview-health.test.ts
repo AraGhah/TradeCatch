@@ -37,7 +37,9 @@ describe("integration configuration", () => {
     const byKey = Object.fromEntries(config.map((c) => [c.key, c]));
     assert.equal(byKey.twilio.configured, true);
     assert.equal(byKey.stripe.configured, true);
-    assert.equal(byKey.bland.configured, true);
+    // Bland AI was removed: leftover secrets are reported as deprecated, never as configured.
+    assert.equal(byKey.bland.configured, false);
+    assert.equal(byKey.bland.deprecated, true);
     assert.equal(byKey.resend.configured, false);
     const text = JSON.stringify(config);
     for (const secret of ["super-secret-token", "sk_live_secret", "whsec_secret", "bland-secret", env.TWILIO_ACCOUNT_SID]) {
