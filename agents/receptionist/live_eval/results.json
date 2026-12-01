@@ -1,0 +1,102 @@
+[
+  {
+    "name": "fr_all_at_once_quebec_address",
+    "about": "FR: several details in one breath, Québec address with apartment and spelled postal code, full booking",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_correction_of_civic_number",
+    "about": "FR: caller corrects the civic number after the read-back; only that part changes",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_no_city_is_asked_not_assumed",
+    "about": "FR: caller gives the street only; the city must be asked, never assumed",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "en_full_booking",
+    "about": "EN: English caller, unit-dash civic number, booking with confirmation",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_yes_but_unit_correction",
+    "about": "FR: 'oui, mais c'est l'appartement 5' after the read-back: only the unit changes, then it is confirmed",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "en_postal_code_correction_and_time_change",
+    "about": "EN: caller gives everything at once, corrects one postal-code letter, then changes the time",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_no_double_booking",
+    "about": "FR: after a booking the caller asks for a second time 'just in case': never two appointments",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_long_rambling_call",
+    "about": "FR: a long, chatty call with detours: nothing already given is asked again",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_slow_backend_books_once",
+    "about": "FR: every server call takes 6 s: the booking still happens once, nothing is claimed early",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  },
+  {
+    "name": "fr_backend_failure_never_claims_booking",
+    "about": "FR: the booking server fails; the receptionist must not say it is booked and must keep the call going",
+    "passed": false,
+    "failures": [
+      "crashed: APIConnectionError('failed to generate LLM completion after 4 attempts', body=None, retryable=True)"
+    ],
+    "transcript": [],
+    "tools": []
+  }
+]
