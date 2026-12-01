@@ -70,4 +70,3 @@ Use a test Cal.com account (not the contractor's), with `CALCOM_PILOT_ORG_IDS` s
 6. Cancel it in Cal.com; run `/api/scheduling/reconcile?organizationId=…`; confirm TradeCatch cancelled it.
 7. Create an event type that requires confirmation; confirm `PUT` refuses it.
 8. Revoke the API key; confirm bookings turn into requests, no times are offered, and the owner is notified at the next reconcile.
-
