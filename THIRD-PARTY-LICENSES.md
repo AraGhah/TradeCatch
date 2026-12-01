@@ -54,3 +54,52 @@ on this list.
   available fix requires downgrading `next` to a pre-9.x release — not
   viable. Documented as an accepted, monitored residual risk; re-check with
   `npm audit` after each `next` upgrade.
+
+## Code adapted from other open-source projects
+
+### Handy (MIT)
+
+`src/product/receptionist/transcript-cleanup.ts` is a TypeScript port of the
+filler-word removal, stutter collapse and sentence-capital hand-over in Handy's
+`src-tauri/src/audio_toolkit/text.rs` (https://github.com/cjpais/Handy, commit
+e95d4888, 2026-11-27), modified for English/French phone transcripts (see the
+file header). `agents/receptionist/vad_settings.py` cites Handy's VAD timing
+values for comparison; it contains no Handy code.
+
+```
+MIT License
+
+Copyright (c) 2025 CJ Pais
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Taranis AI (EUPL-1.2): ideas only, no code
+
+No Taranis AI source code, text or asset is included. Three design ideas from
+https://github.com/taranis-ai/taranis-ai (commit 9cdc2bbd, 2026-11-30) were
+re-implemented from scratch in TypeScript: health states that distinguish
+"not applicable / not configured" from "down" (`core/service/health.py`), a
+closed catalogue of failure reasons with fixed explanations
+(`models/task.py` FAILURE_MESSAGES), and content-free change hints followed by
+an authenticated re-read (`core/service/task_events.py`). The EUPL's
+copyleft applies to the Work and Derivative Works of it; re-expressing an idea
+is neither, so no EUPL obligation arises. If Taranis code is ever copied, the
+EUPL-1.2 terms (source availability for distributed or network-served copies,
+licence notice) must be reviewed first.
