@@ -108,7 +108,7 @@ Production validation (`validateReceptionistConfig`) rejects reserved demo /
 
 A founder env config (`RECEPTIONIST_CONFIG_JSON`, or `RECEPTIONIST_ENABLED=1`
 with its Module A client) that fails that validation is refused and answers no
-calls, but it does not stop the runtime: tenant profiles and the Bland/LiveKit
+calls, but it does not stop the runtime: tenant profiles and the LiveKit
 agent tools keep working. The refusal is logged as
 `tradecatch.receptionist.env_config_rejected`, recorded as a critical
 `RECEPTIONIST_ENV_CONFIG_INVALID` incident (service `ai_receptionist`), and

@@ -282,7 +282,7 @@ export function createReliabilityService(deps: ReliabilityDeps) {
         // A check that has stayed healthy resolves its incident; alerts that
         // could not be sent earlier (even for a probe that has since
         // recovered) are retried here.
-        await engine.sweepRecovered();
+        await engine.sweepRecovered({ legacy: true });
         await deliverAlerts();
       }
       const requiredDown = services.some(

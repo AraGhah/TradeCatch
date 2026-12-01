@@ -654,7 +654,7 @@ test("ADM-11 webhook and API failures show diagnostics on System Health", async 
   expect(webhookFailures.some((failure) => failure.operation === "webhook.signature" && failure.errorCode === "invalid_signature")).toBe(true);
   // Diagnostics never carry secrets or card data.
   expect(JSON.stringify(health.body)).not.toMatch(/sk_(live|test)_|whsec_|Bearer\s|\b\d{13,19}\b/);
-  expect((health.body?.integrations as Array<{ key: string }>).map((i) => i.key)).toEqual(expect.arrayContaining(["twilio", "bland", "stripe", "resend", "cloudflare"]));
+  expect((health.body?.integrations as Array<{ key: string }>).map((i) => i.key)).toEqual(expect.arrayContaining(["twilio", "stripe", "resend", "cloudflare"]));
 
   await page.goto("/admin/system-health");
   await expect(h1(page)).toHaveText("System health");
@@ -668,7 +668,7 @@ test("ADM-11 webhook and API failures show diagnostics on System Health", async 
   const integrations = page.getByRole("heading", { name: "Integrations", exact: true }).locator("..");
   await expect(integrations.getByText("Cloudflare", { exact: true })).toBeVisible();
   await expect(integrations).toContainText("Not connected");
-  // Twilio and Bland are not configured in this harness, and the page says so.
+  // Twilio is not configured in this harness, and the page says so.
   await expect(page.getByText("Not configured").first()).toBeVisible();
 
   // Filters narrow the diagnostics; a service with nothing recorded shows an empty state.

@@ -10,6 +10,7 @@
  * number, and an unrecognised word is simply left out rather than invented.
  */
 
+import { cleanTranscript } from "./transcript-cleanup";
 import { normalizeSpeech } from "./nlu";
 import type { ReceptionistLanguage } from "./types";
 
@@ -485,12 +486,17 @@ export type CallDetails = {
   email?: string;
 };
 
-/** Everything recognisable in one utterance. Fields it cannot find stay undefined. */
+/**
+ * Everything recognisable in one utterance. Fields it cannot find stay undefined.
+ * The transcript is cleaned first (fillers, stutters: see transcript-cleanup.ts),
+ * so "my name is um John Smith" gives "John Smith", not "Um John Smith".
+ */
 export function extractCallDetails(
-  text: string,
+  raw: string,
   language: ReceptionistLanguage,
   opts: { serviceAreas?: readonly string[] } = {},
 ): CallDetails {
+  const text = cleanTranscript(raw, language);
   const trades = detectTrades(text);
   const tradeKey = trades.strong[0] ?? trades.any[0];
   const email = EMAIL.exec(text)?.[0];

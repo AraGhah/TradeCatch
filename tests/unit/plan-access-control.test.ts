@@ -324,10 +324,6 @@ const PLAN_GATES = [
 
 /** Route (relative to src/app/api, "/" separated) -> why it needs no plan gate. */
 const EXEMPT: Record<string, string> = {
-  "bland/appointments/route.ts":
-    "ops-authenticated voice webhook; acts on the live config, which applyVoicePlanLimits trims (phoneBooking off without the plan)",
-  "bland/availability/route.ts":
-    "ops-authenticated voice webhook; same plan-trimmed live config",
   "receptionist/agent/appointments/route.ts":
     "ops-authenticated agent API; agentAppointments refuses when the plan-trimmed config has phoneBooking off",
   "receptionist/agent/availability/route.ts":
@@ -340,8 +336,6 @@ const EXEMPT: Record<string, string> = {
     "ops cron; works only on appointments that already exist",
   "webhooks/google-calendar/route.ts":
     "Google push notification, authenticated by channel token; the sync it triggers re-checks the plan",
-  "bland/book/route.ts":
-    "ops-authenticated voice webhook; blandCalls.book answers booking_disabled when the plan-trimmed config has phoneBooking off",
   "book-audit/route.ts": "public \"book an audit\" sales form, not appointments",
   "book-audit/notifications/tick/route.ts": "ops cron for the sales form above",
   "app/team/technicians/route.ts":

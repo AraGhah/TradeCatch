@@ -153,8 +153,6 @@ describe("which routes the default limit covers", () => {
       "/api/voice/socket",
       "/api/receptionist/agent/book",
       "/api/receptionist/agent-config",
-      "/api/bland/book",
-      "/api/bland/webhook",
       "/api/health",
     ]) {
       assert.equal(classifyApiRequest("POST", path).kind, "exempt", path);
@@ -166,6 +164,9 @@ describe("which routes the default limit covers", () => {
       "/api/receptionist/agents",
       "/api/receptionist/demo",
       "/api/receptionist/calls",
+      // Bland AI was removed on 2026-12-01: its old addresses get no exemption.
+      "/api/bland/book",
+      "/api/bland/webhook",
       "/api/blandish/book",
       "/api/app/voice/socket",
     ]) {
@@ -198,9 +199,6 @@ describe("which routes the default limit covers", () => {
       "verifyRelayTurn",
       "guardOpsRequest",
       "handleAgentRequest",
-      // Bland: bearer BLAND_TOOL_SECRET (tools) / HMAC signature (webhook).
-      "handleBlandRequest",
-      "handleBlandWebhook",
       // Google Calendar: receive() hashes the channel token and compares it,
       // in constant time, with the one stored for that channel's business;
       // anything else is "unauthorized" and the route answers 401.

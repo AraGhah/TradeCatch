@@ -3779,7 +3779,6 @@
       "noNumber": "Aucun numéro n’est configuré pour cette entreprise. Ajoutez-en un dans les paramètres téléphoniques.",
       "numberVia": {
         "tradecatch": "Numéro TradeCatch",
-        "bland": "Ligne directe vers l’agent vocal Bland",
         "carrier_forwarding": "Votre ligne d’affaires (votre opérateur la transfère à TradeCatch)"
       },
       "routingNow": {
@@ -3820,9 +3819,7 @@
           "number_assigned": "Un numéro de téléphone est attribué",
           "number_reaches_this_business": "Chaque numéro mène à cette entreprise et à aucune autre",
           "number_routed_to_tradecatch": "Le numéro est acheminé vers TradeCatch",
-          "answering_now": "La réceptionniste répond aux appels en ce moment",
-          "bland_route": "Une ligne Bland est acheminée vers cette entreprise",
-          "bland_secrets": "Les secrets Bland sont configurés sur le serveur"
+          "answering_now": "La réceptionniste répond aux appels en ce moment"
         },
         "status": {
           "ok": "OK",

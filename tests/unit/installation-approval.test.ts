@@ -201,7 +201,7 @@ test("authority uses a fixed HTTPS destination, no redirects, and a bounded resp
     "fetch",
     async (input: RequestInfo | URL, init?: RequestInit) => {
       assert.equal(input, "https://tradecatch.ca/api/installations/verify");
-      assert.equal(init?.redirect, "error");
+      assert.equal(init?.redirect, "manual"); // redirects are refused by fetchWithoutRedirect; Workers reject "error"
       assert.equal(init?.cache, "no-store");
       assert.equal(
         new Headers(init?.headers).get("authorization"),
