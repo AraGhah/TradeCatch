@@ -165,6 +165,31 @@
         }
       ]
     },
+    "benefitsBand": {
+      "eyebrow": "Ce que vous y gagnez",
+      "headline": "Ne laissez plus un appel devenir un contrat perdu.",
+      "intro": "TradeCatch travaille pendant que vous êtes sur le terrain.",
+      "label": "Les avantages de TradeCatch",
+      "items": [
+        {
+          "title": "Chaque appel pris en charge",
+          "body": "Même lorsque vous êtes occupé."
+        },
+        {
+          "title": "Rendez-vous automatisés",
+          "body": "Selon vos disponibilités, avec le forfait Professionnel."
+        },
+        {
+          "title": "Disponible 24/7",
+          "body": "Même en dehors de vos heures de travail."
+        },
+        {
+          "title": "Plus d’opportunités",
+          "body": "Moins de clients potentiels perdus."
+        }
+      ],
+      "bookingPending": "Selon vos disponibilités, avec le forfait Professionnel, activés après un test avec votre agenda."
+    },
     "proofExamples": {
       "demoCta": "Voir la démo"
     },
@@ -1579,74 +1604,7 @@
       "Répond en français ou en anglais, sous le nom de votre entreprise.",
       "Recueille le nom, l’adresse, le service demandé et l’urgence.",
       "Vous transmet la demande pour que vous rappeliez quand vous êtes libre."
-    ],
-    "simulator": {
-      "tabsLabel": "Démo",
-      "tabWatch": "Voir l’histoire",
-      "tabTry": "Essayer le suivi par texto",
-      "badge": "Suivi par texto",
-      "title": "Le texto épaule votre ligne.",
-      "intro": "Les textos complètent la réceptionniste. Choisissez un métier, laissez sonner un appel et voyez ce que reçoit le client et ce qui arrive dans votre tableau de bord.",
-      "tradeLabel": "Métier",
-      "trades": [
-        {
-          "id": "plumbing",
-          "label": "Plomberie",
-          "ask": "Mon chauffe-eau fuit. Quelqu’un peut passer cette semaine ?",
-          "service": "Fuite de chauffe-eau"
-        },
-        {
-          "id": "electrical",
-          "label": "Électricité",
-          "ask": "La moitié de mes prises ne fonctionnent plus. Quelqu’un peut vérifier cette semaine ?",
-          "service": "Prises hors service"
-        },
-        {
-          "id": "heating",
-          "label": "Chauffage",
-          "ask": "Ma fournaise ne démarre plus. Quelqu’un peut passer cette semaine ?",
-          "service": "Fournaise qui ne démarre pas"
-        }
-      ],
-      "start": "Manquer l’appel",
-      "again": "Recommencer",
-      "skip": "Passer à la fin",
-      "note": "Tout se passe dans votre navigateur. Aucun appel n’est fait et aucun texto n’est envoyé.",
-      "appTitle": "Demandes",
-      "today": "Aujourd’hui",
-      "newToday": "Nouvelles aujourd’hui",
-      "empty": "Aucune nouvelle demande",
-      "newCustomer": "Nouveau client",
-      "textBack": "Désolés d’avoir manqué votre appel. Comment pouvons-nous vous aider ?",
-      "threadLabel": "Conversation texto",
-      "fieldService": "Service",
-      "fieldName": "Nom",
-      "fieldAddress": "Adresse",
-      "fieldBooked": "Rendez-vous",
-      "fieldRequest": "Préférence",
-      "name": "Sam",
-      "address": "24 rue des Érables",
-      "prefers": "Jeudi matin",
-      "weekLabel": "Cette semaine",
-      "days": [
-        "lun.",
-        "mar.",
-        "mer.",
-        "jeu.",
-        "ven."
-      ],
-      "otherJob": "Autre chantier",
-      "tentative": "À confirmer",
-      "status": {
-        "ringing": "Appel entrant",
-        "missed": "Appel manqué",
-        "texted": "Texto envoyé automatiquement",
-        "replied": "Le client a répondu",
-        "captured": "Détails notés",
-        "booked": "Réservé",
-        "request": "Heure à confirmer"
-      }
-    }
+    ]
   },
   "errors": {
     "eyebrow": "Une erreur est survenue",
@@ -5686,23 +5644,6 @@
         "summary": "Résumé dans votre tableau de bord"
       }
     },
-    "sim": {
-      "tabsLabel": "Façons de voir TradeCatch",
-      "tabStory": "Voir l’histoire",
-      "tabCall": "Simuler un appel",
-      "tabSms": "Simuler un SMS",
-      "badge": "Simulation d’appel",
-      "title": "Écoutez votre réceptionniste gérer un appel",
-      "intro": "Choisissez un métier et suivez un vrai appel : la réceptionniste répond, comprend le travail, et votre tableau de bord se remplit pendant la conversation.",
-      "tradeLabel": "Choisissez un métier",
-      "scenario": {
-        "heating": "Prise de rendez-vous",
-        "plumbing": "Un appel d’urgence",
-        "electrical": "Un client qui vous demande"
-      },
-      "note": "Une démonstration scénarisée qui joue dans votre navigateur. Aucun appel n’est passé, aucun texto n’est envoyé et rien n’est réservé.",
-      "proLink": "Voir le forfait Professionnel"
-    },
     "scenarios": {
       "heating": {
         "label": "Chauffage",
@@ -5724,7 +5665,9 @@
               "Merci, Sam. Un instant, je vérifie l’horaire.",
               "Demain matin est complet. Je peux vous offrir demain à 13 h, ou vendredi à 8 h.",
               "Demain 13 h, c’est parfait.",
-              "Parfait. C’est réservé pour demain à 13 h pour votre fournaise.",
+              "Je confirme : jeudi à 13 h, au 24, rue des Érables. C’est bien ça?",
+              "Oui, c’est ça.",
+              "Parfait, c’est réservé pour jeudi à 13 h pour votre fournaise.",
               "Super, merci beaucoup!",
               "Ça me fait plaisir, Sam. Bonne journée!"
             ],
@@ -5745,7 +5688,7 @@
             "notifyTitle": "Nouveau travail réservé",
             "notifyBody": "Sam Tremblay : fournaise, demain 13 h",
             "result": "Rendez-vous réservé",
-            "srSummary": "Illustration avec une entreprise de chauffage fictive : Sam appelle au sujet d’une fournaise qui cogne au démarrage. Lucie, la réceptionniste, répond en français et en anglais, vérifie qu’elle chauffe encore et qu’il n’y a pas d’odeur de gaz, prend son nom et son adresse, consulte l’horaire, explique que demain matin est complet, propose demain à 13 h ou vendredi à 8 h, et réserve demain à 13 h. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
+            "srSummary": "Illustration avec une entreprise de chauffage fictive : Sam appelle au sujet d’une fournaise qui cogne au démarrage. Lucie, la réceptionniste, répond en français et en anglais, vérifie qu’elle chauffe encore et qu’il n’y a pas d’odeur de gaz, prend son nom et son adresse, consulte l’horaire, explique que demain matin est complet, propose demain à 13 h ou vendredi à 8 h, relit le jour, l’heure et l’adresse à Sam, et réserve demain à 13 h une fois qu’il confirme. Le résumé de l’appel apparaît ensuite dans le tableau de bord de l’entrepreneur."
           },
           "request": {
             "lines": [
