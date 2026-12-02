@@ -6,12 +6,12 @@ import { CTAButton } from "@/components/CTAButton";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { FounderSection } from "@/components/FounderSection";
 import { PricingPreview } from "@/components/PricingPreview";
+import { HomeBenefits } from "@/components/home/HomeBenefits";
 import { HomeMobile } from "@/components/home/HomeMobile";
 import { LossRecovery } from "@/components/home/LossRecovery";
 import { SignalFlow } from "@/components/home/SignalFlow";
 import { lossRecoveryCopy } from "@/components/home/loss-recovery-copy";
 import { TradeCatchCinematicHero } from "@/components/ui/tradecatch-cinematic-hero";
-import { StoryDemos } from "@/components/StoryDemos";
 import { WatchDemoButton } from "@/components/WatchDemoButton";
 import { schedulingVerified } from "@/lib/launch-flags";
 import { buildMetadata } from "@/lib/seo";
@@ -121,8 +121,10 @@ export default async function HomePage({
           </Container>
         </section>
 
-        {/* 3b. The one public demo video */}
-        <StoryDemos locale={locale} id="on-the-job" simulator />
+        {/* 3b. What it earns the business, with the main action. The demo
+            video that sat here lives on /receptionist; the hero phone is the
+            home page demonstration. */}
+        <HomeBenefits id="benefits" />
 
         {/* 4. The two plans (full detail lives on /pricing) */}
         <section

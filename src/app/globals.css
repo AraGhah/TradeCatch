@@ -911,6 +911,51 @@ body.demo-video-active {
   }
 }
 
+/* Home benefits band (HomeBenefits.tsx): on hover a card lifts, its border
+   warms, the ember top line draws in and the icon tile fills. Hover only on
+   devices that really hover, so a tap on a phone does not leave a card stuck
+   in its raised state. Reduced motion keeps the colour change, drops the lift. */
+.tc-benefit {
+  transition:
+    transform 0.35s var(--ease-out),
+    border-color 0.35s var(--ease-out),
+    background-color 0.35s var(--ease-out),
+    box-shadow 0.35s var(--ease-out);
+}
+.tc-benefit-line {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out);
+}
+.tc-benefit-icon {
+  transition:
+    background-color 0.35s var(--ease-out),
+    color 0.35s var(--ease-out),
+    transform 0.35s var(--ease-out);
+}
+@media (hover: hover) {
+  .tc-benefit:hover {
+    transform: translateY(-4px);
+    border-color: rgb(228 118 43 / 0.4);
+    background-color: rgb(255 255 255 / 0.07);
+    box-shadow: 0 22px 40px -26px rgb(0 0 0 / 0.7);
+  }
+  .tc-benefit:hover .tc-benefit-line {
+    transform: scaleX(1);
+  }
+  .tc-benefit:hover .tc-benefit-icon {
+    background-color: var(--color-orange);
+    color: var(--color-navy);
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-benefit:hover,
+  .tc-benefit:hover .tc-benefit-icon {
+    transform: none;
+  }
+}
+
 /* Hero: the benefit the phone is showing gets an ember underline. */
 .tc-hero-cue svg {
   transition: color 0.3s var(--ease-out);
@@ -993,34 +1038,27 @@ body.demo-video-active {
   transform: scaleY(0);
 }
 
-/* Segmented controls and tabs (before/after toggle, demo tabs). */
-.tc-lr-option,
-.tc-tab {
+/* Segmented control (before/after toggle). */
+.tc-lr-option {
   transition:
     background-color 0.25s var(--ease-out),
     color 0.25s var(--ease-out),
     box-shadow 0.25s var(--ease-out);
 }
-.tc-lr-option[aria-pressed="true"],
-.tc-tab[aria-selected="true"] {
+.tc-lr-option[aria-pressed="true"] {
   background: var(--color-navy);
   color: #fff;
   box-shadow: 0 6px 14px -8px rgb(var(--ink-rgb) / 0.6);
 }
 @media (hover: hover) {
-  .tc-lr-option[aria-pressed="false"]:hover,
-  .tc-tab[aria-selected="false"]:hover {
+  .tc-lr-option[aria-pressed="false"]:hover {
     color: var(--color-heading);
   }
 }
 @media (scripting: none) {
-  .tc-lr-toggle,
-  .tc-tabs-list {
+  .tc-lr-toggle {
     display: none;
   }
-}
-.tc-tabs[data-touched] .tc-tab-panel:not([hidden]) {
-  animation: tc-tab-in 0.35s var(--ease-out);
 }
 /* Hero switch between the phone call and the SMS conversation: the navy
    thumb slides under the chosen option, the new phone fades in. */
@@ -1207,105 +1245,6 @@ body.demo-video-active {
   .tc-sf:not([data-playing]) .tc-sf-step:hover .tc-sf-tag {
     opacity: 1;
     transform: none;
-  }
-}
-
-/* Missed-call simulator: every element keeps its place; [data-show] reveals. */
-.tc-sim-fade {
-  opacity: 0;
-  transition: opacity 0.35s var(--ease-out);
-}
-.tc-sim-rise {
-  opacity: 0;
-  transform: translateY(6px);
-  transition:
-    opacity 0.4s var(--ease-out),
-    transform 0.4s var(--ease-out);
-  transition-delay: calc(var(--k, 0) * 120ms);
-}
-.tc-sim-drop {
-  opacity: 0;
-  transform: translateY(-10px) scale(0.9);
-  transition:
-    opacity 0.4s var(--ease-out),
-    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.tc-sim-toast {
-  opacity: 0;
-  transform: translateY(-8px) scale(0.97);
-  transition:
-    opacity 0.3s var(--ease-out),
-    transform 0.4s var(--ease-out);
-}
-:is(.tc-sim-fade, .tc-sim-rise, .tc-sim-drop, .tc-sim-toast)[data-show] {
-  opacity: 1;
-  transform: none;
-}
-/* The notification comes and goes; the result strip stays. */
-.tc-sim-toast.tc-sim-flash[data-show] {
-  animation: tc-sim-flash 3.4s var(--ease-out) forwards;
-}
-@keyframes tc-sim-flash {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.97);
-  }
-  12%,
-  78% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.97);
-  }
-}
-.tc-sim-ring {
-  animation: tc-sim-ring 0.9s ease-in-out infinite;
-}
-@keyframes tc-sim-ring {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  20% {
-    transform: rotate(-14deg);
-  }
-  40% {
-    transform: rotate(12deg);
-  }
-  60% {
-    transform: rotate(-8deg);
-  }
-}
-.tc-sim-count > span {
-  grid-area: 1 / 1;
-  transition:
-    opacity 0.35s var(--ease-out),
-    transform 0.35s var(--ease-out);
-}
-.tc-sim-count > span:not([data-show]) {
-  opacity: 0;
-  transform: translateY(100%);
-}
-.tc-sim-trade {
-  border-color: rgb(var(--ink-rgb) / 0.16);
-  background: var(--color-surface);
-  color: var(--color-secondary);
-  transition:
-    background-color 0.25s var(--ease-out),
-    border-color 0.25s var(--ease-out),
-    color 0.25s var(--ease-out);
-}
-.tc-sim-trade[aria-pressed="true"] {
-  border-color: var(--color-navy);
-  background: var(--color-navy);
-  color: #fff;
-}
-@media (hover: hover) {
-  .tc-sim-trade[aria-pressed="false"]:hover {
-    border-color: var(--color-navy);
-    color: var(--color-heading);
   }
 }
 

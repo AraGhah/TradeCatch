@@ -3,10 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { Container } from "@/components/Container";
 import { CTAButton } from "@/components/CTAButton";
 import { FaqAccordion } from "@/components/FaqAccordion";
+import { HomeBenefits } from "@/components/home/HomeBenefits";
 import { LossRecovery } from "@/components/home/LossRecovery";
 import { lossRecoveryCopy } from "@/components/home/loss-recovery-copy";
 import { StickyAuditCta } from "@/components/StickyAuditCta";
-import { StoryDemos } from "@/components/StoryDemos";
 import { WebsiteServiceAddOn } from "@/components/WebsiteServiceAddOn";
 import { formatPlanPrice, PLAN_PRICES } from "@/lib/plans";
 import { websiteServiceAddOn } from "@/lib/plan-marketing";
@@ -108,8 +108,8 @@ export async function HomeMobile({ locale }: { locale: string }) {
 
   return (
     <div className="lg:hidden">
-      {/* Story demos remain below the hero for mobile conversion. */}
-      <StoryDemos locale={locale} compact simulator />
+      {/* 2. What it earns the business, right below the hero phone demo. */}
+      <HomeBenefits id="benefits-mobile" compact />
 
       {/* 3. The problem, told as the same three moments with and without TradeCatch. */}
       <SplitSection
