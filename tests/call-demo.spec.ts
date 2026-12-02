@@ -4,8 +4,8 @@ import en from "../src/messages/en.json";
 import fr from "../src/messages/fr.json";
 
 /**
- * The homepage call demonstrations: the hero's Phone call / SMS switch and
- * the three-tab simulator. They start silent, fetch a recording only when
+ * The homepage call demonstration: the hero's Phone call / SMS switch. It
+ * starts silent, fetch a recording only when
  * the visitor asks for sound, play one recording at a time across the whole
  * page, and stop it whenever the view, the trade or the language changes.
  * Nothing here talks to a phone, SMS or calendar provider.
@@ -43,10 +43,7 @@ function views(page: Page, lang: keyof typeof MESSAGES) {
     .locator("figure", { has: page.getByRole("tablist", { name: m.ui.workflowLabel }) })
     .filter({ visible: true })
     .first();
-  const simTabs = page.getByRole("tablist", { name: m.sim.tabsLabel }).filter({ visible: true }).first();
-  const sim = page.locator(".tc-tabs", { has: simTabs }).filter({ visible: true }).first();
-  const panel = sim.locator('[role="tabpanel"]:not([hidden])');
-  return { m, hero, simTabs, sim, panel };
+  return { m, hero };
 }
 
 for (const lang of ["en", "fr"] as const) {
@@ -83,48 +80,11 @@ for (const lang of ["en", "fr"] as const) {
   });
 }
 
-test("CALLDEMO-02: the simulator opens on the call, one sound at a time, and stops on every switch", async ({ page }) => {
-  await trackAudio(page);
-  await page.goto("/");
-  const { m, hero, simTabs, sim, panel } = views(page, "en");
-  const tabs = simTabs.getByRole("tab");
-  await expect(tabs).toHaveText([m.sim.tabStory, m.sim.tabCall, m.sim.tabSms]);
-  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  const trade = (id: keyof typeof en.callDemo.scenarios) =>
-    panel.getByRole("button", { name: m.scenarios[id].label, exact: true });
-  await expect(trade("plumbing")).toHaveAttribute("aria-pressed", "true");
-
-  // The simulator's sound stops the hero's.
-  await hero.getByRole("button", { name: m.ui.listen }).click();
-  await expect.poll(() => playing(page)).toHaveLength(1);
-  await sim.scrollIntoViewIfNeeded();
-  await panel.getByRole("button", { name: m.ui.listen }).click();
-  await expect.poll(() => playing(page)).toEqual([expect.stringContaining("/plumbing-")]);
-
-  // A new trade is a new call: silent again, and its dashboard ends on a result.
-  await trade("heating").click();
-  await expect(trade("heating")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => playing(page)).toEqual([]);
-  const range = panel.locator(".tc-cd-range");
-  await range.fill((await range.getAttribute("max"))!);
-  const results = Object.values(m.scenarios.heating.variants).map((v) => v.result);
-  await expect(panel.locator(".tc-cd-dash")).toContainText(new RegExp(results.join("|")));
-  await expect(panel.locator(".tc-rc")).toHaveAttribute("data-wf-phase", "notify");
-
-  // The SMS tab stops the sound and keeps the trade.
-  await panel.getByRole("button", { name: m.ui.listen }).click();
-  await expect.poll(() => playing(page)).toHaveLength(1);
-  await tabs.nth(2).click();
-  await expect.poll(() => playing(page)).toEqual([]);
-  await expect(sim.locator('[role="tabpanel"]:not([hidden])').getByRole("button", { name: m.scenarios.heating.label, exact: true })).toHaveAttribute("aria-pressed", "true");
-});
-
 test("CALLDEMO-03: switching language stops the sound", async ({ page }) => {
   await trackAudio(page);
   await page.goto("/");
-  const { m, panel, sim } = views(page, "en");
-  await sim.scrollIntoViewIfNeeded();
-  await panel.getByRole("button", { name: m.ui.listen }).click();
+  const { m, hero } = views(page, "en");
+  await hero.getByRole("button", { name: m.ui.listen }).click();
   await expect.poll(() => playing(page)).toHaveLength(1);
   await page.getByRole("button", { name: "EN, change language" }).first().click();
   await page.locator("[data-locale-option=fr]:visible").first().click();
@@ -146,23 +106,20 @@ test.describe("reduced motion", () => {
 
 test.describe("no script", () => {
   test.use({ javaScriptEnabled: false });
-  test("CALLDEMO-05: without script both demonstrations show the finished call", async ({ page }) => {
+  test("CALLDEMO-05: without script the hero shows the finished call", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".tc-seg").first()).toBeHidden();
     await expect(page.locator(".tc-rc").filter({ visible: true }).first()).toHaveAttribute("data-wf-phase", "notify");
-    await expect(page.locator(".tc-tabs [role=tabpanel]:not([hidden]) .tc-cd-dash").filter({ visible: true })).toHaveCount(1);
   });
 });
 
 for (const lang of ["en", "fr"] as const) {
-  test(`CALLDEMO-06 ${lang}: no axe violations with the call views open`, async ({ page }) => {
+  test(`CALLDEMO-06 ${lang}: no axe violations with the call view open`, async ({ page }) => {
     await page.goto(lang === "en" ? "/" : "/fr");
-    const { sim } = views(page, lang);
-    await sim.scrollIntoViewIfNeeded();
+    await expect(views(page, lang).hero).toBeVisible();
     // Settled states only: text halfway through a fade is not what anyone reads.
     await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
     const results = await new AxeBuilder({ page })
-      .include(".tc-tabs")
       .include("figure")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
@@ -176,11 +133,10 @@ for (const viewport of [
 ]) {
   test.describe(`${viewport.width}px`, () => {
     test.use({ viewport, isMobile: true, hasTouch: true });
-    test(`CALLDEMO-07 ${viewport.width}px: the demonstrations fit the screen`, async ({ page }) => {
+    test(`CALLDEMO-07 ${viewport.width}px: the demonstration fits the screen`, async ({ page }) => {
       await page.goto("/fr");
-      const { hero, sim } = views(page, "fr");
+      const { hero } = views(page, "fr");
       await expect(hero).toBeVisible();
-      await sim.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   });
