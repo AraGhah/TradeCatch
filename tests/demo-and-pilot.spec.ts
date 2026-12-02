@@ -63,18 +63,13 @@ test.describe("first-demo journeys", () => {
     ).toBeFocused();
   });
 
-  test("the video card on the home page opens a labelled player that fits on screen (English)", async ({
+  test("the video card on the receptionist page opens a labelled player that fits on screen (English)", async ({
     page,
   }) => {
-    await page.goto("/");
+    // The home page no longer shows the video card; /receptionist keeps it.
+    await page.goto("/receptionist");
     await rejectCookiesIfVisible(page);
 
-    // The demonstrations open on "Simulate a call"; the story is its own tab.
-    await page
-      .getByRole("tab", { name: "View the story" })
-      .filter({ visible: true })
-      .first()
-      .click();
     const card = page.getByRole("button", {
       name: /Watch the video.*Under the sink/,
     });
@@ -103,17 +98,12 @@ test.describe("first-demo journeys", () => {
   test("the same video plays in French with French captions and label", async ({
     page,
   }) => {
-    await page.goto("/fr");
+    await page.goto("/fr/receptionniste");
     await page
       .getByRole("button", { name: "Refuser les non essentiels" })
       .click({ timeout: 2_000 })
       .catch(() => undefined);
 
-    await page
-      .getByRole("tab", { name: /Voir l.histoire/ })
-      .filter({ visible: true })
-      .first()
-      .click();
     const card = page.getByRole("button", {
       name: /Regarder la vidéo.*Sous l’évier/,
     });

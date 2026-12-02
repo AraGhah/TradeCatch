@@ -165,6 +165,31 @@
         }
       ]
     },
+    "benefitsBand": {
+      "eyebrow": "What you gain",
+      "headline": "Stop letting a missed call become a lost contract.",
+      "intro": "TradeCatch works while you are out on the job.",
+      "label": "What TradeCatch does for you",
+      "items": [
+        {
+          "title": "Every call answered",
+          "body": "Even when you are busy."
+        },
+        {
+          "title": "Automated booking",
+          "body": "Based on your availability, on the Professional plan."
+        },
+        {
+          "title": "Available 24/7",
+          "body": "Even outside your working hours."
+        },
+        {
+          "title": "More opportunities",
+          "body": "Fewer potential customers lost."
+        }
+      ],
+      "bookingPending": "Based on your availability, on the Professional plan, switched on once tested with your calendar."
+    },
     "proofExamples": {
       "demoCta": "Watch the demo"
     },
@@ -1579,74 +1604,7 @@
       "Answers in French or English, under your business name.",
       "Captures the name, address, service needed and how urgent it is.",
       "Sends you the request so you can call back when you are free."
-    ],
-    "simulator": {
-      "tabsLabel": "Demo",
-      "tabWatch": "Watch the story",
-      "tabTry": "Try the text follow-up",
-      "badge": "Text follow-up",
-      "title": "Texting backs up your line.",
-      "intro": "Texts complement the receptionist. Pick a trade, let a call ring out, and see what the customer receives and what lands in your dashboard.",
-      "tradeLabel": "Trade",
-      "trades": [
-        {
-          "id": "plumbing",
-          "label": "Plumbing",
-          "ask": "My water heater is leaking. Can someone come this week?",
-          "service": "Water heater leak"
-        },
-        {
-          "id": "electrical",
-          "label": "Electrical",
-          "ask": "Half my outlets stopped working. Can someone check this week?",
-          "service": "Outlets not working"
-        },
-        {
-          "id": "heating",
-          "label": "Heating",
-          "ask": "My furnace won’t turn on. Can someone come this week?",
-          "service": "Furnace not starting"
-        }
-      ],
-      "start": "Miss the call",
-      "again": "Run it again",
-      "skip": "Skip to the end",
-      "note": "Runs in your browser. No call is made and no text is sent.",
-      "appTitle": "Requests",
-      "today": "Today",
-      "newToday": "New today",
-      "empty": "No new requests yet",
-      "newCustomer": "New customer",
-      "textBack": "Sorry we missed your call. How can we help today?",
-      "threadLabel": "Text conversation",
-      "fieldService": "Service",
-      "fieldName": "Name",
-      "fieldAddress": "Address",
-      "fieldBooked": "Appointment",
-      "fieldRequest": "Prefers",
-      "name": "Sam",
-      "address": "24 Maple Street",
-      "prefers": "Thursday morning",
-      "weekLabel": "This week",
-      "days": [
-        "Mon",
-        "Tue",
-        "Wed",
-        "Thu",
-        "Fri"
-      ],
-      "otherJob": "Other job",
-      "tentative": "To confirm",
-      "status": {
-        "ringing": "Incoming call",
-        "missed": "Missed call",
-        "texted": "Text sent automatically",
-        "replied": "Customer replied",
-        "captured": "Details captured",
-        "booked": "Booked",
-        "request": "Needs a time"
-      }
-    }
+    ]
   },
   "errors": {
     "eyebrow": "Something went wrong",
@@ -5686,23 +5644,6 @@
         "summary": "Call summary on your dashboard"
       }
     },
-    "sim": {
-      "tabsLabel": "Ways to see TradeCatch",
-      "tabStory": "View the story",
-      "tabCall": "Simulate a call",
-      "tabSms": "Simulate an SMS",
-      "badge": "Call simulation",
-      "title": "Hear your receptionist handle a call",
-      "intro": "Pick a trade and watch a real call unfold: the receptionist answers, understands the job, and your dashboard fills in as they talk.",
-      "tradeLabel": "Choose a trade",
-      "scenario": {
-        "heating": "Booking an appointment",
-        "plumbing": "An emergency call",
-        "electrical": "A caller who asks for you"
-      },
-      "note": "A scripted demonstration that runs in your browser. No call is placed, no text is sent and nothing is booked.",
-      "proLink": "See the Professional plan"
-    },
     "scenarios": {
       "heating": {
         "label": "Heating",
@@ -5724,7 +5665,9 @@
               "Thanks, Sam. One moment, I’m checking the calendar.",
               "Tomorrow morning is full. I can offer tomorrow at 1 p.m., or Friday at 8 a.m.",
               "Tomorrow at 1 works for me.",
-              "Perfect. You’re booked for tomorrow at 1 p.m. for your furnace.",
+              "Just to confirm: tomorrow, Thursday, at 1 p.m., at 24 Maple Street in Laval. Is that right?",
+              "Yep, that’s right.",
+              "Perfect, you’re all booked for Thursday at 1 for your furnace.",
               "Great, thanks a lot!",
               "You’re welcome, Sam. Have a good day!"
             ],
@@ -5745,7 +5688,7 @@
             "notifyTitle": "New job booked",
             "notifyBody": "Sam Tremblay: furnace, tomorrow 1 p.m.",
             "result": "Appointment booked",
-            "srSummary": "Illustration with a fictional heating company: Sam calls about a furnace that bangs when it starts. Lucie, the receptionist, answers in French and English, checks that it still heats and that there is no gas smell, takes his name and address, checks the calendar, explains that tomorrow morning is full, offers tomorrow at 1 p.m. or Friday at 8 a.m., and books tomorrow at 1 p.m. The call summary then appears on the contractor’s dashboard."
+            "srSummary": "Illustration with a fictional heating company: Sam calls about a furnace that bangs when it starts. Lucie, the receptionist, answers in French and English, checks that it still heats and that there is no gas smell, takes his name and address, checks the calendar, explains that tomorrow morning is full, offers tomorrow at 1 p.m. or Friday at 8 a.m., reads the day, time and address back to Sam, and books tomorrow at 1 p.m. once he confirms. The call summary then appears on the contractor’s dashboard."
           },
           "request": {
             "lines": [
