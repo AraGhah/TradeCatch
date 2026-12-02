@@ -2,16 +2,16 @@
 /**
  * Builds the homepage call demonstrations' audio from the scripts on screen.
  *
- *   node --env-file=<path to .env.local> scripts/build-call-demo-audio.mjs [--only en/heating-booked] [--verify]
+ *   node --env-file=<path to .env.local> scripts/build-call-demo-audio.mjs [--only en/heating-booked,fr/heating-booked] [--verify]
  *
  * For every locale, trade and recording (src/components/call-demo/scenarios.ts)
  * this:
- *   1. speaks each line of the `callDemo` messages with OpenAI text-to-speech:
- *      the receptionist with `marin`, the voice the live receptionist uses by
- *      default, and every customer and owner with a voice of their own. The
- *      opening line is split, as on a real call: the French welcome in the
- *      French voice, "How can I help you?" in English. Lines are cached in
- *      .artifacts/call-demo/tts by voice, direction and text;
+ *   1. speaks each line of the `callDemo` messages with ElevenLabs
+ *      (ELEVENLABS_API_KEY, model eleven_v3), with native voices: Québécois
+ *      voices for French, North American voices for English. The opening line
+ *      is split, as on a real call: the French welcome, then "How can I help
+ *      you?" in English, both in the receptionist's own voice. Lines are cached
+ *      in .artifacts/call-demo/tts by model, voice, settings and text;
  *   2. lays the lines out with natural pauses, after a short ring, with a quiet
  *      line during a transfer's hold (no music);
  *   3. band-limits the mix to a telephone line (300 to 3400 Hz), evens the
@@ -20,7 +20,7 @@
  *      starts and ends, and a loudness curve that drives the waveform, so the
  *      captions, the waveform and the dashboard can never drift from the audio.
  *
- * --verify transcribes each file back (gpt-4o-transcribe) and prints how far
+ * --verify (needs OPENAI_API_KEY) transcribes each file back (gpt-4o-transcribe) and prints how far
  * the words heard are from the script, to catch a mispronounced or dropped
  * line. Listening is still needed: a transcript cannot judge how natural a
  * voice sounds.
@@ -39,7 +39,7 @@ const OUT_DIR = path.join(ROOT, "public", "demo-audio");
 const TIMING = path.join(ROOT, "src", "components", "call-demo", "audio-timing.json");
 const RATE = 16000;
 const ENV_MS = 50;
-const TTS_MODEL = "gpt-4o-mini-tts";
+const TTS_MODEL = "eleven_v3";
 const STT_MODEL = "gpt-4o-transcribe";
 
 const { SCENARIOS, SCENARIO_IDS, RING_MS, ANSWER_MS, audioKey, lineSpeakers } = await import(
@@ -47,11 +47,16 @@ const { SCENARIOS, SCENARIO_IDS, RING_MS, ANSWER_MS, audioKey, lineSpeakers } = 
 );
 
 const args = process.argv.slice(2);
-const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
+const only = args.includes("--only") ? new Set(args[args.indexOf("--only") + 1].split(",")) : null;
 const verify = args.includes("--verify");
-const key = process.env.OPENAI_API_KEY;
+const key = process.env.ELEVENLABS_API_KEY;
+const openaiKey = process.env.OPENAI_API_KEY;
 if (!key) {
-  console.error("OPENAI_API_KEY is not set (run with --env-file=<path to .env.local>).");
+  console.error("ELEVENLABS_API_KEY is not set (run with --env-file=<path to .env.local>).");
+  process.exit(1);
+}
+if (verify && !openaiKey) {
+  console.error("--verify needs OPENAI_API_KEY.");
   process.exit(1);
 }
 
@@ -62,69 +67,95 @@ const FFMPEG = (() => {
   throw new Error("ffmpeg not found");
 })();
 
-// ── Voices ───────────────────────────────────────────────────────────────────
-const ACCENT = {
-  en: "Accent: natural North American English.",
-  fr: "Language: Canadian French. Accent: natural Québécois French from Montreal, with Québec pronunciation, vowels and rhythm; never European French.",
-};
-const PHONE =
-  "This is a real phone call: natural, conversational pacing with small natural hesitations, never robotic, never like an announcer.";
+// ── Voices (ElevenLabs voice ids, per language) ─────────────────────────────
+// French lines use Québécois voices, English lines North American ones. Each
+// person keeps one voice for the whole call, also across the bilingual welcome.
+// eleven_v3 takes stability 0 (creative), 0.5 (natural) or 1 (robust).
 const AGENT = {
-  voice: "marin",
-  persona:
-    "Voice: Lucie, a warm, friendly and professional receptionist answering the phone for a small home-services company. Delivery: calm, unhurried but efficient, kind; not salesy, no exaggerated cheerfulness.",
+  en: "hpp4J3VqNfWAUOO0d1Us", // Bella: professional, bright, warm
+  fr: "WW0JfNPk5DgcQdM0d6X6", // Claudia: Québec French, conversational
 };
 const PEOPLE = {
   heating: {
-    caller: {
-      voice: "ash",
-      persona:
-        "Voice: Sam, a homeowner in his forties calling a heating contractor about a noisy furnace. Delivery: casual, friendly, a little concerned, everyday speech.",
-    },
+    // Sam, a homeowner calling about a noisy furnace.
+    caller: { en: "iP95p4xoKVk53GoZ742B", fr: "vB6a2kqKn8Uola8QAlvL" }, // Chris; Max (Québécois)
   },
   plumbing: {
-    caller: {
-      voice: "coral",
-      persona:
-        "Voice: Julie, a homeowner calling a plumber right after a pipe burst in her kitchen. Delivery: stressed and hurried at first, slightly out of breath, then relieved at the end. Natural, not theatrical.",
-    },
-    owner: {
-      voice: "cedar",
-      persona:
-        "Voice: Éric, an on-call plumber picking up an urgent transferred call. Delivery: calm, reassuring, efficient.",
-    },
+    // Julie, right after a pipe burst; Éric, the on-call plumber.
+    caller: { en: "EXAVITQu4vr4xnSDxMaL", fr: "UJCi4DDncuo0VJDSIegj" }, // Sarah; Amélie (Québec)
+    owner: { en: "TX3LPaxmHKxFdv7VOQHJ", fr: "j9RedbMRSNQ74PyikQwD" }, // Liam; Louis Boutin (Québec)
   },
   electrical: {
-    caller: {
-      voice: "echo",
-      persona: "Voice: David, a calm homeowner following up on a quote. Delivery: polite, relaxed, everyday speech.",
-    },
-    owner: {
-      voice: "onyx",
-      persona:
-        "Voice: Marc, the owner of a small electrical company, picking up a transferred call. Delivery: friendly, confident, relaxed.",
-    },
+    // David, following up on a quote; Marc, the owner.
+    caller: { en: "y0s2ExEMuum3muUnA6Zd", fr: "j9RedbMRSNQ74PyikQwD" }, // Marcus; Louis Boutin (Québec)
+    owner: { en: "iP95p4xoKVk53GoZ742B", fr: "2dxaXwaYxEEIDjoHj0V4" }, // Chris; Leo (Québec)
+  },
+};
+const SETTINGS = { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true, speed: 1 };
+
+// ── How people really talk ───────────────────────────────────────────────────
+// The captions stay clean, like subtitles; the voices say the line the way a
+// person would on the phone: a filler here and there, a breath, a warmer or more
+// relieved tone. Square brackets are eleven_v3 audio tags (delivery, never read
+// aloud); "..." is a short hesitation. Keep it light: one touch per line at most,
+// and the receptionist calmer than the caller.
+const HUMAN = {
+  en: {
+    "Hi! My furnace makes a loud banging noise every time it starts.":
+      "Hi, yeah... um, my furnace makes this loud banging noise every time it starts.",
+    "I see. Is it still heating? And do you smell any gas?":
+      "Okay, I see. Is it still heating? And... do you smell any gas?",
+    "It still heats, and no smell. Could someone come by tomorrow morning?":
+      "Uh, it still heats, yeah, and no smell. Could someone come by tomorrow morning?",
+    "Sure. What’s your name and the service address?": "Sure. What’s your name, and the service address?",
+    "Sam Tremblay, 24 Maple Street, in Laval.": "Sam Tremblay... 24 Maple Street, in Laval.",
+    "Thanks, Sam. One moment, I’m checking the calendar.": "Thanks, Sam. One moment... I’m just checking the calendar.",
+    "Tomorrow morning is full. I can offer tomorrow at 1 p.m., or Friday at 8 a.m.":
+      "Okay, so tomorrow morning is full. I can offer tomorrow at 1 p.m., or Friday at 8 a.m.",
+    "Tomorrow at 1 works for me.": "Oh, tomorrow at 1 works for me.",
+    "Yep, that’s right.": "Yep, that’s right.",
+    "Great, thanks a lot!": "[relieved] Great, thanks a lot!",
+    "You’re welcome, Sam. Have a good day!": "[warmly] You’re welcome, Sam. Have a good day!",
+  },
+  fr: {
+    "Bonjour! Ma fournaise fait un gros bruit de cognement chaque fois qu’elle part.":
+      "Bonjour! Euh, ma fournaise fait un gros bruit de cognement chaque fois qu’elle part.",
+    "Je vois. Est-ce qu’elle chauffe encore? Sentez-vous une odeur de gaz?":
+      "Je vois. Est-ce qu’elle chauffe encore? Pis... sentez-vous une odeur de gaz?",
+    "Elle chauffe encore, pis aucune odeur. Quelqu’un pourrait passer demain matin?":
+      "Euh, elle chauffe encore, oui, pis aucune odeur. Quelqu’un pourrait passer demain matin?",
+    "Sam Tremblay, 24, rue des Érables, à Laval.": "Sam Tremblay... 24, rue des Érables, à Laval.",
+    "Merci, Sam. Un instant, je vérifie l’horaire.": "Merci, Sam. Un instant... je vérifie l’horaire.",
+    "Demain matin est complet. Je peux vous offrir demain à 13 h, ou vendredi à 8 h.":
+      "Bon, demain matin est complet. Je peux vous offrir demain à 13 h, ou vendredi à 8 h.",
+    "Demain 13 h, c’est parfait.": "Ah, demain 13 h, c’est parfait.",
+    "Super, merci beaucoup!": "[relieved] Super, merci beaucoup!",
+    "Ça me fait plaisir, Sam. Bonne journée!": "[warmly] Ça me fait plaisir, Sam. Bonne journée!",
   },
 };
 
 /** What the voice reads, when it differs from the caption. */
 function spoken(text, lang) {
+  const human = HUMAN[lang][text] ?? text;
   // A civic number in words: read as digits, "118, avenue" came out as "1118".
-  if (lang === "fr") return text.replace(/(\d+) h\b/g, "$1 heures").replace(/\b118,/g, "cent dix-huit,");
-  return text;
+  if (lang === "fr") return human.replace(/(\d+) h\b/g, "$1 heures").replace(/\b118,/g, "cent dix-huit,");
+  return human;
 }
 
+/** The words a listener should hear: the spoken line without its audio tags. */
+const heardText = (text, lang) => spoken(text, lang).replace(/\[[^\]]*\]\s*/g, "");
+
 // ── Text to speech, cached ───────────────────────────────────────────────────
-async function tts(text, voice, instructions) {
+async function tts(text, voice, lang) {
   fs.mkdirSync(CACHE, { recursive: true });
-  const id = createHash("sha256").update(JSON.stringify([TTS_MODEL, voice, instructions, text])).digest("hex").slice(0, 24);
-  const file = path.join(CACHE, `${id}.wav`);
+  const id = createHash("sha256").update(JSON.stringify(["elevenlabs", TTS_MODEL, voice, lang, SETTINGS, text])).digest("hex").slice(0, 24);
+  const file = path.join(CACHE, `${id}.mp3`);
   if (fs.existsSync(file)) return file;
   for (let attempt = 1; ; attempt++) {
-    const res = await fetch("https://api.openai.com/v1/audio/speech", {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: TTS_MODEL, voice, input: text, instructions, response_format: "wav" }),
+      headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({ text, model_id: TTS_MODEL, language_code: lang, voice_settings: SETTINGS }),
     });
     if (res.ok) {
       fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
@@ -198,16 +229,21 @@ function gapBefore(index, prev, who) {
 }
 
 async function lineAudio(text, who, lang, scenario, bilingual) {
-  const person = who === "agent" ? AGENT : PEOPLE[scenario][who];
-  const instructions = (accent) => `${person.persona} ${accent} ${PHONE}`;
+  const voice = (who === "agent" ? AGENT : PEOPLE[scenario][who])[lang];
   if (bilingual) {
     // "Bonjour, ici Lucie de …." in French, then the question in English.
     const cut = text.indexOf(". ") + 1;
-    const fr = level(decode(await tts(text.slice(0, cut).trim(), person.voice, instructions(ACCENT.fr))));
-    const en = level(decode(await tts(text.slice(cut).trim(), person.voice, instructions(ACCENT.en))));
+    const fr = level(decode(await tts(text.slice(0, cut).trim(), voice, "fr")));
+    const en = level(decode(await tts(text.slice(cut).trim(), voice, "en")));
     return concat([fr, new Float32Array(samples(260)), en]);
   }
-  return level(decode(await tts(spoken(text, lang), person.voice, instructions(ACCENT[lang]))));
+  return level(decode(await tts(spoken(text, lang), voice, lang)));
+}
+
+/** A real line is never digitally silent: a faint hiss under the whole call. */
+function withLineNoise(mix) {
+  const floor = line(ms(mix.length), 91);
+  return mix.map((s, i) => s + floor[i] * 0.7);
 }
 
 function concat(parts) {
@@ -273,7 +309,7 @@ for (const lang of ["en", "fr"]) {
   for (const id of SCENARIO_IDS) {
     for (const [variant, spec] of Object.entries(SCENARIOS[id].variants)) {
       const name = audioKey(lang, id, variant);
-      if (only && only !== name) continue;
+      if (only && !only.has(name)) continue;
       const lines = messages[lang].scenarios[id].variants[variant].lines;
       const speakers = lineSpeakers(spec);
       if (lines.length !== speakers.length) {
@@ -305,11 +341,11 @@ for (const lang of ["en", "fr"]) {
         li++;
       }
       parts.push(new Float32Array(samples(350)));
-      const mix = phoneLine(concat(parts));
+      const mix = phoneLine(withLineNoise(concat(parts)));
       const file = path.join(OUT_DIR, lang, `${id}-${variant}.m4a`);
       encode(mix, file);
       timing.audio[name] = { ms: ms(mix.length), steps, env: envelope(mix) };
-      built.push({ name, file, lang, lines });
+      built.push({ name, file, lang, lines: lines.map((l) => heardText(l, lang)) });
       console.log(`${name}: ${(mix.length / RATE).toFixed(1)} s, ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
     }
   }
@@ -344,11 +380,11 @@ if (verify) {
     form.append("language", lang);
     const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}` },
+      headers: { Authorization: `Bearer ${openaiKey}` },
       body: form,
     });
     const heard = res.ok ? (await res.json()).text : `(transcription failed: ${res.status})`;
-    const script = words(lines.map((l) => spoken(l, lang)).join(" "));
+    const script = words(lines.join(" "));
     const got = words(heard);
     const wer = distance(script, got) / script.length;
     console.log(`\n${name}: word error ${(wer * 100).toFixed(1)}%\n  heard: ${heard}`);

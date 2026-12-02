@@ -126,6 +126,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
           { pause: 1200 },
           { line: "agent", gap: 0, set: { action: 1, caps: 6 } },
           { line: "caller", set: { action: 2 } },
+          // The day, time and address read back, and a yes, before anything is booked.
+          { line: "agent" },
+          { line: "caller" },
           { line: "agent", set: { action: 3, caps: 7 } },
           { line: "caller" },
           { line: "agent" },
