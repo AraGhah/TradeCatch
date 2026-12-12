@@ -339,7 +339,7 @@ export async function reconcileGoogleBusy(organizationId: string) {
  * can be read or sent (open() answers `not_configured` for every one), so the
  * pass has no work. It used to read the sync tables anyway: on the production
  * database, where they are missing (scheduling schema drift, see
- * docs/INCIDENT-2026-11-25-RECURRING-OUTAGES.md), that read failed every minute
+ * docs/history/incidents/2026-11-25-recurring-outages.md), that read failed every minute
  * from 2026-11-22, which failed the whole per-minute cron run each time. The
  * missing tables stay visible in System Health ("Calendar check unavailable")
  * and `node scripts/schema-targeted.js --check`; once credentials are set the

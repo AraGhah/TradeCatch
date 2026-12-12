@@ -110,4 +110,4 @@ Before Module A go-live:
    may not apply across Twilio — treat Console enablement as a go-live blocker.
 6. Verify escalation chain snapshots at first alert and contacts every backup before owner.
 
-See `docs/CAPABILITY_MATRIX.md` for what may be advertised vs what is illustrative/planned.
+See `docs/product/capability-matrix.md` for what may be advertised vs what is illustrative/planned.

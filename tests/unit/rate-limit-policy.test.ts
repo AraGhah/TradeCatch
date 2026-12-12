@@ -103,12 +103,12 @@ describe("policy table", () => {
     assert.ok(POLICIES["sensitive.account-export"].capacity <= 3);
   });
 
-  it("is documented: docs/RATE_LIMITS.md states each policy's burst, refill and scope as the code has them", () => {
+  it("is documented: docs/security/rate-limits.md states each policy's burst, refill and scope as the code has them", () => {
     const doc = readFileSync(join(root, "docs", "RATE_LIMITS.md"), "utf8");
     const stale = Object.entries(POLICIES)
       .map(([id, p]) => `| \`${id}\` | ${p.capacity} | ${describeRefill(p.refillEveryMs)} | ${p.per} |`)
       .filter((row) => !doc.includes(row));
-    assert.deepEqual(stale, [], "update these rows in docs/RATE_LIMITS.md");
+    assert.deepEqual(stale, [], "update these rows in docs/security/rate-limits.md");
   });
 
   it("is the only place limits are written: routes and product code ask for a policy by name", () => {
