@@ -11,7 +11,7 @@ import { displayPriority, type DisplayPriority, type Incident, type ServiceHealt
  * explanation, a corrective action and whether retrying helps, comes from
  * Taranis AI's task FAILURE_MESSAGES (src/models/models/task.py) and its
  * health endpoint's up/down/n-a states; no Taranis code is used (see
- * docs/OSS-REUSE-TARANIS-HANDY.md).
+ * docs/history/taranis-and-handy-code-reuse.md).
  *
  * The console renders each `rule` in English or French; this module returns
  * codes and short parameters only, so the same diagnosis can be sent in an

@@ -2,7 +2,7 @@
  * Alert thresholds and monitoring windows (KAN-28).
  *
  * Every number that decides "is this worth waking an administrator?" lives in
- * this one table so it can be reviewed, documented (docs/KAN-28-MONITORING.md)
+ * this one table so it can be reviewed, documented (docs/operations/monitoring-and-alerts.md)
  * and tuned without touching code: set MONITOR_THRESHOLDS_JSON to a partial
  * object with the same shape. An unreadable or out-of-range override never
  * disables monitoring: bad keys are ignored and values are clamped.

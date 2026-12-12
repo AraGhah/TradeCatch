@@ -11,7 +11,7 @@ import type { BucketSpec } from "./token-bucket";
  * `capacity` requests may arrive at once, then one more is allowed every
  * `refillEveryMs`. Route handlers ask for a policy by name instead of
  * carrying their own numbers, so the limits live in one reviewable place and
- * docs/RATE_LIMITS.md can be checked against it.
+ * docs/security/rate-limits.md can be checked against it.
  *
  * Reading the numbers: `perWindow(20, 15 * MIN)` is "20 at once, then one
  * every 45 seconds", which averages 20 per 15 minutes. Strictness is about

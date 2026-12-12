@@ -3,7 +3,7 @@
 Answers the contractor's phone, qualifies the caller in French or English,
 transfers to a person when appropriate, bridges emergencies to the on-call
 line, and sends the owner a structured summary. **Pilot** — see
-`docs/CAPABILITY_MATRIX.md` for what may be advertised.
+`docs/product/capability-matrix.md` for what may be advertised.
 
 Designed after three open-source projects (ideas, not code):
 
@@ -236,7 +236,7 @@ lead capture. The response reports `emailSequence: { enrolled, reason }`.
 ## Natural, bilingual conversation
 
 Every call opens in Canadian French; `1` selects English, `2` French, no key means
-French (`language-select.ts`, see `docs/TWILIO_RECEPTIONIST_SETUP.md`). The LiveKit
+French (`language-select.ts`, see `docs/integrations/twilio-receptionist-setup.md`). The LiveKit
 agent in `agents/receptionist` reads the same menu from the same config.
 
 The rule brain follows eight steps and skips the ones that do not apply: greeting →
