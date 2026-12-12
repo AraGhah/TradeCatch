@@ -1,7 +1,7 @@
+import { decryptSecret, encryptSecret } from "@/lib/server/secret-crypto";
 import { z } from "zod";
 import { orgHasFeature } from "@/product/saas/entitlements";
 import type { Organization } from "@/product/saas/types";
-import { decryptSecret, encryptSecret } from "../crypto";
 import type { SchedulingService } from "../service";
 import type { SchedulingStore } from "../store";
 import {

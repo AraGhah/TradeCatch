@@ -1,4 +1,11 @@
-import { createHash, createCipheriv, createDecipheriv, randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  createHmac,
+  timingSafeEqual,
+} from "node:crypto";
 
 function keyFrom(secret: string): Buffer {
   return createHash("sha256").update(secret, "utf8").digest();
@@ -8,7 +15,10 @@ function keyFrom(secret: string): Buffer {
 export function encryptSecret(plain: string, secret: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", keyFrom(secret), iv);
-  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const encrypted = Buffer.concat([
+    cipher.update(plain, "utf8"),
+    cipher.final(),
+  ]);
   const tag = cipher.getAuthTag();
   return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
 }
@@ -16,7 +26,11 @@ export function encryptSecret(plain: string, secret: string): string {
 export function decryptSecret(payload: string, secret: string): string {
   const [iv, tag, data] = payload.split(".");
   if (!iv || !tag || !data) throw new Error("Invalid token payload");
-  const decipher = createDecipheriv("aes-256-gcm", keyFrom(secret), Buffer.from(iv, "base64url"));
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    keyFrom(secret),
+    Buffer.from(iv, "base64url"),
+  );
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([
     decipher.update(Buffer.from(data, "base64url")),
@@ -33,7 +47,9 @@ export function signState(payload: string, secret: string): string {
 export function verifyState(token: string, secret: string): string | null {
   const [body, mac] = token.split(".");
   if (!body || !mac) return null;
-  const expected = createHmac("sha256", secret).update(body).digest("base64url");
+  const expected = createHmac("sha256", secret)
+    .update(body)
+    .digest("base64url");
   const a = Buffer.from(expected);
   const b = Buffer.from(mac);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;

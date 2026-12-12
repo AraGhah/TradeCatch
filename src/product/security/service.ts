@@ -1,4 +1,4 @@
-import { encryptSecret, decryptSecret } from "@/product/scheduling/crypto";
+import { encryptSecret, decryptSecret } from "@/lib/server/secret-crypto";
 import { allows, maskPhone, type SecurityAction } from "./permissions";
 import { sanitizeChanges, type AuditChange } from "./audit-changes";
 import {

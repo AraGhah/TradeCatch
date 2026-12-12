@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { signState } from "../../src/product/scheduling/crypto";
+import { signState } from "../../src/lib/server/secret-crypto";
 import { buildGoogleAuthUrl, readOAuthState } from "../../src/product/scheduling/google";
 
 const SECRET = "calendar-state-test-secret";
