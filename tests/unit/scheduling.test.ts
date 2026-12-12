@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { decryptSecret, encryptSecret } from "../../src/product/scheduling/crypto";
+import { decryptSecret, encryptSecret } from "../../src/lib/server/secret-crypto";
 import {
   createSchedulingService,
   createSimulatedCalendar,

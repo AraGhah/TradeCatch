@@ -4,7 +4,7 @@ import {
   decryptSecret,
   signState,
   verifyState,
-} from "@/product/scheduling/crypto";
+} from "@/lib/server/secret-crypto";
 import { GmailApiError, failureFromResponse } from "./errors";
 import type { GmailAccount } from "./types";
 
