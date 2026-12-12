@@ -40,11 +40,20 @@
   // One Durable Object per live ConversationRelay call: it holds Twilio's
   // WebSocket (ElevenLabs voices). Bindings are not inherited by env.staging,
   // so staging repeats it; the migration below creates the class (no data).
+  // MONITOR_OUTAGES: one instance keeping database outages outside the
+  // database, so an outage the monitor could only email about is recorded as an
+  // incident (with its start time and a resolution email) once the database is
+  // back. See src/product/reliability/outage-ledger.ts. The v2 migration
+  // creates the class (no data).
   "durable_objects": {
-    "bindings": [{ "name": "VOICE_RELAY", "class_name": "VoiceRelaySession" }],
+    "bindings": [
+      { "name": "VOICE_RELAY", "class_name": "VoiceRelaySession" },
+      { "name": "MONITOR_OUTAGES", "class_name": "MonitorOutageLedger" },
+    ],
   },
   "migrations": [
     { "tag": "v1-voice-relay", "new_sqlite_classes": ["VoiceRelaySession"] },
+    { "tag": "v2-monitor-outage-ledger", "new_sqlite_classes": ["MonitorOutageLedger"] },
   ],
   "env": {
     // Isolated staging / demo Worker. Deploy with:
@@ -75,6 +84,7 @@
       "durable_objects": {
         "bindings": [
           { "name": "VOICE_RELAY", "class_name": "VoiceRelaySession" },
+          { "name": "MONITOR_OUTAGES", "class_name": "MonitorOutageLedger" },
         ],
       },
       "vars": {

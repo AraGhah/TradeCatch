@@ -1,5 +1,5 @@
-import { Pool } from "pg";
 import { createId } from "@/lib/id";
+import { createPostgresPoolCache } from "@/lib/postgres-pool";
 import {
   normalizeEmail,
   type EmailAutomationStore,
@@ -12,16 +12,9 @@ import type {
   SequenceStep,
 } from "./types";
 
-const pools = new Map<string, Pool>();
-
-function getPool(url: string) {
-  let pool = pools.get(url);
-  if (!pool) {
-    pool = new Pool({ connectionString: url, max: 5 });
-    pools.set(url, pool);
-  }
-  return pool;
-}
+// The shared factory: a Worker-safe pool per invocation, with the connect and
+// query time limits every other store has (see postgres-pool.ts).
+const getPool = createPostgresPoolCache({ max: 5 });
 
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 const isoOpt = (v: unknown) => (v ? iso(v) : undefined);

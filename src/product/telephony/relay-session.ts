@@ -41,7 +41,28 @@ export type RelayEnv = {
   TWILIO_AUTH_TOKEN?: string;
   MISSED_CALL_PUBLIC_WEBHOOK_BASE?: string;
   NEXT_PUBLIC_SITE_URL?: string;
+  /** Milliseconds before a slow answer is covered with "Un instant." (0: never). */
+  VOICE_RELAY_FILLER_MS?: string;
 };
+
+/**
+ * Said when the receptionist takes longer than a person would to start
+ * answering (the model is thinking), so the caller never wonders whether the
+ * line dropped. Short and neutral, said at most once per turn, and only in a
+ * language the call has settled on.
+ */
+const FILLER: Record<string, string> = {
+  "fr-CA": "Un instant.",
+  "en-US": "One moment.",
+};
+const DEFAULT_FILLER_MS = 1_800;
+
+function fillerDelayMs(env: RelayEnv): number {
+  const raw = env.VOICE_RELAY_FILLER_MS?.trim();
+  if (!raw) return DEFAULT_FILLER_MS;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 10_000 ? n : DEFAULT_FILLER_MS;
+}
 
 export type RelayTurnRequest = {
   sessionId: string;
@@ -49,6 +70,8 @@ export type RelayTurnRequest = {
   kind: "prompt" | "dtmf" | "silence";
   speech?: string;
   digits?: string;
+  /** The language Twilio heard this prompt in ("fr", "en-US"), when it says. */
+  language?: string;
 };
 
 type Attachment = {
@@ -202,6 +225,7 @@ export class VoiceRelaySession {
         await this.turn(ws, attachment, {
           kind: "prompt",
           speech: typeof msg.voicePrompt === "string" ? msg.voicePrompt : "",
+          ...(typeof msg.lang === "string" ? { language: msg.lang.slice(0, 16) } : {}),
         });
         return;
       }
@@ -245,6 +269,20 @@ export class VoiceRelaySession {
     input: Omit<RelayTurnRequest, "sessionId" | "callSid">,
   ): Promise<void> {
     let result: RelayTurn;
+    // Only a caller's words wait on the model; a silence or a key does not.
+    const delay = input.kind === "prompt" ? fillerDelayMs(this.env) : 0;
+    const filler = attachment.language ? FILLER[attachment.language] : undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (delay > 0 && filler) {
+      timer = setTimeout(() => {
+        timer = undefined;
+        try {
+          ws.send(JSON.stringify({ type: "text", token: filler, lang: attachment.language, last: true }));
+        } catch {
+          // The socket closed meanwhile: nothing to cover.
+        }
+      }, delay);
+    }
     try {
       result = await this.runTurn({
         ...input,
@@ -260,6 +298,8 @@ export class VoiceRelaySession {
         listenSeconds: null,
         end: { action: "fallback", sessionId: attachment.sessionId },
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     await this.apply(ws, result);
   }

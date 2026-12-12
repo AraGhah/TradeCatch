@@ -682,6 +682,15 @@ class Address:
             if x
         )
 
+    def readback_of(self, parts: tuple[str, ...], language: str) -> str:
+        """Only the named parts, for confirming a correction."""
+        if "street_number" in parts or "street_name" in parts:
+            only = Address(street_number=self.street_number, street_name=self.street_name)
+        else:
+            only = Address()
+        values = {p: only.get(p) or (self.get(p) if p in parts else None) for p in PARTS}
+        return Address(**values).readback(language)
+
     def readback(self, language: str) -> str:
         """The address as it should be read back to the caller, in their language."""
         french = language != "en"
@@ -928,6 +937,25 @@ def readback_heard(address: Address, agent_lines: Iterable[str]) -> bool:
     return False
 
 
+_UNIT_WORDS = re.compile(r"\b(?:appartement|app|apt|unite|unit|suite|porte|local|bureau)\b")
+
+
+def parts_said(address: Address, parts: tuple[str, ...], line: str | None) -> bool:
+    """Did this agent sentence say each of these parts? Used to confirm a correction
+    without reading the whole address again."""
+    if not line or not parts:
+        return False
+    for part in parts:
+        if part == "province":
+            continue
+        # A bare digit could be a time: a unit counts only when it is called one.
+        if part == "unit" and not _UNIT_WORDS.search(fold(line)):
+            return False
+        if not heard(part, address.get(part), [line]):
+            return False
+    return any(p != "province" for p in parts)
+
+
 def readback_complete(address: Address, line: str | None) -> bool:
     """Did this one agent sentence say every part of the address on file (number,
     street, unit, city, postal code: each one that is set)? Stricter than
@@ -958,12 +986,15 @@ _AFFIRMATIONS = (
     "certainement", "volontiers", "allez y", "go ahead", "sounds good", "perfect", "great",
     "that works", "works for me", "fine", "good", "please do", "yup",
     "affirmative", "precisement", "en effet", "effectivement", "c est exact", "bon",
+    "je confirme", "reservez", "book it",
 )
 
 
 def caller_denied(text: str | None) -> bool:
     """The caller's answer to a read-back starts with a no or a correction."""
     said = " " + fold(text or "") + " "
+    for idiom in _POSITIVE_IDIOMS:
+        said = said.replace(f" {idiom} ", " oui ")
     head = said[:40]
     if any(f" {a} " in head for a in ("oui", "yes", "yeah", "yep", "exact", "exactement", "correct")):
         if not any(f" {d} " in head for d in ("non", "no", "pas", "not")):
@@ -971,7 +1002,12 @@ def caller_denied(text: str | None) -> bool:
     return any(f" {d} " in head for d in _DENIALS)
 
 
-_POSITIVE_IDIOMS = ("pas de probleme", "pas de souci", "pas de trouble", "no problem", "no worries", "why not")
+_POSITIVE_IDIOMS = (
+    "pas de probleme", "pas de souci", "pas de trouble", "no problem", "no worries", "why not",
+    "pas d erreur",
+    # Quebec French: "oui, non, c'est ça" is a yes.
+    "oui non c est ca", "oui non c est correct", "oui non c est beau", "ben non c est ca",
+)
 _NEGATIONS = ("pas", "not", "non", "no", "jamais", "never", "nope")
 
 

@@ -57,6 +57,7 @@ export type PruneResult = {
   probes: number;
   buckets: number;
   deliveries: number;
+  healthChecks: number;
 };
 
 export type ReliabilityStore = {
@@ -104,6 +105,19 @@ export type ReliabilityStore = {
   /* ---- KAN-28: alert outbox (bounded retries, failures visible) ---- */
   /** False when an alert with this idempotency key already exists. */
   enqueueAlert(row: AlertDelivery): Promise<boolean>;
+  /**
+   * Queues an incident's alert and, when `markAlerted`, records on the incident
+   * that it was alerted (last_alerted_at, alerted_priority), as one write.
+   *
+   * These were two writes. A crash or a lost connection between them left a
+   * queued alert on an incident that still looked never alerted, and the next
+   * run's enqueue was then refused as a duplicate, so the mark was never made:
+   * the incident asked for its "opened" alert every minute and, with no
+   * last_alerted_at, its recovery email was never sent. When the key already
+   * exists the mark is still brought up to that alert, which repairs such rows.
+   * False when an alert with this idempotency key already existed.
+   */
+  enqueueIncidentAlert(row: AlertDelivery, markAlerted: boolean): Promise<boolean>;
   /** Due rows, leased for `leaseMs` so two runs never send the same one. */
   claimDueAlerts(
     nowIso: string,
@@ -119,6 +133,8 @@ export type ReliabilityStore = {
       lastError?: string;
       sentAt?: string;
     },
+    /** The incident history entry for this outcome, written with the status change. */
+    event?: { incidentId: string; kind: string; detail?: string; at: string },
   ): Promise<void>;
   listAlertDeliveries(filter?: {
     incidentId?: string;
@@ -130,6 +146,8 @@ export type ReliabilityStore = {
 
   /* ---- KAN-28: measurements ---- */
   saveProbe(row: ProbeRecord): Promise<void>;
+  /** Several probes in one write (one round trip to the database). */
+  saveProbes(rows: ProbeRecord[]): Promise<void>;
   listProbes(sinceIso: string): Promise<ProbeRecord[]>;
   addBuckets(rows: BucketDelta[]): Promise<void>;
   listBuckets(sinceIso: string): Promise<BucketDelta[]>;
@@ -445,6 +463,24 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
       alerts.set(row.id, structuredClone(row));
       return true;
     },
+    async enqueueIncidentAlert(row, markAlerted) {
+      const existing = [...alerts.values()].find(
+        (a) => a.idempotencyKey === row.idempotencyKey,
+      );
+      const queued = existing ?? row;
+      if (!existing) alerts.set(row.id, structuredClone(row));
+      const incident = row.incidentId ? incidents.get(row.incidentId) : undefined;
+      if (markAlerted && incident && queued.incidentId === row.incidentId) {
+        if (!incident.lastAlertedAt || queued.createdAt > incident.lastAlertedAt)
+          incident.lastAlertedAt = queued.createdAt;
+        if (
+          !incident.alertedPriority ||
+          PRIORITY_RANK[queued.priority] > PRIORITY_RANK[incident.alertedPriority]
+        )
+          incident.alertedPriority = queued.priority;
+      }
+      return !existing;
+    },
     async claimDueAlerts(nowIso, limit, leaseMs) {
       const due = [...alerts.values()]
         .filter((row) => row.status === "pending" && row.nextAttemptAt <= nowIso)
@@ -454,7 +490,7 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
         row.nextAttemptAt = new Date(Date.parse(nowIso) + leaseMs).toISOString();
       return due.map((row) => structuredClone(row));
     },
-    async finishAlert(id, patch) {
+    async finishAlert(id, patch, event) {
       const row = alerts.get(id);
       if (!row) return;
       row.status = patch.status;
@@ -462,6 +498,7 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
       row.nextAttemptAt = patch.nextAttemptAt;
       row.lastError = patch.lastError;
       row.sentAt = patch.sentAt ?? row.sentAt;
+      if (event) events.push(structuredClone(event));
     },
     async listAlertDeliveries(filter) {
       return [...alerts.values()]
@@ -498,6 +535,9 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
 
     async saveProbe(row) {
       probes.push(structuredClone(row));
+    },
+    async saveProbes(rows) {
+      for (const row of rows) probes.push(structuredClone(row));
     },
     async listProbes(sinceIso) {
       return probes
@@ -542,7 +582,7 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
       const before = (ms: number) => new Date(now - ms).toISOString();
       const day = 24 * 3_600_000;
       const hour = 3_600_000;
-      let removed = { errors: 0, incidents: 0, probes: 0, buckets: 0, deliveries: 0 };
+      let removed = { errors: 0, incidents: 0, probes: 0, buckets: 0, deliveries: 0, healthChecks: 0 };
       const keepErrors = errors.filter(
         (row) => row.createdAt >= before(retention.errorsDays * day),
       );
@@ -575,6 +615,15 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
           alerts.delete(id);
           removed.deliveries += 1;
         }
+      // Old health history goes; the newest row of every service always stays.
+      const latest = new Map(health.map((row, index) => [row.service, index]));
+      const keepHealth = health.filter(
+        (row, index) =>
+          latest.get(row.service) === index ||
+          row.checkedAt >= before(retention.healthCheckDays * day),
+      );
+      removed.healthChecks = health.length - keepHealth.length;
+      health.splice(0, health.length, ...keepHealth);
       removed = { ...removed };
       return removed;
     },

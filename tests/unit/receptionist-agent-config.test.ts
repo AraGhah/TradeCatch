@@ -212,7 +212,7 @@ describe("agent config", () => {
       // The appointment is always asked for, and never called booked without a calendar.
       assert.match(instructions, /Always ask, even if they did not mention one: which day and time of day suit them, saved as preferred_time/);
       assert.match(instructions, /never say it is booked/);
-      assert.match(instructions, /sum up once, in one or two natural sentences: the name, the address, the problem and the time/);
+      assert.match(instructions, /sum up once, in one or two natural sentences: the name, the problem and the time \(the address only if the caller has not confirmed it already\)/);
     });
 
     it("offers the appointment through the booking tools when phone booking is on", () => {
@@ -222,6 +222,7 @@ describe("agent config", () => {
       );
       assert.match(instructions, /Always offer one, even if they did not ask/);
       assert.match(instructions, /follow the booking steps above/);
+      assert.match(instructions, /finish the booking on this call/);
       assert.ok(!instructions.includes("saved as preferred_time"));
     });
 
@@ -398,6 +399,8 @@ describe("agent config", () => {
     assert.match(priced.instructions, /about 135 words a minute/);
     assert.equal(priced.speakingSpeed, "slow");
     assert.equal(priced.silence.maxCheckIns, 1);
+    // Long enough that a caller who is only thinking is left alone.
+    assert.equal(priced.silence.checkInSeconds, 15);
     assert.match(priced.silence.checkIn.fr, /toujours là/);
     assert.match(priced.silence.goodbye.en, /Goodbye/);
 

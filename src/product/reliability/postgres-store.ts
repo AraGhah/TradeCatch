@@ -347,6 +347,49 @@ export function createPostgresReliabilityStore(
       );
       return (res.rowCount ?? res.rows.length) > 0;
     },
+    async enqueueIncidentAlert(row, markAlerted) {
+      // One statement, so the alert and the incident's mark commit together.
+      // `queued` is the alert this key stands for: the row just inserted, or
+      // the one that already held the key (a same-statement insert is not
+      // visible to the second SELECT, hence the UNION). The mark only moves
+      // forward, so a duplicate can repair a missing mark and never rewinds one.
+      const res = await pool.query(
+        `WITH ins AS (
+           INSERT INTO tc_alert_deliveries (id, incident_id, kind, priority, status, attempts, next_attempt_at, idempotency_key, created_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           ON CONFLICT (idempotency_key) DO NOTHING
+           RETURNING created_at, priority
+         ), queued AS (
+           SELECT created_at, priority FROM ins
+           UNION ALL
+           SELECT created_at, priority FROM tc_alert_deliveries
+           WHERE idempotency_key = $8 AND incident_id = $2 AND NOT EXISTS (SELECT 1 FROM ins)
+         ), marked AS (
+           UPDATE tc_system_incidents i SET
+             last_alerted_at = GREATEST(i.last_alerted_at, q.created_at),
+             alerted_priority = CASE
+               WHEN i.alerted_priority IS NULL OR ${RANK_SQL("q.priority")} > ${RANK_SQL("i.alerted_priority")} THEN q.priority
+               ELSE i.alerted_priority END
+           FROM queued q
+           WHERE i.id = $2 AND $10::boolean
+           RETURNING i.id
+         )
+         SELECT EXISTS (SELECT 1 FROM ins) AS inserted, (SELECT count(*) FROM marked) AS marked`,
+        [
+          row.id,
+          row.incidentId,
+          row.kind,
+          row.priority,
+          row.status,
+          row.attempts,
+          row.nextAttemptAt,
+          row.idempotencyKey,
+          row.createdAt,
+          markAlerted,
+        ],
+      );
+      return Boolean(res.rows[0]?.inserted);
+    },
     async claimDueAlerts(nowIso, limit, leaseMs) {
       const res = await pool.query(
         `UPDATE tc_alert_deliveries SET next_attempt_at = $1::timestamptz + ($3 * interval '1 millisecond')
@@ -361,11 +404,19 @@ export function createPostgresReliabilityStore(
       );
       return res.rows.map(alertFrom);
     },
-    async finishAlert(id, patch) {
+    async finishAlert(id, patch, event) {
+      // The status change and its history entry are one statement: the
+      // incident's timeline never says "administrator notified" for an alert
+      // still pending, or misses it for one marked sent.
       await pool.query(
-        `UPDATE tc_alert_deliveries SET status = $2, attempts = $3, next_attempt_at = $4::timestamptz,
-           last_error = $5, sent_at = COALESCE($6::timestamptz, sent_at)
-         WHERE id = $1`,
+        `WITH done AS (
+           UPDATE tc_alert_deliveries SET status = $2, attempts = $3, next_attempt_at = $4::timestamptz,
+             last_error = $5, sent_at = COALESCE($6::timestamptz, sent_at)
+           WHERE id = $1
+           RETURNING id
+         )
+         INSERT INTO tc_incident_events (id, incident_id, kind, detail, actor, at)
+         SELECT $7, $8, $9, $10, NULL, $11::timestamptz FROM done WHERE $8::text IS NOT NULL`,
         [
           id,
           patch.status,
@@ -373,6 +424,11 @@ export function createPostgresReliabilityStore(
           patch.nextAttemptAt,
           patch.lastError ?? null,
           patch.sentAt ?? null,
+          createId("ievt"),
+          event?.incidentId ?? null,
+          event?.kind ?? null,
+          event?.detail ?? null,
+          event?.at ?? null,
         ],
       );
     },
@@ -425,6 +481,21 @@ export function createPostgresReliabilityStore(
       await pool.query(
         `INSERT INTO tc_monitor_probes (id, target, ok, status_code, duration_ms, at) VALUES ($1,$2,$3,$4,$5,$6)`,
         [createId("probe"), row.target, row.ok, row.statusCode ?? null, row.durationMs, row.at],
+      );
+    },
+    async saveProbes(rows: ProbeRecord[]) {
+      if (rows.length === 0) return;
+      // One statement for the whole run: each round trip from a distant
+      // Cloudflare location costs 100-250 ms.
+      const params: unknown[] = [];
+      const values = rows.map((row, i) => {
+        params.push(createId("probe"), row.target, row.ok, row.statusCode ?? null, row.durationMs, row.at);
+        const n = i * 6;
+        return `($${n + 1},$${n + 2},$${n + 3},$${n + 4},$${n + 5},$${n + 6})`;
+      });
+      await pool.query(
+        `INSERT INTO tc_monitor_probes (id, target, ok, status_code, duration_ms, at) VALUES ${values.join(",")}`,
+        params,
       );
     },
     async listProbes(sinceIso) {
@@ -544,6 +615,24 @@ export function createPostgresReliabilityStore(
         deliveries: await del(
           `DELETE FROM tc_alert_deliveries WHERE status <> 'pending' AND created_at < $1::timestamptz - $2::interval`,
           `${retention.alertDeliveryDays} days`,
+        ),
+        // Every health check run adds one row per service and nothing removed
+        // them: 42,299 rows by 2026-12-07, and listHealth's DISTINCT ON had to
+        // read and sort all of them (266 ms on average, the database's most
+        // expensive statement, sorting on disk each time). Only the newest row
+        // of each service is ever read, so it always stays, however old. One
+        // ranked pass (one sort) picks the rest: a correlated "is there a newer
+        // row" check has no index on service and ran past 30 s on that table.
+        healthChecks: await del(
+          `DELETE FROM tc_health_checks WHERE id IN (
+             SELECT id FROM (
+               SELECT id, checked_at,
+                      row_number() OVER (PARTITION BY service ORDER BY checked_at DESC, id DESC) AS rn
+               FROM tc_health_checks
+             ) ranked
+             WHERE rn > 1 AND checked_at < $1::timestamptz - $2::interval
+           )`,
+          `${retention.healthCheckDays} days`,
         ),
       };
     },

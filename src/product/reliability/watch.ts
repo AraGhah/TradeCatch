@@ -1,14 +1,17 @@
 import { createId } from "@/lib/id";
-import { databaseFailureCode, safeDatabaseErrorCode } from "@/lib/postgres-pool";
+import { classifyDatabaseFailure, databaseFailureCode } from "@/lib/postgres-pool";
 import {
   AlertNotConfiguredError,
   composeDatabaseOutageNotice,
+  describeFailureClass,
   safePayload,
   type AlertNotifier,
   type DeliveryRun,
 } from "./alerts";
+import { backoffDelayMs, sleep as realSleep } from "./backoff";
 import type { CollectedSignals, DatabaseProbe } from "./collectors";
 import type { IncidentEngine } from "./incidents";
+import type { LedgerOutage, OutageLedger } from "./outage-ledger";
 import {
   DATABASE_SERVICE,
   DATABASE_UNAVAILABLE_FINGERPRINT,
@@ -35,8 +38,11 @@ import type { ProbeRecord } from "./types";
  *    so every stage is isolated: a failed stage is logged with a short code and
  *    the next one still runs.
  *  - an outage of the database is still reported. The database cannot store an
- *    incident about itself, so that one case is emailed directly, and the
- *    incident is recorded afterwards, from the gap in this run's own heartbeat.
+ *    incident about itself, so that one case is emailed directly and written to
+ *    the outage ledger (Durable Object storage, outside the database). The
+ *    first run that can store again records it as an incident with its original
+ *    start time and sends the resolution email. Without a ledger the incident
+ *    comes from the gap in the monitor's own heartbeat, as before.
  */
 
 export const LAST_RUN_META = "monitor_last_run";
@@ -63,6 +69,11 @@ export type MonitorDeps = {
   siteUrl?: string;
   /** Staging and test environments record incidents but never email anyone. */
   simulated?: boolean;
+  /** Database outages kept outside the database; undefined where there is none. */
+  outageLedger?: OutageLedger;
+  /** Waits between storage retries (tests pass an instant one). */
+  sleep?: (ms: number) => Promise<void>;
+  random?: () => number;
 };
 
 export type MonitorRun = {
@@ -80,6 +91,16 @@ export type MonitorRun = {
   emergency?: "sent" | "failed" | "not_configured";
   /** Why storage failed, when it did (see databaseFailureCode). */
   storageFailure?: string;
+  /** Whether this run's database outage reached the outage ledger. */
+  ledger?: "recorded" | "failed" | "not_configured";
+  /** Outages from the ledger recorded as incidents by this run. */
+  outagesRecovered: number;
+  /**
+   * The database check split in two: the database's own answer time, and the
+   * time to open the connection to it (see probeDatabase). Absent when the
+   * check failed or did not run.
+   */
+  databaseTiming?: { responseMs: number; connectMs?: number };
   pastOutageRecorded: boolean;
   pruned: boolean;
 };
@@ -98,14 +119,30 @@ const MINUTE = 60_000;
 /** How far back probes and request buckets are read: more than any rule needs. */
 const LOOKBACK_MS = 15 * MINUTE;
 
-function logStage(stage: string, error: unknown) {
+function logStage(stage: string, error: unknown, attempt?: number) {
+  // databaseFailureCode names uncoded timeouts too (CONNECT_TIMEOUT,
+  // QUERY_TIMEOUT), which used to be logged as UNKNOWN. Never the message.
+  const code = databaseFailureCode(error);
   console.warn(
     JSON.stringify({
       event: "tradecatch.monitoring.stage_failed",
       stage,
-      code: safeDatabaseErrorCode(error) ?? "UNKNOWN",
+      code,
+      failureClass: classifyDatabaseFailure(code),
+      ...(attempt === undefined ? {} : { attempt }),
     }),
   );
+}
+
+/** The Cloudflare location in a cf-ray ("a665d53fac3ee407-SIN" -> "SIN"). */
+export function coloFromRay(ray: string | undefined): string | undefined {
+  return ray?.match(/^[0-9a-f]{16}-([A-Z]{3})$/)?.[1];
+}
+
+/** Failures worth retrying inside one run: not a refused login or a missing setting. */
+function transient(code: string): boolean {
+  const kind = classifyDatabaseFailure(code);
+  return kind !== "authentication" && kind !== "configuration";
 }
 
 export function parseHeartbeat(
@@ -153,9 +190,11 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
     incidentsResolved: 0,
     degraded: [],
     alerts: { attempted: 0, sent: 0, failed: 0, exhausted: 0 },
+    outagesRecovered: 0,
     pastOutageRecorded: false,
     pruned: false,
   };
+  const wait = deps.sleep ?? realSleep;
 
   // 1. Checks that need nothing from the database.
   const [dbProbe, sites] = await Promise.all([
@@ -179,27 +218,56 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
       : undefined,
   ]);
   if (sites) run.checks.website = sites.every((site) => site.ok) ? "ok" : "failing";
-  if (dbProbe)
+  if (dbProbe) {
     run.checks.database = !dbProbe.ok
       ? "unavailable"
       : dbProbe.durationMs >= t.database.slowMs
         ? "slow"
         : "ok";
+    if (dbProbe.ok)
+      run.databaseTiming = { responseMs: dbProbe.durationMs, connectMs: dbProbe.connectMs };
+    // One line a minute, so the split between the database and the path to
+    // it can be read back from the Worker logs when an alert needs explaining.
+    console.log(
+      JSON.stringify({
+        event: "tradecatch.monitoring.database_probe",
+        ok: dbProbe.ok,
+        responseMs: dbProbe.ok ? dbProbe.durationMs : undefined,
+        connectMs: dbProbe.connectMs,
+        code: dbProbe.failureCode,
+      }),
+    );
+  }
 
   // 2. Can anything be stored? Reading the heartbeat answers that and gives the
-  // time of the last good run in one query.
+  // time of the last good run in one query. Each read is bounded: on
+  // 2026-12-07 an unbounded read on a stalled connection hung the run for
+  // ~260 s, so 10 of 11 failed runs neither stored nor alerted. A transient
+  // failure is retried with exponential backoff and jitter before storage
+  // counts as down.
   let lastRun: Heartbeat | null = null;
   let storageFailure: string | undefined;
   if (deps.databaseUnconfigured) {
     storageFailure = "NOT_CONFIGURED";
     run.checks.database = "unavailable";
   } else
-    try {
-      lastRun = parseHeartbeat(await deps.store.getMeta(LAST_RUN_META));
-    } catch (error) {
-      storageFailure = databaseFailureCode(error);
-      logStage("storage", error);
+    for (let attempt = 0; attempt < t.database.storageAttempts; attempt += 1) {
+      try {
+        lastRun = parseHeartbeat(
+          await raceTimeout(deps.store.getMeta(LAST_RUN_META), t.database.storageTimeoutMs),
+        );
+        storageFailure = undefined;
+        break;
+      } catch (error) {
+        storageFailure = databaseFailureCode(error);
+        logStage("storage", error, attempt + 1);
+        if (!transient(storageFailure) || attempt === t.database.storageAttempts - 1) break;
+        await wait(backoffDelayMs(attempt, t.database, deps.random));
+      }
     }
+
+  // Where this run's checks went out from (its own cf-ray), when known.
+  const checkedFrom = sites?.map((site) => coloFromRay(site.requestId)).find(Boolean);
 
   if (storageFailure) {
     // The storage error is the operation that actually failed; the probe's code
@@ -207,12 +275,26 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
     const code =
       storageFailure === "UNKNOWN" && dbProbe?.failureCode ? dbProbe.failureCode : storageFailure;
     run.storageFailure = code;
-    run.emergency = await sendEmergency(deps, now, simulated, code, dbProbe);
+    const failureClass = classifyDatabaseFailure(code);
+    // Email first (it is the alert), then the ledger. Both are time-bounded and
+    // neither depends on the other succeeding.
+    run.emergency = await sendEmergency(deps, now, simulated, code, dbProbe, checkedFrom);
+    run.ledger = await recordOutage(deps, {
+      at,
+      failureCode: code,
+      failureClass,
+      checkedFrom,
+      window: Math.floor(now.getTime() / t.monitor.emergencyWindowMs),
+      emergency: run.emergency,
+    });
     console.error(
       JSON.stringify({
         event: "tradecatch.monitoring.database_unavailable",
         emergency: run.emergency,
+        ledger: run.ledger,
         code,
+        failureClass,
+        checkedFrom: checkedFrom ?? null,
       }),
     );
     return run;
@@ -227,9 +309,42 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
     }
   }
 
-  // 3. An earlier outage that ended before this run: no successful run for too
-  // long means monitoring or its database was down. Recorded with its true start.
-  if (lastRun && dbProbe?.ok !== false) {
+  // 3a. Outages the ledger kept while the database could store nothing. Each
+  // becomes one incident with its original start time, resolved now, with the
+  // resolution email queued for step 6. Removed from the ledger only once
+  // recorded; if the removal fails, the incident engine's start-time check
+  // keeps the next run from recording it twice.
+  let ledgerCoversGap = false;
+  if (deps.outageLedger && dbProbe?.ok !== false) {
+    const pending = (await stage("ledger_read", () => deps.outageLedger!.pending())) ?? [];
+    for (const outage of pending) {
+      const recorded = await stage("ledger_record", () =>
+        deps.engine.recordPastOutage({
+          fingerprint: DATABASE_UNAVAILABLE_FINGERPRINT,
+          service: DATABASE_SERVICE,
+          category: "health_check",
+          priority: "critical",
+          title: "Database was unavailable",
+          summary: ledgerSummary(outage, at),
+          correlationId: outage.id,
+          startedAt: outage.startedAt,
+          simulated,
+        }),
+      );
+      if (!recorded) continue;
+      run.outagesRecovered += 1;
+      run.pastOutageRecorded = true;
+      if (lastRun && Date.parse(outage.lastSeenAt) >= Date.parse(lastRun.at)) ledgerCoversGap = true;
+      await stage("ledger_acknowledge", () =>
+        deps.outageLedger!.acknowledge(outage.id, outage.lastSeenAt),
+      );
+    }
+  }
+
+  // 3b. An earlier outage that ended before this run: no successful run for too
+  // long means monitoring or its database was down. Recorded with its true start,
+  // unless the ledger has just recorded the failures inside this same gap.
+  if (lastRun && dbProbe?.ok !== false && !ledgerCoversGap) {
     const gap = now.getTime() - Date.parse(lastRun.at);
     if (gap >= t.monitor.gapMs) {
       // Ties this resolution to the "Database is unavailable" emails sent while
@@ -266,7 +381,7 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
   const records: ProbeRecord[] = [...(sites ?? [])];
   if (dbProbe)
     records.push({ at, target: "database", ok: dbProbe.ok, durationMs: dbProbe.durationMs });
-  for (const record of records) await stage("save_probe", () => deps.store.saveProbe(record));
+  await stage("save_probe", () => deps.store.saveProbes(records));
 
   const findings: Finding[] = [];
   if (dbProbe && !dbProbe.ok)
@@ -347,12 +462,46 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
   return run;
 }
 
+/**
+ * What the resolution email says about an outage from the ledger. Codes,
+ * classes and locations are validated when stored (outage-ledger.ts), so only
+ * fixed vocabulary reaches the alert. The dbdown range ties it to the emails
+ * sent during the outage.
+ */
+function ledgerSummary(outage: LedgerOutage, recoveredAt: string): string {
+  const kinds = outage.failureClasses.map((kind) => describeFailureClass(kind).split(":")[0]).join(", ");
+  const from = outage.checkedFrom.length ? `, from Cloudflare ${outage.checkedFrom.join(", ")}` : "";
+  // The alert keeps the first 280 characters: times and the dbdown range
+  // first. A number never directly follows the range: "dbdown-1996295. 1 ..."
+  // reads as a phone number to the alert redactor and was blanked.
+  return (
+    `Database unreachable for the monitor from ${outage.startedAt} until ${recoveredAt}. ` +
+    `Any database-down alert for this outage: between dbdown-${outage.firstWindow} and dbdown-${outage.lastWindow}. ` +
+    `Failed runs: ${outage.failures}, ${outage.failureCodes.join(", ")} (${kinds})${from}.`
+  );
+}
+
+async function recordOutage(
+  deps: MonitorDeps,
+  observation: Parameters<OutageLedger["record"]>[0],
+): Promise<"recorded" | "failed" | "not_configured"> {
+  if (!deps.outageLedger) return "not_configured";
+  try {
+    await raceTimeout(deps.outageLedger.record(observation), deps.thresholds.database.storageTimeoutMs);
+    return "recorded";
+  } catch (error) {
+    logStage("ledger_record_outage", error);
+    return "failed";
+  }
+}
+
 async function sendEmergency(
   deps: MonitorDeps,
   now: Date,
   simulated: boolean,
   failureCode: string,
   probe: DatabaseProbe | undefined,
+  checkedFrom: string | undefined,
 ): Promise<"sent" | "failed" | "not_configured"> {
   if (simulated) return "not_configured";
   if (!deps.emergencyNotify) return "not_configured";
@@ -364,6 +513,7 @@ async function sendEmergency(
         windowMs: deps.thresholds.monitor.emergencyWindowMs,
         failureCode,
         check: probe ? { readOk: probe.readOk, writeOk: probe.writeOk } : undefined,
+        checkedFrom,
       }),
     );
     await raceTimeout(deps.emergencyNotify(payload), deps.thresholds.alerts.retry.sendTimeoutMs);

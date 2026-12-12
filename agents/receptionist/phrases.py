@@ -361,7 +361,8 @@ def memo_update(on_file: str) -> str:
     return (
         "# WHAT THE CALLER ALREADY GAVE YOU\n"
         f"{on_file} Carry on from where the conversation is; never ask again for any of "
-        "this. Only ask for what is missing, and confirm what is not confirmed yet."
+        "this, and do not read it back or mention this note. Only ask for what is missing, "
+        "and confirm what is not confirmed yet."
     )
 
 

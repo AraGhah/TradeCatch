@@ -46,6 +46,15 @@ export type MonitorThresholds = {
     /** Slow checks in a row before a "persistent database issue" is raised. */
     slowConsecutive: number;
     quietMs: number;
+    /**
+     * Reads of the monitor's own heartbeat before storage counts as down, each
+     * bounded by storageTimeoutMs so a stalled socket cannot hang the run.
+     */
+    storageAttempts: number;
+    storageTimeoutMs: number;
+    /** Exponential backoff with full jitter between attempts: up to base * 2^n, capped. */
+    retryBaseMs: number;
+    retryMaxMs: number;
   };
   /**
    * Provider and integration health checks, evaluated by /api/monitoring/tick
@@ -118,6 +127,8 @@ export type MonitorThresholds = {
     probeHours: number;
     bucketHours: number;
     alertDeliveryDays: number;
+    /** Health check history; the newest row of each service is always kept. */
+    healthCheckDays: number;
   };
 };
 
@@ -141,6 +152,10 @@ export const DEFAULT_THRESHOLDS: MonitorThresholds = {
     slowMs: 1_500,
     slowConsecutive: 5,
     quietMs: 5 * MINUTE,
+    storageAttempts: 3,
+    storageTimeoutMs: 6_000,
+    retryBaseMs: 500,
+    retryMaxMs: 2_000,
   },
   healthChecks: { quietMs: 35 * MINUTE },
   errors: {
@@ -197,6 +212,7 @@ export const DEFAULT_THRESHOLDS: MonitorThresholds = {
     probeHours: 72,
     bucketHours: 72,
     alertDeliveryDays: 90,
+    healthCheckDays: 7,
   },
 };
 

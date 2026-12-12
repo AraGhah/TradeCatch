@@ -53,12 +53,44 @@ unreachable, a turn fails), `relay-ended` continues the call on the classic
    entry directly with Wrangler. It stops if cache population or skew
    protection is enabled and the release workflow has not been updated.
 4. Set `CONVERSATION_RELAY_MODE`:
-   - `opt_in`: only businesses whose voice engine is `conversation_relay`.
+   - `opt_in`: businesses whose voice engine is `conversation_relay`, and the
+     **backup of LiveKit businesses**: a caller the LiveKit agent does not pick
+     up (or a LiveKit business whose hand-off is not configured).
    - `all`: those plus every business on the default `gather` engine.
-     LiveKit businesses keep LiveKit.
+     LiveKit businesses keep LiveKit as their first voice.
+5. Optional, after a staging call in each language: set
+   `CONVERSATION_RELAY_LANGUAGE_DETECTION=1`. The relay then listens with
+   Deepgram nova-3 in `multi` mode (`transcriptionLanguage="multi"`; Twilio
+   requires Deepgram for it and ElevenLabs to speak) and the call opens like
+   the LiveKit agent: "Bonjour, ici {name} de {business}." in the French voice,
+   "How can I help you?" in the English voice, and no keypad menu. The language
+   Twilio hears in the caller's first answer becomes the language of the call,
+   and that answer is kept as the reason for calling. The socket then locks
+   transcription to that language (a later "OK" or a street name cannot flip
+   it); asking out loud ("in English please") still switches. Twilio documents
+   `multi` but not its language list, which is why this waits for a real
+   call in French.
 
 Start on staging with `opt_in` and one business, call it in French and in
 English, try a transfer, a voicemail and a silent caller, then widen.
+
+## Sounding like the LiveKit agent
+
+- Same opening words (shared with the agent through `spokenLanguageOpening`
+  in `prompts.ts`) and the same receptionist name.
+- Pick `ELEVENLABS_RELAY_VOICE_FR` / `_EN` from Twilio's ElevenLabs list as
+  close as possible to the agent's voice; the agent's cloned voice is not
+  reachable from Twilio (see Limits).
+- The brain is the same receptionist engine as the classic voice. Set
+  `RECEPTIONIST_LLM_REASONING_EFFORT=low` so a turn stays well inside
+  `RECEPTIONIST_LLM_TIMEOUT_MS` (4.5 s): a turn that times out is answered by
+  the scripted rule brain, which is what makes a call sound robotic. Confirm
+  on staging that the model accepts it before production.
+
+- When the receptionist has not started answering a caller's turn after
+  `VOICE_RELAY_FILLER_MS` (1.8 s), the socket says "Un instant." or "One
+  moment." once, so a slow model turn is never dead air. It is not said while
+  the caller's language is still being detected.
 
 ## Rolling back
 

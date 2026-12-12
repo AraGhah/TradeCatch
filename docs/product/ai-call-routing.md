@@ -33,8 +33,14 @@ B. Voice webhook (needed for Missed Calls Only on the TradeCatch number)
         no answer / busy / declined / unreachable / voicemail (no press 1) → AI leg
         caller hangs up while ringing → missed call: SMS recovery + owner summary
      AI leg: voice engine "livekit" + RECEPTIONIST_LIVEKIT_SIP_HOST set
-               → <Dial><Sip>sip:+1NUMBER@HOST</Sip></Dial> → same LiveKit agent
-             otherwise, or if the SIP leg fails → built-in receptionist (gather)
+               → <Dial timeout=25><Sip>sip:+1NUMBER@HOST;secure=true</Sip></Dial> → same LiveKit agent
+             otherwise, or if the agent does not pick up in time → built-in receptionist (gather)
+               + LIVEKIT_HANDOFF_FAILED outage (platform incident + owner "receptionist offline" alert)
+
+   Path B with AI Answers All is the receptionist **backup**: the trunk (path A)
+   has no fallback, so an agent that is down, asleep or out of LiveKit credits
+   just rings out (2026-12-01). Through the webhook, the same agent answers when
+   it can and the built-in receptionist takes the caller when it cannot.
 
 C. Carrier forwarding (customers keep calling the contractor's own number)
    caller → contractor's line → (carrier: no answer / busy / unreachable, or all)
@@ -101,7 +107,11 @@ Path B reaches LiveKit from Twilio Programmable Voice, not from the Elastic SIP 
     npx wrangler secret put RECEPTIONIST_LIVEKIT_SIP_USERNAME
     npx wrangler secret put RECEPTIONIST_LIVEKIT_SIP_PASSWORD
     npx wrangler secret put RECEPTIONIST_LIVEKIT_SIP_TRANSPORT  # optional: tls | tcp | udp
+    npx wrangler secret put RECEPTIONIST_LIVEKIT_SIP_SECURE     # "1" when the trunk encryption is REQUIRE
+    npx wrangler secret put RECEPTIONIST_LIVEKIT_ANSWER_TIMEOUT_SECONDS  # optional, 10..15, default 15
     ```
+
+   The existing trunk `ST_SRLKTaYtdLkd` (checked 2026-12-01) matches on the number only, with no allowed addresses and no digest auth, and requires encrypted media. A webhook hand-off to `0pva26gj2w7.sip.livekit.cloud` with `RECEPTIONIST_LIVEKIT_SIP_SECURE=1` therefore reaches it without a second trunk; username/password are then not needed. Without `secure`, LiveKit refuses the unencrypted call and every call falls to the backup.
 
    Until the host is set, the dashboard warns `livekit_handoff_not_configured` and the built-in receptionist answers the AI leg.
 3. In the business's phone settings (advanced form), set **Voice engine** to *LiveKit agent*.
@@ -122,6 +132,80 @@ Run `--help` on each command first to confirm its flags in your CLI version. The
 ### 5. The owner saves the mode, then places a test call
 
 **Start test call** → call the TradeCatch number (or the forwarded number) from another phone → **Check test call**. Only calls that start after Start, within 15 minutes, count. Personal-contact calls never count.
+
+## Receptionist backup (AI Answers All through the webhook)
+
+Path A has no fallback. When the LiveKit agent is down, asleep or out of credits, the caller hears ringing until they give up. On 2026-12-01 a call rang for 44 s and nobody answered. The diagnosis: no agent replica was running on the free LiveKit plan, and the monthly inference allowance was used up.
+
+Moving the number to path B in AI Answers All mode keeps the agent as the first voice and adds a backup:
+
+| What happens on the agent leg | What the caller gets | Reported as |
+| --- | --- | --- |
+| The agent answers and talks | The agent (unchanged) | The agent's own call report |
+| No answer within `RECEPTIONIST_LIVEKIT_ANSWER_TIMEOUT_SECONDS` (15 s, the maximum), busy, or refused (for example, `;secure=true` is missing) | The backup voice (below) | `LIVEKIT_HANDOFF_FAILED` |
+| The agent answers, then hangs up in under 10 s while the caller is still on the line (its voice could not start) | The backup voice (below) | `LIVEKIT_AGENT_DROPPED` |
+| The caller hangs up before the agent answers | Nothing (the caller is gone) | Not reported, because a slow cold start looks the same |
+| The agent failed one of this business's calls less than `RECEPTIONIST_LIVEKIT_RETRY_AFTER_SECONDS` (300 s) ago | The backup voice at once, with no ringing | Not reported again (logged `LIVEKIT_RECENTLY_FAILED`) |
+| The Worker itself fails (5xx, error 1102, timeout) | The agent directly, through the Voice Fallback URL | Twilio debugger only |
+
+The backup voice is the built-in receptionist engine (the same brain, slots, booking, transfers, summaries and owner alerts), spoken one of three ways, best first:
+
+1. `CONVERSATION_RELAY_MODE=opt_in` + `CONVERSATION_RELAY_LANGUAGE_DETECTION=1`: streaming ElevenLabs voice the caller can interrupt, opened word for word like the LiveKit agent ("Bonjour, ici {name} de {business}. How can I help you?"), language taken from the caller's first answer.
+2. `CONVERSATION_RELAY_MODE=opt_in` alone: the same streaming voice, with the French-first keypad opening.
+3. Neither, or the relay breaks mid-call: the classic Polly `<Gather>` voice.
+
+See [ELEVENLABS_VOICE_RELAY.md](ELEVENLABS_VOICE_RELAY.md) for turning the relay on (Durable Object binding, Twilio AI addendum, voices).
+
+During an outage only the first caller waits for the agent. After a real failure (no pick-up, or an instant hang-up), the business's next callers skip the agent for 5 minutes; calls that skipped it do not extend that window, and the first call after it tries the agent again. A caller who hung up while it rang never trips it, and if the lookup of recent calls fails, the agent is tried as before.
+
+Each reported failure records a reliability error, which opens an admin incident with the diagnosis `livekit_agent_unavailable`. It also sends the business owners a "receptionist offline" alert, at most once per 30 minutes.
+
+### Owner-run cutover
+
+Do these steps in order. Each one is safe on its own.
+
+1. Set the Worker secrets `RECEPTIONIST_LIVEKIT_SIP_HOST` = `0pva26gj2w7.sip.livekit.cloud` and `RECEPTIONIST_LIVEKIT_SIP_SECURE` = `1`. The commands are in step 3 above.
+2. Deploy the release that contains this backup.
+3. In the phone settings (advanced form), set **Voice engine** to *LiveKit agent* and the mode to AI Answers All Calls.
+4. In the Twilio Console, go to Develop → TwiML Bins and create **tradecatch-livekit-direct** with the body below. Then set it as the number's **Voice Fallback URL** ("Primary handler fails"). The bin does what the trunk does today, so a Worker failure is never worse than now.
+
+    ```xml
+    <?xml version="1.0" encoding="UTF-8"?>
+    <Response>
+      <Dial timeout="15">
+        <Sip>sip:+14382314700@0pva26gj2w7.sip.livekit.cloud;secure=true</Sip>
+      </Dial>
+    </Response>
+    ```
+
+5. Take the number off the trunk. Its Voice URL already points at `https://tradecatch.ca/api/twilio/voice/receptionist/incoming` (checked 2026-12-01), so the next call takes path B:
+
+    ```powershell
+    twilio api:trunking:v1:trunks:phone-numbers:remove --trunk-sid TKab4e28e97960c5bbf004a660037ce2df --sid PN905ba8b9d4860713485b6c988dff5d30
+    ```
+
+6. Place a test call with `lk agent logs` open. The agent should answer.
+7. Prove the backup with one more call while the agent is unavailable. For example, call during a cold start on the free LiveKit plan (it takes about 15 s to wake), or set `RECEPTIONIST_LIVEKIT_ANSWER_TIMEOUT_SECONDS` = `10`. Confirm that the built-in receptionist answers and that the owner alert arrives.
+
+**Rollback:** put the number back on the trunk. Calls go straight to LiveKit again, without the backup:
+
+```powershell
+twilio api:trunking:v1:trunks:phone-numbers:create --trunk-sid TKab4e28e97960c5bbf004a660037ce2df --phone-number-sid PN905ba8b9d4860713485b6c988dff5d30
+```
+
+### Trade-offs of path B
+
+- Blind transfer (SIP REFER) from the agent does not work through Twilio Programmable Voice. Warm transfer does.
+- Every call now also depends on the Worker answering `/incoming`. The Voice Fallback URL covers this.
+- A caller the backup answers can appear twice in the call list, if the agent also sent a report for its failed attempt.
+
+### Security
+
+The LiveKit inbound trunk `ST_SRLKTaYtdLkd` has no allowed addresses and no digest auth. Anyone who knows the SIP URI can reach the agent and spend its credits. To add digest auth to the trunk, the same credentials must also be set in three places:
+
+- `RECEPTIONIST_LIVEKIT_SIP_USERNAME` and `RECEPTIONIST_LIVEKIT_SIP_PASSWORD` on the Worker.
+- The fallback TwiML Bin (`<Sip username="…" password="…">`).
+- The Elastic SIP trunk's credential list, for as long as the trunk is used.
 
 ## Carrier forwarding (owner's phone)
 

@@ -82,6 +82,8 @@ describe("rule-based diagnosis of the 2026-12-01 production incidents", () => {
     assert.equal(rule("Provider check returned HTTP 503"), "provider_server_error");
     assert.equal(rule("Provider check timed out after 4 s"), "provider_timeout");
     assert.equal(diagnoseIncident(incident({ fingerprint: "website:unavailable", service: "website", summary: "3 failed checks (cf_1102)" })).rule, "worker_cpu_limit");
+    assert.equal(diagnoseIncident(incident({ fingerprint: "ai_receptionist:livekit_handoff:livekit_handoff_failed", service: "ai_receptionist", summary: "livekit_handoff failed with LIVEKIT_HANDOFF_FAILED." })).rule, "livekit_agent_unavailable");
+    assert.equal(diagnoseIncident(incident({ fingerprint: "ai_receptionist:livekit_handoff:livekit_agent_dropped", service: "ai_receptionist", summary: "livekit_handoff failed with LIVEKIT_AGENT_DROPPED." })).rule, "livekit_agent_unavailable");
   });
 
   it("a business's incident is business-scoped; everything else is platform-wide", () => {

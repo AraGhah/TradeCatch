@@ -308,6 +308,7 @@ class FlowCase(unittest.IsolatedAsyncioTestCase):
         self.agent.fake_session = FakeSession()
         self.agent._ctx = self.job
         self.agent.quiet_grace = 0
+        self.agent.patience_scale = 0  # the longer waits are tested on their own
         self.session = self.agent.fake_session
         return self.agent
 
@@ -992,14 +993,18 @@ class SilenceTests(FlowCase):
         await self.settle()
         self.assertIn("Are you still there?", self.session.replies[0])
 
-    async def test_a_caller_who_speaks_gets_a_fresh_check_in_next_time(self):
+    async def test_a_caller_who_speaks_is_not_asked_again_at_the_next_pause(self):
         self.agent._on_user_state(state("away"))
         await self.settle()
         self.agent._on_user_state(state("speaking"))
+        self.assertEqual(len(self.session.replies), 1)
+        # One check-in per call: the next long silence ends it politely instead.
+        self.agent._on_user_state(state("listening"))
+        self.agent._caller_active_at = None
         self.agent._on_user_state(state("away"))
         await self.settle()
-        self.assertIn("toujours là", self.session.replies[-1])
-        self.assertEqual(self.job.deleted, 0)
+        self.assertEqual(len([r for r in self.session.replies if "toujours là" in r]), 1)
+        self.assertIn("Au revoir!", self.session.replies[-1])
 
     async def test_silence_is_ignored_while_a_tool_is_waiting_or_a_transfer_runs(self):
         self.agent._busy = 1
@@ -1034,6 +1039,11 @@ class BookingTests(FlowCase):
             self.call.add_turn("caller", "Oui, c'est ça.")
 
     async def book(self, option=1):
+        # The summary the caller said yes to names the day and time being booked.
+        offer = self.call.offer(option)
+        if offer is not None:
+            self.call.add_turn("agent", f"Je confirme : {offer.label}, au 12, rue des Pins. C'est bien ça?")
+            self.call.add_turn("caller", "Oui.")
         return await self.agent.book_appointment(None, option, True)
 
     async def test_availability_returns_only_real_times_and_remembers_them(self):
@@ -1290,7 +1300,7 @@ class RecordDetailsTests(FlowCase):
         text = await self.agent.record_details(
             None, caller_name="Marie", callback_number="514-555-0199"
         )
-        self.assertTrue(text.startswith("Saved. On file"))
+        self.assertTrue(text.startswith("Saved. Say nothing about saving"))
         self.assertIn("name: Marie", text)
         self.assertIn("callback number: 514 555 0199", text)
         self.assertEqual(self.call.slots["callbackE164"], "+15145550199")

@@ -83,7 +83,12 @@ class AddressTakingTests(FlowCase):
         text = await self.agent.record_details(None, street_number="1320")
         self.assertEqual(self.call.address.formatted(), "1320 rue Saint-Denis, Montréal, QC")
         self.assertFalse(self.call.address_confirmed)
-        self.assertIn('as: "1320, rue Saint-Denis, à Montréal"', text)
+        # Only the corrected part is said again, never the whole address.
+        self.assertIn('as: "1320, rue Saint-Denis"', text)
+        self.assertNotIn('as: "1320, rue Saint-Denis, à Montréal"', text)
+        receptionist(self.agent, "Donc 1320, rue Saint-Denis, c'est ça?")
+        caller(self.agent, "Oui")
+        self.assertTrue(self.call.address_confirmed)
 
     async def test_a_no_after_the_read_back_does_not_confirm(self):
         caller(self.agent, "1230 rue Saint-Denis à Montréal")
@@ -98,7 +103,7 @@ class AddressTakingTests(FlowCase):
         caller(self.agent, "1230 rue Saint-Denis à Montréal")
         await self.agent.record_details(None, street_number="1230", street_name="rue Saint-Denis", city="Montréal")
         text = await self.agent.record_details(None, address_confirmed=True)
-        self.assertIn("NOT confirmed: you have not read this address back yet", text)
+        self.assertIn("NOT confirmed yet. Before booking, read the address back once", text)
         self.assertFalse(self.call.address_confirmed)
 
     async def test_the_model_can_confirm_after_its_read_back(self):
@@ -120,7 +125,13 @@ class AddressTakingTests(FlowCase):
 
 
 class ConfirmedBookingTests(FlowCase):
-    async def ready(self, confirm=True):
+    async def ready(self, confirm=True, summary=True):
+        await self._ready(confirm)
+        if summary and confirm:
+            receptionist(self.agent, "Parfait. Donc mardi à 9 h, pour le chauffe-eau, c'est bien ça?")
+            caller(self.agent, "Oui")
+
+    async def _ready(self, confirm):
         caller(self.agent, "Marie Tremblay, 1230 rue Saint-Denis à Montréal, mon chauffe-eau fuit")
         await self.agent.record_details(
             None,
@@ -187,6 +198,97 @@ class ConfirmedBookingTests(FlowCase):
         text = await self.agent.book_appointment(None, 1, True)
         self.assertIn("only postal code of the address", text)
         self.assertFalse(self.call.booked)
+
+    async def test_the_caller_id_is_the_callback_number_when_none_was_saved(self):
+        # Production call 2026-12-05: "on peut vous rappeler à ce numéro?" "Ouais", but
+        # the backend model never saved callback_same_as_caller_id, so every booking
+        # was held for a missing callback number and the call ended as a request.
+        caller(self.agent, "Marie Tremblay, 1230 rue Saint-Denis à Montréal, mon chauffe-eau fuit")
+        await self.agent.record_details(
+            None,
+            caller_name="Marie Tremblay",
+            street_number="1230",
+            street_name="rue Saint-Denis",
+            city="Montréal",
+            reason="Le chauffe-eau du sous-sol fuit depuis ce matin.",
+        )
+        receptionist(self.agent, "Donc 1230, rue Saint-Denis, à Montréal, c'est ça?")
+        caller(self.agent, "Oui exactement")
+        await self.agent.check_availability(None, preferred_time="mardi matin")
+        held = await self.agent.book_appointment(None, 1)
+        self.assertIn("NOT booked yet. First sum up", held)
+        self.assertIn("the number they are calling from", held)
+        receptionist(self.agent, "Alors Marie, mardi à 9 h, et on vous rappelle à ce numéro. C'est bien ça?")
+        caller(self.agent, "Oui")
+        text = await self.agent.book_appointment(None, 1, True)
+        self.assertTrue(text.startswith("BOOKED."), text)
+        self.assertEqual(self.client.book_calls[0]["callbackE164"], "+15145550142")
+
+    async def test_a_number_the_caller_gave_is_never_replaced_by_the_caller_id(self):
+        await self.ready()
+        await self.agent.record_details(None, callback_number="514 555 0199")
+        await self.agent.book_appointment(None, 1, True)
+        self.assertEqual(self.client.book_calls[0]["callbackE164"], "+15145550199")
+
+    async def test_an_unusable_number_is_asked_again_not_swapped_for_the_caller_id(self):
+        await self.ready()
+        self.call.slots.pop("callbackE164")
+        await self.agent.record_details(None, callback_number="514 55")
+        text = await self.agent.book_appointment(None, 1, True)
+        self.assertIn("callback number", text)
+        self.assertEqual(self.client.book_calls, [])
+
+    async def test_without_a_caller_id_the_number_is_still_asked(self):
+        self.call.from_e164 = None
+        caller(self.agent, "Marie Tremblay, 1230 rue Saint-Denis à Montréal")
+        await self.agent.record_details(
+            None, caller_name="Marie Tremblay", street_number="1230",
+            street_name="rue Saint-Denis", city="Montréal",
+            reason="Le chauffe-eau du sous-sol fuit depuis ce matin.",
+        )
+        receptionist(self.agent, "Donc 1230, rue Saint-Denis, à Montréal, c'est ça?")
+        caller(self.agent, "Oui")
+        await self.agent.check_availability(None)
+        text = await self.agent.book_appointment(None, 1, True)
+        self.assertIn("callback number", text)
+        self.assertEqual(self.client.book_calls, [])
+
+    async def test_no_booking_until_the_day_and_time_are_read_back(self):
+        await self.ready(summary=False)
+        receptionist(self.agent, "Parfait, je vous réserve ça?")
+        caller(self.agent, "Oui")
+        text = await self.agent.book_appointment(None, 1, True)
+        self.assertIn("NOT booked yet: the caller has not heard the day and time", text)
+        self.assertIn('"mardi à 9 h"', text)
+        self.assertEqual(self.client.book_calls, [])
+
+        receptionist(self.agent, "Je confirme : mardi à 9 h, au 1230, rue Saint-Denis. C'est bien ça?")
+        caller(self.agent, "Oui, c'est ça")
+        self.assertTrue((await self.agent.book_appointment(None, 1, True)).startswith("BOOKED."))
+        self.assertEqual(len(self.client.book_calls), 1)
+
+    async def test_tomorrow_alone_is_not_a_date_check(self):
+        await self.ready(summary=False)
+        receptionist(self.agent, "Donc demain à 9 h, c'est bien ça?")
+        caller(self.agent, "Oui")
+        text = await self.agent.book_appointment(None, 1, True)
+        self.assertIn("the weekday and the time", text)
+        self.assertEqual(self.client.book_calls, [])
+
+    async def test_the_wrong_time_read_back_is_not_a_date_check(self):
+        await self.ready(summary=False)
+        receptionist(self.agent, "Donc mardi à 13 h 30, c'est bien ça?")
+        caller(self.agent, "Oui")
+        text = await self.agent.book_appointment(None, 1, True)
+        self.assertIn('"mardi à 9 h"', text)
+        self.assertEqual(self.client.book_calls, [])
+
+    async def test_the_date_hold_never_strands_a_booking(self):
+        # Held once; if the read-back still is not heard (a transcript that lost it), the
+        # second attempt books rather than looping on the caller.
+        await self.ready(summary=False)
+        self.assertIn("NOT booked yet", await self.agent.book_appointment(None, 1, True))
+        self.assertTrue((await self.agent.book_appointment(None, 1, True)).startswith("BOOKED."))
 
     async def test_one_booking_per_call_even_after_a_retry(self):
         await self.ready()
