@@ -5,6 +5,7 @@
  */
 
 import { personalCallMessage } from "@/product/telephony/caller-policy";
+import { livekitAnswerTimeoutSeconds } from "@/product/telephony/livekit-handoff";
 import { firstLanguage, languageSelectTimeoutSeconds } from "./language-select";
 import {
   afterHoursFor,
@@ -13,6 +14,7 @@ import {
   languageMenuPrompts,
   openingQuestion,
   phrase,
+  spokenLanguageOpening,
 } from "./prompts";
 import type {
   CallSession,
@@ -34,7 +36,9 @@ export function listen(
   prompts: { text: string; lang?: ReceptionistLanguage }[],
   opts: { dtmfDigits?: number } = {},
 ): VoiceVerb {
-  const inLanguageMenu = session.step === "language";
+  // A spoken-language opening has no menu: the first answer is the reason.
+  const inLanguageMenu =
+    session.step === "language" && session.flags?.autoLanguage !== true;
   // After "For English, press 1" was repeated, a lone key is still listened for.
   const englishHint = Boolean(session.flags?.englishHinted);
   const allowDtmf =
@@ -93,12 +97,25 @@ export function say(
 export function openingFor(
   config: ReceptionistConfig,
   afterHours: boolean,
+  opts: { spokenLanguage?: boolean } = {},
 ): {
   language: ReceptionistLanguage;
   step: CallStep;
   prompts: { text: string; lang?: ReceptionistLanguage }[];
+  /** No keypad menu: the caller is heard (CallFlags.autoLanguage). */
+  autoLanguage?: boolean;
 } {
   const language = firstLanguage(config.languages, config.defaultLanguage);
+  if (config.languages.length > 1 && opts.spokenLanguage) {
+    // The LiveKit agent's own opening, word for word; the after-hours notice
+    // follows once the caller's language is known.
+    return {
+      language,
+      step: "language",
+      prompts: spokenLanguageOpening(config, language),
+      autoLanguage: true,
+    };
+  }
   if (config.languages.length > 1) {
     return {
       language,
@@ -156,7 +173,7 @@ export function sipHandoffPlan(
         next: "dial",
         target: "livekit",
         calledE164: config.phoneNumberE164,
-        timeoutSeconds: 20,
+        timeoutSeconds: livekitAnswerTimeoutSeconds(),
       },
     ],
   };

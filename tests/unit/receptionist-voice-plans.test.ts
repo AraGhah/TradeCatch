@@ -169,7 +169,7 @@ describe("fixed voice plans", () => {
     assert.deepEqual(sipHandoffPlan(config, s), {
       sessionId: s.id,
       verbs: [
-        { verb: "sip_handoff", next: "dial", target: "livekit", calledE164: OFFICE, timeoutSeconds: 20 },
+        { verb: "sip_handoff", next: "dial", target: "livekit", calledE164: OFFICE, timeoutSeconds: 15 },
       ],
     });
   });

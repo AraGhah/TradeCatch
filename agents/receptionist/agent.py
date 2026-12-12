@@ -56,12 +56,24 @@ import phrases
 from address import PART_LABELS, caller_objected
 from call_record import CallRecord, FoundAppointment, is_e164
 from caller_policy import CallerPolicy, parse_caller_policy, say_exactly_instruction
+from delivery import (
+    DELIVERY_POLICY,
+    MAX_BOOKING_CORRECTIONS,
+    UNBOOKABLE_RULE,
+    UNBOOKED_RULE,
+    WAITING_POLICY,
+    claims_booking,
+    progress_instruction,
+    progress_line,
+    progress_seconds,
+)
 from language import CallLanguage, Heard, Verdict, detection_enabled
 from language_listener import start_listener
 from latency import CallLatency, TurnTimer
 from spoken_text import without_repeats
 from persona import persona_policy, receptionist_name
-from policy import SilencePolicy
+from policy import SilencePolicy, asked_to_wait, check_in_seconds, only_filler
+from slot_readback import slot_read_back
 from routing import (
     TransferPlan,
     TransferTarget,
@@ -173,15 +185,14 @@ says "Josée, comme le prénom de fille"). Spelled letters are hard to hear on a
 for a spelling at most once, and if it is still unclear, keep the most likely spelling, say it \
 once and move on. Never ask about the same detail more than twice; after that, save it as \
 heard (say so in message) and let the team confirm it.
-* Before booking, sum up once, briefly: the name, the address, the work and the time, and \
-get a yes. Do not confirm the same thing twice.
+* Before booking, sum up once, briefly: the name, the work and the day and time, and get a \
+yes. Say the weekday and time ("jeudi à 13 h", "Thursday at 1 PM"), even for tomorrow. The \
+address was already read back. Confirm it again only if the caller corrects it.
 * Sound engaged and human: vary your acknowledgements ("Parfait", "D'accord", "Très bien", \
 "Got it"), keep replies short, no robotic lists, no reading of field names. Adapt to what the \
 caller says instead of following a fixed questionnaire.
-* Never ask "are you still there?" right after the caller has spoken: answer them.
-* If a tool is slow or fails, keep talking to the caller naturally ("Le système est un peu \
-lent, je note tout et l'équipe vous confirme"): never go silent and never end the call \
-because of it."""
+* If a tool fails, say so in a few words ("Le système ne répond pas, je note tout et \
+l'équipe vous confirme"), carry on, and never end the call because of it."""
 
 # A caller can ask again after a failed transfer, but not forever: each round holds
 # the caller for up to the whole transfer budget.
@@ -205,6 +216,10 @@ DRIFT_CORRECTION_SECONDS = 15.0
 QUIET_GRACE_SECONDS = 0.6
 # Unanswered caller turns the agent is prompted to answer before the normal check-in.
 MAX_UNANSWERED_NUDGES = 2
+# A backend model run that never reports its end stops counting after this long.
+BACKEND_RUN_MAX_SECONDS = 20.0
+# The same availability question asked again within this long is answered from memory.
+AVAILABILITY_REUSE_SECONDS = 45.0
 # Every this many turns, what the caller already gave is restated to the model.
 MEMO_EVERY_TURNS = 40
 # The caller finished speaking and the agent has neither started thinking nor speaking
@@ -214,6 +229,9 @@ REPLY_WATCHDOG_SECONDS = 3.5
 TRANSCRIPT_LAG_SECONDS = 2.0
 # How long a confirmation waits for the caller's "yes" to reach the transcript.
 CONFIRM_WAIT_SECONDS = 1.5
+# How far back book_appointment looks for the receptionist reading the day and time back:
+# the summary, the caller's yes, and a "one moment" before the tool, with room to spare.
+SLOT_READBACK_TURNS = 6
 
 
 class ReceptionistAgent(Agent):
@@ -256,8 +274,19 @@ class ReceptionistAgent(Agent):
         self._speech_ended_at: float | None = None
         self._ask_spoken_at: float | None = None
         self._drift_corrected_at: float | None = None
-        self.check_in_seconds, max_check_ins = phrases.silence_settings(cfg)
+        configured_wait, max_check_ins = phrases.silence_settings(cfg)
+        self.check_in_seconds = check_in_seconds(configured_wait, os.environ)
         self._silence = SilencePolicy(max_check_ins)
+        # 1.0 on a call; tests shorten the extra waits.
+        self.patience_scale = 1.0
+        # Bumped on every sound from either side: a pending wait that sees it move gives up.
+        self._sound_count = 0
+        # When gpt-live's backend model started the run it has not finished yet.
+        self._backend_since: float | None = None
+        self.progress_seconds = progress_seconds(os.environ)
+        # The last availability question and its answer, and the one being asked now.
+        self._availability_asked: tuple[tuple, float, str] | None = None
+        self._availability_pending: tuple | None = None
         # When the caller last made any sound the call noticed (speech, interim words) and
         # when each side last finished a turn: an "away" event alone is not proof of silence.
         self._caller_active_at: float | None = None
@@ -286,6 +315,9 @@ class ReceptionistAgent(Agent):
         self._closing = False
         # end_call refuses once while a request is incomplete, then lets the caller go.
         self._end_checked = False
+        # A booking was started and is not made yet; "it's booked" said without one.
+        self._booking_open = False
+        self._booking_corrections = 0
         self._reported = False
         self._report_lock = asyncio.Lock()
         # The reply gap the caller hears (stop talking -> first sound) and where the time
@@ -304,6 +336,8 @@ class ReceptionistAgent(Agent):
             self._lang = resumed_from._lang
             self._model_language = None
             self._end_checked = resumed_from._end_checked
+            self._booking_open = resumed_from._booking_open
+            self._booking_corrections = resumed_from._booking_corrections
             self._transfer_rounds = resumed_from._transfer_rounds
             self._silence = resumed_from._silence
             with contextlib.suppress(Exception):
@@ -338,6 +372,8 @@ class ReceptionistAgent(Agent):
             parts.append(TRANSFER_POLICY)
             parts.append(CONVERSATION_POLICY)
         parts.append(persona_policy(self._name))
+        parts.append(DELIVERY_POLICY)
+        parts.append(WAITING_POLICY)
         parts.append(phrases.language_directive(language, detecting=self._lang.detecting))
         return "\n\n".join(parts)
 
@@ -354,21 +390,100 @@ class ReceptionistAgent(Agent):
         return task
 
     @contextlib.asynccontextmanager
-    async def _working(self):
-        """A tool is waiting on TradeCatch: silence now is not the caller's."""
+    async def _working(self, context: Any = None, kind: str = "other"):
+        """A tool is waiting on TradeCatch: silence now is not the caller's. A wait that
+        drags gets one short spoken update."""
         self._busy += 1
+        update: asyncio.Task[Any] | None = None
+        filler: Any = None
         try:
+            if self.progress_seconds > 0:
+                if self._duplex() is not None:
+                    update = self._spawn(self._progress_update(kind))
+                else:
+                    # The speech-to-text pipeline: LiveKit's own filler for a running tool.
+                    with_filler = getattr(context, "with_filler", None)
+                    if callable(with_filler) and getattr(self.session, "tts", None) is not None:
+                        filler = with_filler(
+                            progress_line(kind, self._call.language),
+                            delay=self.progress_seconds,
+                            max_steps=1,
+                        )
+                        await filler.__aenter__()
             yield
         finally:
             self._busy -= 1
+            if update is not None:
+                update.cancel()
+            if filler is not None:
+                with contextlib.suppress(Exception):
+                    await filler.__aexit__(None, None, None)
             with contextlib.suppress(Exception):
                 self.session.reset_away_timer()
+
+    def _duplex(self) -> Any:
+        """gpt-live's own session, or None on any other voice path."""
+        try:
+            return self.duplex_session
+        except Exception:
+            return None
+
+    async def _progress_update(self, kind: str) -> None:
+        """One "still checking" for a slow lookup. Sent as commentary, which gpt-live
+        speaks while the tool runs; a queued reply would only play after its result."""
+        await asyncio.sleep(self.progress_seconds)
+        if self._busy <= 0 or self._closing or self._transferring:
+            return
+        if getattr(self.session, "user_state", None) == "speaking":
+            return
+        append = getattr(self._duplex(), "append_commentary", None)
+        if not callable(append):
+            return
+        logger.info("a lookup is taking long; giving one update (%s)", kind)
+        try:
+            append(progress_instruction(progress_line(kind, self._call.language)))
+        except Exception:
+            logger.exception("could not give a progress update")
+
+    def _watch_backend(self) -> None:
+        """Follow gpt-live's backend model: while it works on a request the caller is
+        waiting for us, although no tool of ours is running yet."""
+        on = getattr(self._duplex(), "on", None)
+        if callable(on):
+            on("openai_server_event_received", self._on_server_event)
+
+    def _on_server_event(self, event: Any) -> None:
+        if not isinstance(event, Mapping):
+            return
+        kind = event.get("type")
+        if kind == "session.delegation.created":
+            self._backend_since = time.monotonic()
+            return
+        if kind != "response.event":
+            return
+        inner = event.get("event")
+        step = inner.get("type") if isinstance(inner, Mapping) else None
+        if step == "response.created":
+            self._backend_since = time.monotonic()
+        elif step in ("response.completed", "response.failed", "response.incomplete"):
+            self._backend_since = None
+            self._sound_count += 1
+            with contextlib.suppress(Exception):
+                self.session.reset_away_timer()  # the answer is about to be spoken
+
+    def _operation_pending(self) -> bool:
+        """A lookup, a booking or the backend model is still working for the caller."""
+        if self._busy > 0:
+            return True
+        since = self._backend_since
+        return since is not None and time.monotonic() - since < BACKEND_RUN_MAX_SECONDS
 
     # -- opening and language ------------------------------------------
 
     async def on_enter(self) -> None:
         """Greet in French and English at once; the caller's answer picks the language."""
         self._watch_reconnects()
+        self._watch_backend()
         if self._resumed:
             # The caller was mid-conversation: no greeting, pick up where it stopped.
             language = self._lang.language if self._lang.decided else None
@@ -558,6 +673,8 @@ class ReceptionistAgent(Agent):
 
     def _on_agent_state(self, ev: Any) -> None:
         self._agent_state = ev.new_state
+        if ev.new_state == "speaking":
+            self._sound_count += 1
         if ev.new_state in ("speaking", "thinking"):
             self._agent_active_at = time.monotonic()
         if ev.new_state != "speaking":
@@ -590,6 +707,7 @@ class ReceptionistAgent(Agent):
             self._spawn(self._on_quiet())
 
     def _caller_activity(self) -> None:
+        self._sound_count += 1
         self._caller_active_at = time.monotonic()
         self._silence.on_activity()
         self._unanswered_nudges = 0
@@ -673,8 +791,11 @@ class ReceptionistAgent(Agent):
         seconds, its reply was lost (a stale check-in said instead, a dropped response).
         Ask for the reply instead of leaving the caller in silence until "are you there?"."""
         await asyncio.sleep(self.reply_watchdog_seconds)
-        if self._closing or self._transferring or self._busy > 0:
+        if self._closing or self._transferring or self._operation_pending():
             return
+        said = self._last_line("caller")
+        if asked_to_wait(said) or only_filler(said):
+            return  # thinking, or asked for a moment: saying nothing is right
         if self._caller_turn_at != turn_at or not self._caller_waiting():
             return  # the caller spoke again, or the agent answered
         if self._agent_state in ("speaking", "thinking"):
@@ -707,18 +828,30 @@ class ReceptionistAgent(Agent):
             and time.monotonic() - self._caller_active_at < self.check_in_seconds
         )
 
+    def _last_line(self, speaker: str) -> str | None:
+        for turn in reversed(self._call.transcript):
+            if turn.get("speaker") == speaker:
+                return turn["text"]
+        return None
+
     async def _on_quiet(self) -> None:
-        if self._transferring or self._busy > 0:
+        if self._transferring or self._operation_pending():
             self.session.reset_away_timer()
             return
         # An "away" can race the caller's first words: give speech-to-text a moment.
         await asyncio.sleep(self.quiet_grace)
-        if self._closing or self._transferring or self._busy > 0:
+        if self._closing or self._transferring or self._operation_pending():
             return
         if getattr(self.session, "user_state", "away") == "speaking":
             return
         language = self._spoken_language()
-        if self._caller_waiting() and self._unanswered_nudges < MAX_UNANSWERED_NUDGES:
+        said = self._last_line("caller")
+        if (
+            self._caller_waiting()
+            and self._unanswered_nudges < MAX_UNANSWERED_NUDGES
+            and not asked_to_wait(said)
+            and not only_filler(said)
+        ):
             # The caller DID answer (it is in the transcript) and nothing came back: never
             # "are you still there?" here, answer them.
             self._unanswered_nudges += 1
@@ -732,9 +865,22 @@ class ReceptionistAgent(Agent):
             with contextlib.suppress(Exception):
                 self.session.reset_away_timer()
             return
+        # The "away" proves one first wait of silence; some silences deserve a longer one.
+        needed = self._silence.wait_seconds(self.check_in_seconds, self._last_line("agent"))
+        extra = (needed - self.check_in_seconds) * self.patience_scale
+        if extra > 0:
+            activity = self._sound_count
+            await asyncio.sleep(extra)
+            if self._sound_count != activity or self._closing or self._transferring:
+                return  # someone made a sound: the wait starts over
+            if self._operation_pending():
+                self.session.reset_away_timer()
+                return
+            if getattr(self.session, "user_state", "away") == "speaking":
+                return
         # Before the caller's language is known the line is spoken in both.
         if self._silence.on_quiet() == "check_in":
-            logger.info("caller quiet for %.0fs; checking in", self.check_in_seconds)
+            logger.info("caller quiet for %.0fs; checking in", needed)
             self._check_in_at = time.monotonic()
             self.session.generate_reply(
                 instructions=phrases.quiet_instruction(self._cfg or None, language, "check_in"),
@@ -761,22 +907,27 @@ class ReceptionistAgent(Agent):
         if speaker == "caller":
             self._caller_turn_at = now
             self._caller_activity()
+            self._silence.on_caller_turn(item.text_content)
             if item.text_content and item.text_content.strip():
                 self._spawn(self._watch_reply(now))
         elif speaker == "agent" and phrases.is_check_in(item.text_content, self._cfg or None):
             # "Are you still there?" answers nothing: the caller is still owed a reply.
             self._check_in_spoken_at = now
-            if (
+            stale = (
                 self._caller_turn_at is not None
                 and self._check_in_at is not None
                 and self._caller_turn_at > self._check_in_at
-            ):
+            )
+            # Counted even when the model asked on its own: once per call is enough.
+            self._silence.note_check_in(answered=stale)
+            if stale:
                 # The caller spoke after the check-in was asked for: it was stale, and the
                 # caller's words went unanswered. Answer them now.
                 self._prompt_answer("a check-in was said after the caller spoke")
         elif speaker == "agent":
             self._agent_turn_at = now
             self._unanswered_nudges = 0
+            self._check_booking_claim(item.text_content)
         if speaker and self._call.turns_total and self._call.turns_total % MEMO_EVERY_TURNS == 0:
             # Long call: restate what is known, so it survives the model's context limit.
             self._spawn(self._remember_details("long call"))
@@ -786,6 +937,32 @@ class ReceptionistAgent(Agent):
             self._lang.note_asked()
         elif speaker == "agent":
             self._check_reply_language(item.text_content)
+
+    def _check_booking_claim(self, text: str | None) -> None:
+        """The voice said an appointment is booked and no tool booked one: the caller
+        would wait for a visit that is not in the calendar. Have it corrected, and made."""
+        call = self._call
+        if self._closing or self._transferring or self._booking_corrections >= MAX_BOOKING_CORRECTIONS:
+            return
+        if call.booking or call.appointments or call.appointment_changes:
+            return  # speaking of an appointment that exists
+        if not claims_booking(text):
+            return
+        self._booking_corrections += 1
+        self._booking_open = self._booking_enabled()
+        logger.warning("booking claimed but none was made; correcting")
+        self._spawn(self._correct_booking_claim())
+
+    async def _correct_booking_claim(self) -> None:
+        rule = UNBOOKED_RULE if self._booking_enabled() else UNBOOKABLE_RULE
+        try:
+            chat_ctx = self.chat_ctx.copy()
+            chat_ctx.add_message(role="system", content=rule)
+            await self.update_chat_ctx(chat_ctx)
+        except Exception:
+            logger.exception("could not add the booking correction")
+        if not self._closing and not self._operation_pending():
+            self.session.generate_reply(instructions=rule, allow_interruptions=True)
 
     def _check_reply_language(self, text: str | None) -> None:
         """The voice model answered in the other language without the call switching:
@@ -1036,6 +1213,7 @@ class ReceptionistAgent(Agent):
             message: A message for the team, if they left one.
             emergency: True only when someone is in danger (gas, fire, flooding, injury).
         """
+        before = self._saved_state()
         rejected = self._call.update(
             caller_name=caller_name,
             callback_number=callback_number,
@@ -1090,10 +1268,22 @@ class ReceptionistAgent(Agent):
             notes.append("The email was NOT saved: it is not valid. Ask them to spell it.")
         if address_note:
             notes.append(address_note)
-        lead = "Saved what was valid." if rejected else "Saved."
+        unchanged = self._saved_state() == before
+        if rejected:
+            lead = "Saved what was valid."
+        elif unchanged:
+            lead = "" if notes else "Nothing new to save: this was already on file."
+        else:
+            lead = "Saved."
+        if not notes:
+            lead += " Say nothing about saving and repeat none of it."
         return " ".join(
-            [lead, *notes, self._call.on_file(self._call.language)]
+            x for x in (lead, *notes, self._call.on_file(self._call.language)) if x
         ) + self._still_to_ask()
+
+    def _saved_state(self) -> tuple:
+        call = self._call
+        return (dict(call.slots), call.address, call.address_confirmed, call.emergency)
 
     def _address_note(self, result: Any) -> str:
         """What to do next about the address, part by part. Never "repeat the address"
@@ -1123,12 +1313,30 @@ class ReceptionistAgent(Agent):
                 + "; keep what you already have."
             )
         elif a.complete and not call.address_confirmed:
-            notes.append(
-                "Before booking, read the address back once, naturally, as: "
-                f'"{a.readback(call.language)}", and ask if it is right. If they correct a '
+            notes.append(self._readback_note())
+        return " ".join(notes)
+
+    def _readback_note(self) -> str:
+        """The one thing to say about a complete address the caller has not confirmed."""
+        call = self._call
+        if call.address_read_back():
+            return (
+                "You have already read this address back: do NOT read it again. Wait for the "
+                "caller's answer; if it was yes, save address_confirmed. If they correct a "
                 "part, save only that part."
             )
-        return " ".join(notes)
+        changed = call.changed_since_readback()
+        if changed:
+            return (
+                "Repeat ONLY the corrected part, not the whole address, as: "
+                f'"{call.address.readback_of(changed, call.language)}", and ask if that is '
+                "right."
+            )
+        return (
+            "Before booking, read the address back once, naturally, as: "
+            f'"{call.address.readback(call.language)}", and ask if it is right. If they '
+            "correct a part, save only that part."
+        )
 
     async def _caller_answer(self) -> str | None:
         """The caller's answer to the agent's last question: their latest words, if at most
@@ -1145,6 +1353,27 @@ class ReceptionistAgent(Agent):
                 return None
             await asyncio.sleep(0.25)
             waited += 0.25
+
+    def _slot_read_back(self, offer: Any) -> bool:
+        """The receptionist said the chosen day and time aloud in its recent lines, so the
+        caller's yes was a yes to that date. Nothing to judge (no transcript of the agent,
+        a label this cannot read) and a second attempt for the same time both pass: the
+        check makes the model read the date back, it must never strand a booking."""
+        call = self._call
+        recent = [
+            t["text"] for t in call.transcript[-SLOT_READBACK_TURNS:] if t.get("speaker") == "agent"
+        ]
+        if not recent:
+            return True
+        heard = slot_read_back(offer.label, recent)
+        if heard is None or heard:
+            return True
+        if offer.start_at in call.slot_readback_asked:
+            logger.warning("booking after a second attempt without a detected date read-back")
+            return True
+        call.slot_readback_asked.add(offer.start_at)
+        logger.info("booking held: the day and time were not read back")
+        return False
 
     def _confirmation_note(self) -> str:
         call = self._call
@@ -1166,13 +1395,10 @@ class ReceptionistAgent(Agent):
         if why == "unclear":
             return (
                 "NOT confirmed: the caller's answer was not a clear yes. If they corrected a "
-                "part, save only that part; otherwise ask briefly whether the address is right."
+                "part, save only that part; otherwise ask only whether that was right, "
+                "without saying the address again."
             )
-        return (
-            "NOT confirmed: you have not read this address back yet. Read it back as: "
-            f'"{call.address.readback(call.language)}", ask if it is right, then save '
-            "address_confirmed again."
-        )
+        return "NOT confirmed yet. " + self._readback_note() + " Then save address_confirmed again."
 
     def _still_to_ask(self) -> str:
         """The rest of a request, for the model: what to ask next, one question at a time."""
@@ -1237,9 +1463,9 @@ class ReceptionistAgent(Agent):
         reason: str | None = None,
         existing_appointment: int | None = None,
     ) -> str:
-        """Look up real appointment openings in the calendar. Say a short phrase such as
-        "one moment, I'm checking the calendar" first. Use it for any appointment or
-        estimate request; never promise a time that this tool did not return.
+        """Look up real appointment openings in the calendar. Use it for any appointment or
+        estimate request; never promise a time that this tool did not return. The wait is
+        announced to the caller once: never announce it again or repeat their details.
 
         Args:
             preferred_time: The day and time the caller prefers, in their words, if any.
@@ -1248,6 +1474,7 @@ class ReceptionistAgent(Agent):
                 from find_appointment. Leave empty for a new booking.
         """
         if not self._booking_enabled():
+            logger.warning("availability refused: phone booking is off for this call")
             return format_availability({"ok": False, "reason": "booking_disabled"}, [])
         moving = None
         if existing_appointment is not None:
@@ -1260,16 +1487,44 @@ class ReceptionistAgent(Agent):
         else:
             self._call.update(preferred_time=preferred_time, reason=reason)
         slots = {**self._call.report_slots(), **self._call.slots}
-        async with self._working():
-            result = await self._client.availability(  # type: ignore[union-attr]
-                self._body(
-                    preferredTime=preferred_time if moving else slots.get("preferredTime"),
-                    issue=None if moving else slots.get("issue"),
-                    serviceAddress=None if moving else slots.get("serviceAddress"),
-                    appointmentId=moving.appointment_id if moving else None,
-                    callerName=slots.get("callerName") if moving else None,
-                )
+        body = self._body(
+            preferredTime=preferred_time if moving else slots.get("preferredTime"),
+            issue=None if moving else slots.get("issue"),
+            serviceAddress=None if moving else slots.get("serviceAddress"),
+            appointmentId=moving.appointment_id if moving else None,
+            callerName=slots.get("callerName") if moving else None,
+        )
+        # What the answer depends on: the time wanted, the job, the appointment moved.
+        question = tuple(
+            str(body.get(k) or "") for k in ("preferredTime", "issue", "serviceAddress", "appointmentId")
+        )
+        if self._availability_pending == question:
+            return (
+                "This lookup is already running: its answer is coming. Say nothing about it "
+                "and do not ask anything."
             )
+        asked = self._availability_asked
+        if (
+            asked is not None
+            and asked[0] == question
+            and time.monotonic() - asked[1] < AVAILABILITY_REUSE_SECONDS
+        ):
+            return (
+                "Already looked up moments ago; the openings have not been asked again. If "
+                "the caller has heard these times, do not read them all again.\n" + asked[2]
+            )
+        self._availability_pending = question
+        try:
+            async with self._working(context, "availability"):
+                result = await self._client.availability(body)  # type: ignore[union-attr]
+        finally:
+            self._availability_pending = None
+        if result is None:
+            logger.warning("availability: no answer from TradeCatch")
+        elif not result.get("ok"):
+            logger.warning("availability refused: %s", result.get("reason"))
+        else:
+            logger.info("availability: %d openings", len(result.get("offers") or []))
         offers = parse_offers(result.get("offers")) if result and result.get("ok") else []
         if result and result.get("ok") and not offers:
             result = {"ok": False, "reason": "no_openings"}
@@ -1278,18 +1533,23 @@ class ReceptionistAgent(Agent):
             self._call.offers = list(offers)
             self._call.timezone = result.get("timezone") or self._call.timezone
             self._call.offers_for = moving.appointment_id
-            return format_availability(result, offers).replace(
+            answer = format_availability(result, offers).replace(
                 "call book_appointment with that option number",
                 f"call move_appointment with appointment {existing_appointment} and that "
                 "option number",
             )
+            self._availability_asked = (question, time.monotonic(), answer)
+            return answer
         if offers and result:
             self._call.offers_for = None
             self._call.set_offers(
                 offers, result.get("serviceId"), result.get("serviceName"), result.get("timezone")
             )
             self._call.availability_checked = True
-        return format_availability(result, offers)
+        answer = format_availability(result, offers)
+        if offers:  # a failed or empty lookup may be tried again at once
+            self._availability_asked = (question, time.monotonic(), answer)
+        return answer
 
     @function_tool()
     async def book_appointment(
@@ -1298,7 +1558,8 @@ class ReceptionistAgent(Agent):
         """Book one of the times returned by check_availability. Needs the caller's name,
         a valid callback number and the service address saved with record_details, and the
         address read back to the caller. Before calling it, sum up in one natural sentence
-        the name, the address, the work and the chosen time, and get a yes. Say a short
+        the name, the address, the work and the chosen day and time (the weekday and the
+        time, never only "tomorrow"), and get a yes. Say a short
         phrase such as "one moment" first. Tell the caller it is booked only when this
         tool says BOOKED.
 
@@ -1327,11 +1588,14 @@ class ReceptionistAgent(Agent):
                 "confirm their appointment, and take any change as a note."
             )
         if offer is None:
+            logger.info("booking held: unknown option")
             return (
                 "That option number is not in the list. Re-read the times you were given, "
                 "or call check_availability again, and ask which one they want."
             )
         call = self._call
+        if call.callback_from_caller_id():
+            logger.info("callback number: the caller ID (no other number was saved)")
         slots = call.slots
         missing = [
             name
@@ -1343,6 +1607,8 @@ class ReceptionistAgent(Agent):
             if not slots.get(key)
         ]
         if missing:
+            self._booking_open = True
+            logger.info("booking held: missing %s", ", ".join(missing))
             return (
                 format_booking(
                     {"status": "missing_details", "missing": missing},
@@ -1357,23 +1623,42 @@ class ReceptionistAgent(Agent):
         # Never book at an address the caller has not heard and accepted.
         why = None if call.address_confirmed else call.confirm_address()
         if why is not None:
-            readback = call.address.readback(call.language)
+            self._booking_open = True
+            logger.info("booking held: address %s", why)
             if why == "denied":
                 return (
                     "NOT booked: the caller said the address is not right. Ask which part is "
-                    "wrong, save only that part with record_details, read it back, then book."
+                    "wrong, save only that part with record_details, confirm only that part, "
+                    "then book."
                 )
             return (
-                "NOT booked yet: the caller has not confirmed the address. Read it back as "
-                f'"{readback}" and ask if it is right. When they say yes, call book_appointment '
-                "again (if they correct a part, save it with record_details first)."
+                "NOT booked yet: the caller has not confirmed the address. "
+                + self._readback_note()
+                + " When they say yes, call book_appointment again (if they correct a part, "
+                "save it with record_details first)."
             )
         if not details_confirmed:
+            self._booking_open = True
+            logger.info("booking held: waiting for the yes to the summary")
+            callback = (
+                ", and that the team will call them back at the number they are calling from"
+                if call.callback_is_caller_id()
+                else ""
+            )
             return (
                 "NOT booked yet. First sum up in one short, natural sentence: the name "
-                f"({slots.get('callerName')}), the address ({call.address.readback(call.language)}), "
-                f"the work, and the time ({offer.label}); ask if that is right. When they say "
-                "yes, call book_appointment again with details_confirmed true."
+                f"({slots.get('callerName')}), the work, and the day and time ({offer.label})"
+                f"{callback}. Say the weekday and time, then ask if that is right. "
+                "The address is already confirmed, so do not say it again. When they say yes, "
+                "call book_appointment "
+                "again with details_confirmed true."
+            )
+        if not self._slot_read_back(offer):
+            return (
+                "NOT booked yet: the caller has not heard the day and time of this appointment. "
+                f'Read it back as "{offer.label}" (the weekday and the time, not just '
+                '"tomorrow"), and ask if it is right. When they say yes, '
+                "call book_appointment again with details_confirmed true."
             )
         answer = await self._caller_answer()
         if answer is not None and caller_objected(answer):
@@ -1385,9 +1670,11 @@ class ReceptionistAgent(Agent):
                 "briefly, whether you can book it, and book only after they say yes."
             )
         if not self._booking_enabled():
+            logger.warning("booking refused: phone booking is off for this call")
             return format_booking({"status": "request", "reason": "booking_disabled"}, [])
 
-        async with self._book_lock, self._working():
+        self._availability_asked = None  # a booking attempt changes what is open
+        async with self._book_lock, self._working(context):
             if call.booking:
                 return f"Already booked for {call.booking.get('label')}."
             result = await self._client.book(  # type: ignore[union-attr]
@@ -1406,6 +1693,10 @@ class ReceptionistAgent(Agent):
             )
         alternatives: list = []
         status = result.get("status") if result else None
+        # Status and reason codes only: nothing the caller said.
+        log = logger.info if status == "confirmed" else logger.warning
+        log("booking result: %s %s", status or "no answer", (result or {}).get("reason") or "")
+        self._booking_open = status != "confirmed"
         if status == "confirmed" and result:
             self._call.uncertain_booking_at = None
             self._call.booking = {
@@ -1428,7 +1719,7 @@ class ReceptionistAgent(Agent):
         """Find the caller's own upcoming appointments: when, which service, which
         technician. Use it when they ask about, want to move or cancel an appointment, or
         ask where the technician is. Only appointments booked under the number they are
-        calling from and the name they give are found. Say "one moment" first.
+        calling from and the name they give are found.
 
         Args:
             caller_name: The name the appointment is under, if you have not recorded it.
@@ -1440,7 +1731,7 @@ class ReceptionistAgent(Agent):
             return format_found({"status": "name_needed"}, [])
         if not is_e164(self._call.from_e164):
             return format_found({"status": "caller_unknown"}, [])
-        async with self._working():
+        async with self._working(context):
             result = await self._client.appointments(  # type: ignore[union-attr]
                 self._body(action="find", callerName=self._call.slots.get("callerName"))
             )
@@ -1474,7 +1765,8 @@ class ReceptionistAgent(Agent):
             return "That option number is not in the list of new times. Ask which one they want."
         if not self._booking_enabled():
             return format_move({"status": "disabled"}, [], appointment)
-        async with self._book_lock, self._working():
+        self._availability_asked = None
+        async with self._book_lock, self._working(context):
             result = await self._client.appointments(  # type: ignore[union-attr]
                 self._body(
                     action="move",
@@ -1519,7 +1811,8 @@ class ReceptionistAgent(Agent):
             )
         if not self._booking_enabled():
             return format_cancel({"status": "disabled"})
-        async with self._book_lock, self._working():
+        self._availability_asked = None
+        async with self._book_lock, self._working(context):
             result = await self._client.appointments(  # type: ignore[union-attr]
                 self._body(
                     action="cancel",
@@ -1560,7 +1853,7 @@ class ReceptionistAgent(Agent):
                     "number."
                 )
             appointment_id = found.appointment_id
-        async with self._working():
+        async with self._working(context):
             result = await self._client.appointments(  # type: ignore[union-attr]
                 self._body(
                     action="text",
@@ -1931,6 +2224,12 @@ class ReceptionistAgent(Agent):
         """Why the call should not end yet, or None when nothing the team needs is missing."""
         if self._call.transfer and self._call.transfer.get("completed"):
             return None
+        if self._booking_open and not self._call.booking and self._booking_enabled():
+            return (
+                "Do not hang up yet: the appointment is NOT booked. Finish it with "
+                "book_appointment, or tell the caller plainly that it is not booked and that "
+                "the team will call back, then call end_call again."
+            )
         needed = self._call.still_needed()
         if needed:
             return (

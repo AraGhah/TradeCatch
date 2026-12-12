@@ -112,6 +112,135 @@ export function createPostgresNotificationStore(
         [row.id, row.status, row.attempts, row.updatedAt],
       );
     },
+    async applyOutboxEvent({ event, create, groupSinceIso, merge, nowIso }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        // The lease: still processing under this worker's claim stamp. The row
+        // lock also keeps a reclaiming worker out until this commits.
+        const lease = await client.query(
+          `SELECT id FROM tc_outbox_events
+           WHERE id = $1 AND status = 'processing' AND updated_at = $2::timestamptz
+           FOR UPDATE`,
+          [event.id, event.updatedAt],
+        );
+        if (!lease.rows[0]) {
+          await client.query("ROLLBACK");
+          return { outcome: "stale", notification: null };
+        }
+        const existing = await client.query(
+          `SELECT * FROM tc_notifications WHERE organization_id = $1 AND idempotency_key = $2`,
+          [event.organizationId, event.idempotencyKey],
+        );
+        if (existing.rows[0]) {
+          await client.query("COMMIT");
+          return { outcome: "existing", notification: noteFrom(existing.rows[0]) };
+        }
+        const key = event.payload.consolidateKey;
+        if (key) {
+          // There is no unique row to lock while the group does not exist yet,
+          // so events sharing a consolidate key take turns on this lock: the
+          // first creates the group, the next ones join it.
+          await client.query(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+            [`tc_notifications.consolidate:${event.organizationId}:${key}`],
+          );
+          const group = await client.query(
+            `SELECT * FROM tc_notifications
+             WHERE organization_id = $1 AND consolidate_key = $2 AND created_at >= $3::timestamptz
+             ORDER BY created_at DESC LIMIT 1
+             FOR UPDATE`,
+            [event.organizationId, key, groupSinceIso],
+          );
+          if (group.rows[0]) {
+            const merged = merge(noteFrom(group.rows[0]));
+            await client.query(
+              `UPDATE tc_notifications SET type = $3, title = $4, message = $5, content_json = $6, updated_at = $7::timestamptz
+               WHERE organization_id = $1 AND id = $2`,
+              [
+                merged.organizationId,
+                merged.id,
+                merged.type,
+                merged.title,
+                merged.message,
+                merged.content ? JSON.stringify(merged.content) : null,
+                merged.updatedAt,
+              ],
+            );
+            await client.query(
+              `INSERT INTO tc_notification_events (id, organization_id, notification_id, kind, detail, at) VALUES ($1,$2,$3,'grouped',$4,$5)`,
+              [createId("nevt"), merged.organizationId, merged.id, event.type, nowIso],
+            );
+            await client.query(
+              `UPDATE tc_outbox_events SET status = 'done', updated_at = $2 WHERE id = $1`,
+              [event.id, nowIso],
+            );
+            await client.query("COMMIT");
+            return { outcome: "grouped", notification: merged };
+          }
+        }
+        const inserted = await client.query(
+          `INSERT INTO tc_notifications (
+            id, organization_id, type, title, message, priority, lead_id, appointment_id, call_id,
+            href, consolidate_key, idempotency_key, simulated, created_at, updated_at, content_json
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+          ON CONFLICT (organization_id, idempotency_key) DO NOTHING
+          RETURNING *`,
+          [
+            create.id,
+            create.organizationId,
+            create.type,
+            create.title,
+            create.message,
+            create.priority,
+            create.leadId ?? null,
+            create.appointmentId ?? null,
+            create.callId ?? null,
+            create.href ?? null,
+            create.consolidateKey ?? null,
+            create.idempotencyKey,
+            create.simulated,
+            create.createdAt,
+            create.updatedAt,
+            create.content ? JSON.stringify(create.content) : null,
+          ],
+        );
+        if (inserted.rows[0]) {
+          await client.query("COMMIT");
+          return { outcome: "created", notification: noteFrom(inserted.rows[0]) };
+        }
+        // Someone outside the outbox stored this key after the lookup above.
+        const winner = await client.query(
+          `SELECT * FROM tc_notifications WHERE organization_id = $1 AND idempotency_key = $2`,
+          [event.organizationId, event.idempotencyKey],
+        );
+        await client.query("COMMIT");
+        return winner.rows[0]
+          ? { outcome: "existing", notification: noteFrom(winner.rows[0]) }
+          : { outcome: "stale", notification: null };
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+    async updateNotificationText(row, expectedUpdatedAt) {
+      const res = await query(
+        `UPDATE tc_notifications SET title = $3, message = $4, updated_at = $5::timestamptz
+         WHERE organization_id = $1 AND id = $2 AND updated_at = $6::timestamptz
+         RETURNING id`,
+        [
+          row.organizationId,
+          row.id,
+          row.title,
+          row.message,
+          row.updatedAt,
+          expectedUpdatedAt,
+        ],
+      );
+      return Boolean(res.rows[0]);
+    },
     async findNotificationByKey(organizationId, key) {
       const res = await query(
         `SELECT * FROM tc_notifications WHERE organization_id = $1 AND idempotency_key = $2`,

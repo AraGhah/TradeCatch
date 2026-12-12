@@ -7,6 +7,7 @@
 !agent.py
 !call_record.py
 !caller_policy.py
+!delivery.py
 !language.py
 !language_listener.py
 !latency.py
@@ -15,6 +16,7 @@
 !spoken_text.py
 !policy.py
 !routing.py
+!slot_readback.py
 !tool_results.py
 !tradecatch_api.py
 !transfer.py

@@ -55,6 +55,7 @@ export type DiagnosisRule =
   | "website_unavailable"
   | "database_unavailable"
   | "receptionist_runtime"
+  | "livekit_agent_unavailable"
   | "job_failures"
   | "legacy_duplicate"
   | "legacy_untracked"
@@ -160,6 +161,11 @@ export function diagnoseIncident(incident: Incident, all: readonly Incident[] = 
   if (incident.fingerprint.startsWith("website:")) return out("website_unavailable", "confirmed", true);
   if (service === "database" && displayPriority(incident) === "critical")
     return out("database_unavailable", "confirmed", true);
+  // The voice agent did not pick up a handed-off call, or dropped it at once.
+  // The built-in receptionist answered those callers; the agent stays broken
+  // until its LiveKit plan, credits or deployment are fixed.
+  if (/LIVEKIT_(HANDOFF_FAILED|AGENT_DROPPED)/.test(summary))
+    return out("livekit_agent_unavailable", "confirmed", false);
   if (service === "ai_receptionist" && /runtime/i.test(summary))
     return out("receptionist_runtime", "confirmed", false);
   if (service === "jobs" || incident.fingerprint.startsWith("job")) return out("job_failures", "confirmed", true);

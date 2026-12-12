@@ -26,6 +26,7 @@ from address import (
     merge,
     parse_parts,
     province_conflict,
+    parts_said,
     readback_complete,
     readback_heard,
     unheard_parts,
@@ -154,6 +155,9 @@ class CallRecord:
     address_confirmed: bool = False
     # Parts the caller never seems to have said (judged against the transcript).
     address_unheard: list[str] = field(default_factory=list)
+    # Parts corrected after the whole address had been read aloud: hearing those again is
+    # enough, the caller is not read the whole address a second time.
+    address_recheck: tuple[str, ...] = ()
     # Turns ever added (the transcript itself is capped), and the count at the last
     # address change: only what was said after it can confirm the new address.
     turns_total: int = 0
@@ -165,6 +169,12 @@ class CallRecord:
     # A booking request got no answer (timeout, 5xx): it may still have been made. Only
     # that same time may be retried (the server never books one time twice for a call).
     uncertain_booking_at: str | None = None
+    # The caller gave a callback number of their own (even one that could not be used):
+    # the caller ID must then never be taken in its place.
+    callback_given: bool = False
+    # Times (startAt) a booking was held for because the day and time were not read back.
+    # Each is held once only: a second attempt books, so a call can never get stuck.
+    slot_readback_asked: set[str] = field(default_factory=set)
 
     # -- caller details -------------------------------------------------
 
@@ -180,6 +190,8 @@ class CallRecord:
             if value is None:
                 continue
             if name == "callback_number":
+                if value.strip():
+                    self.callback_given = True
                 phone = normalize_phone(value)
                 if phone:
                     self.slots["callbackE164"] = phone
@@ -205,6 +217,21 @@ class CallRecord:
             self.slots["callbackE164"] = str(self.from_e164)
             return True
         return False
+
+    def callback_from_caller_id(self) -> bool:
+        """At booking time, with no callback number saved: the carrier's caller ID.
+
+        The voice model asks "can we call you back at this number?", but saving the yes
+        is up to the backend model, which missed it on a real call (2026-12-05): every
+        booking was then held for a missing number. The caller ID comes from the carrier,
+        and the summary the caller accepts before booking says the team calls back at the
+        number they are calling from. Never used when the caller gave another number."""
+        if "callbackE164" in self.slots or self.callback_given:
+            return False
+        return self.use_caller_number()
+
+    def callback_is_caller_id(self) -> bool:
+        return is_e164(self.from_e164) and self.slots.get("callbackE164") == self.from_e164
 
     # -- the service address --------------------------------------------
 
@@ -257,6 +284,15 @@ class CallRecord:
             merged = Address(**{**{p: merged.get(p) for p in PARTS}, "postal_code": None})
         changed = merged != self.address
         if changed:
+            heard_whole = self.address.complete and (
+                self.address_confirmed or self.address_read_back() or bool(self.address_recheck)
+            )
+            differing = tuple(p for p in PARTS if merged.get(p) != self.address.get(p) and merged.get(p))
+            self.address_recheck = (
+                tuple(dict.fromkeys((*self.address_recheck, *differing)))
+                if heard_whole and merged.complete
+                else ()
+            )
             self.address = merged
             self.address_confirmed = False
             self.address_changed_at = self.turns_total
@@ -280,8 +316,20 @@ class CallRecord:
             self.slots["location"] = self.address.city[:120]
 
     def address_read_back(self) -> bool:
-        """The receptionist said the current address aloud since it last changed."""
-        return readback_heard(self.address, self.agent_lines(since=self.address_changed_at))
+        """The receptionist said the current address (or, after a correction, the
+        corrected part) aloud since it last changed."""
+        return any(self._reads_back(line) for line in self.agent_lines(since=self.address_changed_at))
+
+    def changed_since_readback(self) -> tuple[str, ...]:
+        """The corrected parts that are all that still needs saying; empty when the
+        whole address does."""
+        return tuple(p for p in self.address_recheck if self.address.get(p))
+
+    def _reads_back(self, line: str) -> bool:
+        if readback_heard(self.address, [line]):
+            return True
+        changed = self.changed_since_readback()
+        return bool(changed) and parts_said(self.address, changed, line)
 
     def confirm_address(self) -> str | None:
         """Mark the address confirmed if the transcript shows it: read back since the
@@ -293,7 +341,7 @@ class CallRecord:
         turns = self._turns_since(self.address_changed_at)
         readback_at = None
         for i, turn in enumerate(turns):
-            if turn.get("speaker") == "agent" and readback_heard(self.address, [turn["text"]]):
+            if turn.get("speaker") == "agent" and self._reads_back(turn["text"]):
                 readback_at = i
         if readback_at is None:
             # Read back in full just before it was saved ("C'est bien le 4250 boulevard
@@ -325,7 +373,7 @@ class CallRecord:
         previous = [t for t in self.transcript[:-1]][-1:] if len(self.transcript) > 1 else []
         if not previous or previous[0].get("speaker") != "agent":
             return
-        if not readback_heard(self.address, [previous[0]["text"]]):
+        if not self._reads_back(previous[0]["text"]):
             return
         if self.turns_total - 1 <= self.address_changed_at:
             return  # read back before the latest change

@@ -484,17 +484,19 @@ export function createNotificationService(deps: NotificationDeps) {
       ).slice(0, 200);
       if (!temporary || delivery.attempts >= MAX_ATTEMPTS) {
         delivery.status = temporary ? "dead" : "failed";
-        await deps.store.saveAlert({
-          id:
-            delivery.id +
-            (delivery.channel === "sms" ? ":sms_failure" : ":failure"),
-          organizationId: org.id,
-          component: delivery.channel,
-          severity: "high",
-          message: `Notification delivery ${delivery.status} for ${notification.type}`,
-          correlationId: delivery.id,
-          createdAt: deps.now().toISOString(),
-        });
+        // An SMS failure's alert is written once, by recoverSms below, under
+        // the same ":sms_failure" id. Writing it here as well made this "high"
+        // copy win the id, so a critical SMS failure was never recorded as critical.
+        if (delivery.channel !== "sms")
+          await deps.store.saveAlert({
+            id: delivery.id + ":failure",
+            organizationId: org.id,
+            component: delivery.channel,
+            severity: "high",
+            message: `Notification delivery ${delivery.status} for ${notification.type}`,
+            correlationId: delivery.id,
+            createdAt: deps.now().toISOString(),
+          });
       } else {
         scheduleRetry(delivery, deps.now());
       }
@@ -577,11 +579,19 @@ export function createNotificationService(deps: NotificationDeps) {
         location: payload.location,
         when: payload.whenLabel,
       });
-      if (payload.recipientUserId || member.userId === members[0]?.userId) {
+      // A grouped notification keeps its combined text. Otherwise the text is
+      // rewritten only if nothing changed the row since it was read: this used
+      // to save the whole stale copy, so an event grouped in meanwhile (from
+      // another worker) lost its text and content.
+      if (
+        (payload.recipientUserId || member.userId === members[0]?.userId) &&
+        (notification.content?.length ?? 1) <= 1
+      ) {
+        const expected = notification.updatedAt;
         notification.title = rendered.title;
         notification.message = payload.message || rendered.message;
         notification.updatedAt = deps.now().toISOString();
-        await deps.store.saveNotification(notification);
+        await deps.store.updateNotificationText(notification, expected);
       }
       const selected: Channel[] = [
         channels.inApp ? "in_app" : null,
@@ -714,59 +724,6 @@ export function createNotificationService(deps: NotificationDeps) {
           await deps.store.saveOutbox(event);
           continue;
         }
-        const existing = await deps.store.findNotificationByKey(
-          org.id,
-          event.idempotencyKey,
-        );
-        if (existing) {
-          await fanOut(existing, event.payload, org);
-          event.status = "done";
-          event.updatedAt = deps.now().toISOString();
-          await deps.store.saveOutbox(event);
-          continue;
-        }
-        const since = new Date(deps.now().getTime() - GROUP_MS).toISOString();
-        const grouped = event.payload.consolidateKey
-          ? await deps.store.findRecentConsolidated(
-              org.id,
-              event.payload.consolidateKey,
-              since,
-            )
-          : null;
-        if (grouped) {
-          const extra = renderNotice(event.type, org.localeDefault, {
-            business: org.name,
-            customer: event.payload.customer,
-            service: event.payload.service,
-            location: event.payload.location,
-            when: event.payload.whenLabel,
-          });
-          grouped.message = `${grouped.message} ${extra.message}`.slice(0, 500);
-          if (
-            isAppointmentType(grouped.type) &&
-            isAppointmentType(event.type)
-          ) {
-            grouped.type = event.type;
-            grouped.title = extra.title;
-          }
-          grouped.content = [
-            ...(grouped.content ?? [{ type: grouped.type, payload: {} }]),
-            { type: event.type, payload: event.payload },
-          ].slice(0, 32);
-          grouped.updatedAt = deps.now().toISOString();
-          await deps.store.saveNotification(grouped);
-          await deps.store.addEvent({
-            organizationId: org.id,
-            notificationId: grouped.id,
-            kind: "grouped",
-            detail: event.type,
-            at: deps.now().toISOString(),
-          });
-          event.status = "done";
-          event.updatedAt = deps.now().toISOString();
-          await deps.store.saveOutbox(event);
-          continue;
-        }
         const rendered = renderNotice(event.type, org.localeDefault, {
           business: org.name,
           customer: event.payload.customer,
@@ -793,8 +750,30 @@ export function createNotificationService(deps: NotificationDeps) {
           createdAt: deps.now().toISOString(),
           updatedAt: deps.now().toISOString(),
         };
-        await deps.store.saveNotification(notification);
-        await fanOut(notification, event.payload, org);
+        const applied = await deps.store.applyOutboxEvent({
+          event,
+          create: notification,
+          groupSinceIso: new Date(deps.now().getTime() - GROUP_MS).toISOString(),
+          nowIso: deps.now().toISOString(),
+          merge(group) {
+            group.message = `${group.message} ${rendered.message}`.slice(0, 500);
+            if (isAppointmentType(group.type) && isAppointmentType(event.type)) {
+              group.type = event.type;
+              group.title = rendered.title;
+            }
+            group.content = [
+              ...(group.content ?? [{ type: group.type, payload: {} }]),
+              { type: event.type, payload: event.payload },
+            ].slice(0, 32);
+            group.updatedAt = deps.now().toISOString();
+            return group;
+          },
+        });
+        // A grouped event was completed in the same transaction; a stale one
+        // belongs to whichever run holds it now.
+        if (applied.outcome === "stale" || applied.outcome === "grouped")
+          continue;
+        await fanOut(applied.notification, event.payload, org);
         event.status = "done";
         event.updatedAt = deps.now().toISOString();
         await deps.store.saveOutbox(event);

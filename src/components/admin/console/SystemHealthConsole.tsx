@@ -116,6 +116,10 @@ const en = {
       cause: "Recorded when the receptionist runtime could not answer a call. Only a real call proves it works again, so this never closes on its own.",
       actions: ["Call the business number and speak French, then English.", "Read the LiveKit agent logs for that call.", "Mark it resolved once the call was answered and recorded."],
     },
+    livekit_agent_unavailable: {
+      cause: "The LiveKit voice agent did not answer handed-off calls in time, or hung up on them within seconds. The built-in receptionist answered those callers instead.",
+      actions: ["Run lk agent status: the agent should have at least one running replica.", "In LiveKit Cloud, check Settings → Usage and limits: on the free plan the monthly inference allowance is a hard cap.", "Make a test call and read lk agent logs while it rings."],
+    },
     job_failures: {
       cause: "A scheduled job failed or did not report in time.",
       actions: ["Open the reliability desk to see which job and its last error.", "Retry it there once the cause is fixed."],
@@ -410,6 +414,10 @@ const fr: Copy = {
     receptionist_runtime: {
       cause: "Consigné quand la réceptionniste n'a pas pu répondre à un appel. Seul un vrai appel prouve qu'elle fonctionne de nouveau : il ne se ferme donc jamais seul.",
       actions: ["Appeler le numéro de l'entreprise et parler français, puis anglais.", "Lire les journaux de l'agent LiveKit pour cet appel.", "Le marquer résolu une fois l'appel répondu et consigné."],
+    },
+    livekit_agent_unavailable: {
+      cause: "L'agent vocal LiveKit n'a pas répondu à temps aux appels qui lui étaient passés, ou il a raccroché en quelques secondes. La réceptionniste intégrée a répondu à ces appelants à sa place.",
+      actions: ["Lancer lk agent status : l'agent doit avoir au moins une instance en marche.", "Dans LiveKit Cloud, vérifier Settings → Usage and limits : sur le forfait gratuit, l'allocation mensuelle d'inférence est un plafond strict.", "Faire un appel d'essai et lire lk agent logs pendant qu'il sonne."],
     },
     job_failures: {
       cause: "Une tâche planifiée a échoué ou n'a pas rendu compte à temps.",

@@ -1,5 +1,11 @@
 # Monitoring database authentication recovery
 
+See also `docs/INCIDENT-2026-12-07-DATABASE-CONNECT-TIMEOUT.md`. It covers stalled
+connections from a single Cloudflare location, pool time limits, storage retry
+with backoff, and the outage ledger (a Durable Object). The ledger records
+outages shorter than the 4-minute heartbeat gap as incidents and sends their
+resolution email.
+
 ## Database outage — 2026-11-24 (cause not yet confirmed)
 
 **What the alerts show.** Fourteen identical `[TradeCatch CRITICAL] Database is

@@ -36,28 +36,14 @@ export type RelayOutboundMessage =
 /** ElevenLabs voice string per language; null lets Twilio pick its default. */
 export type RelayVoices = Record<ReceptionistLanguage, string | null>;
 
-/**
- * `off`: never render ConversationRelay. `opt_in`: only businesses whose
- * voice engine is `conversation_relay`. `all`: also every business on the
- * default `gather` engine (LiveKit businesses keep LiveKit).
- */
-export type RelayMode = "off" | "opt_in" | "all";
-
-export function relayModeFromEnv(
-  env: Record<string, string | undefined> = process.env,
-): RelayMode {
-  const value = env.CONVERSATION_RELAY_MODE?.trim().toLowerCase();
-  return value === "opt_in" || value === "all" ? value : "off";
-}
-
-export function usesConversationRelay(
-  engine: ReceptionistConfig["voiceEngine"] | undefined,
-  mode: RelayMode,
-): boolean {
-  if (mode === "off") return false;
-  if (engine === "conversation_relay") return true;
-  return mode === "all" && (engine ?? "gather") === "gather";
-}
+export {
+  relayAnswers,
+  relayDetectsLanguage,
+  relayModeFromEnv,
+  usesConversationRelay,
+  type RelayLeg,
+  type RelayMode,
+} from "./relay-mode";
 
 // A 20-character ElevenLabs voice id, optionally followed by Twilio's
 // `-model` and `-settings` parts (see Twilio "Voice string format").
@@ -95,18 +81,34 @@ export function renderConversationRelayTwiml(input: {
   voices?: RelayVoices;
   ttsProvider?: string;
   transcriptionProvider?: string;
+  /**
+   * Hear the caller's language instead of fixing it: Deepgram nova-3 in
+   * "multi" mode (Twilio requires Deepgram for it, and ElevenLabs to speak).
+   * The voice keeps starting in `language`; the socket locks transcription to
+   * the caller's language once the engine has decided it.
+   */
+  detectLanguage?: boolean;
 }): string {
   const lang = SPEECH_LANGUAGE[input.language];
-  const ttsProvider = input.ttsProvider ?? (input.voices ? "ElevenLabs" : undefined);
-  const attrs = [
-    `url="${escapeXml(input.websocketUrl)}"`,
-    `language="${lang}"`,
-  ];
+  const ttsProvider = input.detectLanguage
+    ? "ElevenLabs"
+    : (input.ttsProvider ?? (input.voices ? "ElevenLabs" : undefined));
+  const attrs = [`url="${escapeXml(input.websocketUrl)}"`];
+  if (input.detectLanguage) {
+    attrs.push(
+      `ttsLanguage="${lang}"`,
+      `transcriptionLanguage="multi"`,
+      `transcriptionProvider="Deepgram"`,
+      `speechModel="nova-3-general"`,
+    );
+  } else {
+    attrs.push(`language="${lang}"`);
+  }
   if (input.welcomeGreeting) {
     attrs.push(`welcomeGreeting="${escapeXml(input.welcomeGreeting)}"`);
   }
   if (ttsProvider) attrs.push(`ttsProvider="${escapeXml(ttsProvider)}"`);
-  if (input.transcriptionProvider) {
+  if (input.transcriptionProvider && !input.detectLanguage) {
     attrs.push(
       `transcriptionProvider="${escapeXml(input.transcriptionProvider)}"`,
     );

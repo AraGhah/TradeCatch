@@ -104,7 +104,7 @@ describe("policy table", () => {
   });
 
   it("is documented: docs/security/rate-limits.md states each policy's burst, refill and scope as the code has them", () => {
-    const doc = readFileSync(join(root, "docs", "RATE_LIMITS.md"), "utf8");
+    const doc = readFileSync(join(root, "docs", "security", "rate-limits.md"), "utf8");
     const stale = Object.entries(POLICIES)
       .map(([id, p]) => `| \`${id}\` | ${p.capacity} | ${describeRefill(p.refillEveryMs)} | ${p.per} |`)
       .filter((row) => !doc.includes(row));

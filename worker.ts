@@ -11,6 +11,8 @@ import { withPostgresRequestScope } from "./src/lib/postgres-pool";
 import { guardWorkerFetch } from "./src/lib/worker-fetch-guard";
 import { recordScheduledJob } from "./src/product/reliability/job-health";
 import { createObserver } from "./src/product/reliability/observations";
+import { registerOutageLedgerNamespace } from "./src/product/reliability/outage-ledger";
+import { MonitorOutageLedger } from "./src/product/reliability/outage-ledger-object";
 import {
   createIngestSink,
   observeRequest,
@@ -48,6 +50,8 @@ export { DOShardedTagCache } from "./.open-next/worker.js";
 export { BucketCachePurge } from "./.open-next/worker.js";
 // One per live ConversationRelay call (ElevenLabs voices); see relay-session.ts.
 export { VoiceRelaySession };
+// One instance: database outages the monitor could not store in the database.
+export { MonitorOutageLedger };
 
 /**
  * Worker bindings as the plain string settings the CORS policy reads. This
@@ -86,6 +90,8 @@ function monitoringSecret(env: TradeCatchWorkerEnv): string | undefined {
 
 export default {
   fetch(request, env, ctx) {
+    // Manual monitor runs (POST /api/monitoring/watch) reach the ledger too.
+    registerOutageLedgerNamespace(env.MONITOR_OUTAGES);
     // The Next proxy answers CORS for everything it handles (src/proxy.ts).
     // This covers what never reaches it: the installation gate's refusals and
     // the fetch guard's 503, so an approved frontend can read the error.
@@ -135,6 +141,7 @@ export default {
 
   async scheduled(controller, env, ctx) {
     const origin = schedulerOrigin(env);
+    registerOutageLedgerNamespace(env.MONITOR_OUTAGES);
 
     try {
       const result = await withPostgresRequestScope(async () => {

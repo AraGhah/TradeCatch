@@ -318,11 +318,11 @@ class SilencePolicyTests(unittest.TestCase):
         self.assertEqual(policy.on_quiet(), "check_in")
         self.assertEqual(policy.on_quiet(), "goodbye")
 
-    def test_a_caller_who_answers_gets_a_fresh_check_in_next_time(self):
+    def test_one_check_in_per_call_even_after_the_caller_answers(self):
         policy = SilencePolicy(max_check_ins=1)
-        policy.on_quiet()
-        policy.on_activity()
         self.assertEqual(policy.on_quiet(), "check_in")
+        policy.on_activity()
+        self.assertEqual(policy.on_quiet(), "goodbye")
 
     def test_zero_check_ins_ends_on_the_first_silence(self):
         self.assertEqual(SilencePolicy(max_check_ins=0).on_quiet(), "goodbye")

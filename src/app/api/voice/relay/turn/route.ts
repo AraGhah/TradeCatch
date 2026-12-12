@@ -10,9 +10,18 @@ import {
 import { planToRelay } from "@/product/telephony/relay-plan";
 import type { RelayTurnRequest } from "@/product/telephony/relay-session";
 
+import type { ReceptionistLanguage } from "@/product/receptionist/types";
+
 export const dynamic = "force-dynamic";
 
 const MAX_TURN_BYTES = 16_384;
+
+/** "fr", "fr-CA", "en-US" → the receptionist language; anything else → none. */
+function heardLanguage(tag: unknown): ReceptionistLanguage | undefined {
+  if (typeof tag !== "string") return undefined;
+  const primary = tag.trim().toLowerCase().split("-")[0];
+  return primary === "fr" || primary === "en" ? primary : undefined;
+}
 
 /**
  * One caller turn of a ConversationRelay call. Called only by the
@@ -68,6 +77,8 @@ export async function POST(request: NextRequest) {
         speech:
           turn.kind === "prompt" ? (turn.speech ?? "").slice(0, 2_000) : "",
         digits: turn.kind === "dtmf" ? turn.digits?.slice(0, 32) : undefined,
+        heardLanguage:
+          turn.kind === "prompt" ? heardLanguage(turn.language) : undefined,
         callSid: turn.callSid,
         defer: (task) => {
           try {

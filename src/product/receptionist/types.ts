@@ -358,6 +358,13 @@ export type CallRouting = {
     target: "livekit";
     status: "dialing" | "connected" | "failed";
     at: string;
+    /**
+     * Why it failed: the agent never picked up (`no_answer`, also busy or
+     * refused), picked up and hung up at once (`dropped`), the caller left
+     * first (`caller_left`, proves nothing), or it was not tried because the
+     * agent had just failed on an earlier call (`skipped`).
+     */
+    failure?: "no_answer" | "dropped" | "caller_left" | "skipped";
   };
   callerPolicy?:
     | "personal_message"
@@ -452,6 +459,11 @@ export type CallFlags = {
   recapped?: boolean;
   /** "For English, press 1" was repeated after a French turn the recognizer could not follow. */
   englishHinted?: boolean;
+  /**
+   * The call opened like the LiveKit agent, with no keypad menu: the language
+   * the caller is heard speaking (streaming voice) decides the language.
+   */
+  autoLanguage?: boolean;
   /** How many times the caller was politely steered back from an unrelated question. */
   offTopic?: number;
   /** How many times the name was asked again because the answer was not a name. */
