@@ -29,6 +29,11 @@ REPORT_ATTEMPTS = 3
 # One retry: the caller hears ringing meanwhile, so the total stays a few seconds.
 CONFIG_ATTEMPTS = 2
 BOOK_ATTEMPTS = 2
+# A lookup only reads the calendar, so a dropped connection or a 5xx (a cold
+# server, a Worker restart) is retried once instead of telling the caller the
+# calendar is down. The server answers within its own 7 s budget.
+AVAILABILITY_ATTEMPTS = 2
+AVAILABILITY_BUDGET_SECONDS = 12.0
 RETRY_PAUSE_SECONDS = 1.0
 # The longest a caller waits in silence on one booking-type tool, retries included.
 LIVE_TOOL_BUDGET_SECONDS = 10.0
@@ -190,7 +195,8 @@ class TradeCatchClient:
             "/api/receptionist/agent/availability",
             body,
             timeout=_seconds("AGENT_AVAILABILITY_TIMEOUT_SECONDS", AVAILABILITY_TIMEOUT_SECONDS),
-            attempts=1,
+            attempts=AVAILABILITY_ATTEMPTS,
+            budget=AVAILABILITY_BUDGET_SECONDS,
         )
         result = data.get("availability") if data else None
         return result if isinstance(result, dict) else None

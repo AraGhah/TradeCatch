@@ -114,7 +114,7 @@ describe("a declined call alerts its owner", () => {
 
     // The deliveries and the summary are recorded on the call (the retry job reads them).
     assert.ok(call.summary, "summary saved");
-    assert.match(call.summary!.nextStep, /Call back \(514\) 555-9876/);
+    assert.match(call.summary!.nextStep, /Call back the caller at \(514\) 555-9876\./);
     assert.equal(call.notifications.filter((n) => n.ok).length, 2);
     assert.equal(call.routing?.quiet, true, "still no text-back, no CRM lead");
   });
@@ -150,7 +150,7 @@ describe("a declined call alerts its owner", () => {
     const body = h.memorySms.sent[0]!.body;
     assert.match(body, /Téléphone: \(514\) 555-9876/);
     assert.match(body, /Statut: Non pris par la réceptionniste — rappeler/);
-    assert.match((await only(h)).summary!.nextStep, /Rappeler le \(514\) 555-9876/);
+    assert.match((await only(h)).summary!.nextStep, /Rappelez le client au \(514\) 555-9876\./);
   });
 
   it("does not print a withheld caller as a number", async () => {

@@ -9,13 +9,12 @@ const summary = (over: Partial<CallSummary> = {}) =>
 
 const banner = (
   s: CallSummary,
-  flags: Partial<{ booked: boolean; transferred: boolean; emergency: boolean; needsFollowUp: boolean }>,
+  flags: Partial<{ booked: boolean; emergency: boolean; needsFollowUp: boolean }>,
   lang: "en" | "fr" = "en",
 ) =>
   callStatusBanner({
     summary: s,
     booked: false,
-    transferred: false,
     emergency: false,
     needsFollowUp: false,
     lang,
@@ -23,18 +22,20 @@ const banner = (
   });
 
 describe("owner call email: what happened, at a glance", () => {
-  it("an emergency always wins, even when booked or transferred", () => {
-    const b = banner(summary({ outcome: "emergency_transferred" }), {
-      emergency: true,
-      transferred: true,
-      booked: true,
-    });
-    assert.equal(b.tone, "urgent");
-    assert.equal(b.label, "Emergency");
-    assert.match(b.detail ?? "", /emergency line/);
+  it("an emergency always wins, even when booked, and never speaks of a transfer", () => {
+    for (const lang of ["en", "fr"] as const) {
+      const b = banner(
+        summary({ outcome: "emergency_transferred", transferredTo: "On call" }),
+        { emergency: true, booked: true },
+        lang,
+      );
+      assert.equal(b.tone, "urgent");
+      assert.equal(b.label, lang === "fr" ? "Urgence" : "Emergency");
+      assert.doesNotMatch(`${b.label} ${b.detail}`, /transf/i);
+    }
   });
 
-  it("distinguishes booked, transferred and follow-up, in both languages", () => {
+  it("distinguishes booked, urgent follow-up and follow-up, in both languages", () => {
     const booked = banner(
       summary({ outcome: "appointment_booked", appointment: { status: "booked", label: "Fri Nov 27, 10:00" } as CallSummary["appointment"] }),
       { booked: true },
@@ -42,8 +43,8 @@ describe("owner call email: what happened, at a glance", () => {
     );
     assert.deepEqual([booked.tone, booked.label, booked.detail], ["success", "Rendez-vous réservé", "Fri Nov 27, 10:00"]);
 
-    const transferred = banner(summary({ outcome: "transferred", transferredTo: "General line" }), { transferred: true });
-    assert.deepEqual([transferred.tone, transferred.label], ["info", "Call transferred"]);
+    const urgent = banner(summary({ outcome: "appointment_requested", urgency: "priority" }), { needsFollowUp: true }, "fr");
+    assert.deepEqual([urgent.tone, urgent.label], ["urgent", "Suivi urgent requis"]);
 
     const follow = banner(summary({ outcome: "appointment_requested" }), { needsFollowUp: true });
     assert.deepEqual([follow.tone, follow.label, follow.detail], ["action", "Follow-up required", "Appointment to confirm"]);

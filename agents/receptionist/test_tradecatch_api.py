@@ -86,10 +86,25 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_availability_returns_the_result_object(self):
         self.payload = {"ok": True, "availability": {"ok": True, "offers": []}}
         self.assertEqual(await self.client.availability(BODY), {"ok": True, "offers": []})
-        # Live call: one attempt only, the model must not wait through retries.
-        self.statuses = [500]
+
+    async def test_availability_survives_one_server_error(self):
+        # A cold server or a Worker restart used to make Sophie say "the calendar is not
+        # responding" on the first 5xx. A lookup reads only, so one retry is safe.
+        self.statuses = [503]
+        self.payload = {"ok": True, "availability": {"ok": True, "offers": []}}
+        self.assertEqual(await self.client.availability(BODY), {"ok": True, "offers": []})
+        self.assertEqual(len(self.requests), 2)
+
+    async def test_availability_gives_up_after_two_server_errors(self):
+        self.statuses = [500, 502, 200]
+        self.payload = {"ok": True, "availability": {"ok": True, "offers": []}}
         self.assertIsNone(await self.client.availability(BODY))
         self.assertEqual(len(self.requests), 2)
+
+    async def test_availability_does_not_retry_a_rejection(self):
+        self.statuses = [401]
+        self.assertIsNone(await self.client.availability(BODY))
+        self.assertEqual(len(self.requests), 1)
 
     async def test_book_retries_once_because_the_server_is_idempotent(self):
         self.statuses = [503]

@@ -1069,7 +1069,7 @@ class BookingTests(FlowCase):
     async def test_a_dead_calendar_gets_an_honest_answer(self):
         self.client.availability_result = None
         text = await self.agent.check_availability(None)
-        self.assertIn("did not respond", text)
+        self.assertIn("could not be reached", text)
         self.assertIn("Do NOT say anything is booked", text)
 
     async def test_booking_is_off_when_the_owner_has_not_enabled_it(self):

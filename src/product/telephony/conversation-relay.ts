@@ -61,13 +61,21 @@ export function normalizeRelayVoice(value: string | undefined): string | null {
   return voice.includes("-") ? voice : `${voice}-${DEFAULT_ELEVENLABS_MODEL}`;
 }
 
+/**
+ * One speaker for the whole call. ELEVENLABS_RELAY_VOICE (one multilingual
+ * voice) answers in both languages; otherwise the per-language voices. A
+ * language with no valid voice of its own borrows the other's, so switching
+ * to English never brings in Twilio's default voice, a different person,
+ * halfway through the call.
+ */
 export function relayVoicesFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): RelayVoices {
-  return {
-    fr: normalizeRelayVoice(env.ELEVENLABS_RELAY_VOICE_FR),
-    en: normalizeRelayVoice(env.ELEVENLABS_RELAY_VOICE_EN),
-  };
+  const shared = normalizeRelayVoice(env.ELEVENLABS_RELAY_VOICE);
+  if (shared) return { fr: shared, en: shared };
+  const fr = normalizeRelayVoice(env.ELEVENLABS_RELAY_VOICE_FR);
+  const en = normalizeRelayVoice(env.ELEVENLABS_RELAY_VOICE_EN);
+  return { fr: fr ?? en, en: en ?? fr };
 }
 
 export function renderConversationRelayTwiml(input: {

@@ -414,6 +414,8 @@ export type CallSummary = {
   intent: CallIntent;
   outcome: CallOutcome;
   urgency: UrgencyClassification["level"] | "unknown";
+  /** The caller's own words that set the urgency, when they said something about it. */
+  urgencyReason?: string;
   callerE164: string;
   callerName?: string;
   callbackE164?: string;
@@ -431,6 +433,8 @@ export type CallSummary = {
     label?: string;
     appointmentId?: string;
     serviceName?: string;
+    /** Why a requested appointment is not booked (the booking's fallback reason). */
+    notBookedReason?: string;
   };
   message?: string;
   transferredTo?: string;

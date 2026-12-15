@@ -313,14 +313,101 @@ function spaced(slots: OpenSlot[], spacingMs: number): OpenSlot[] {
 }
 
 /**
+ * The first opening of each of the first `count` days that have one: offers
+ * spread over several days, so a caller hears more than one day when the
+ * calendar is open all week.
+ */
+function firstPerDay(slots: OpenSlot[], timeZone: string, count: number): OpenSlot[] {
+  const out: OpenSlot[] = [];
+  const days = new Set<string>();
+  for (const slot of slots) {
+    const day = localOf(slot.startAt, timeZone).dateKey;
+    if (days.has(day)) continue;
+    days.add(day);
+    out.push(slot);
+    if (out.length === count) break;
+  }
+  return out;
+}
+
+/** One day of the booking period that still has openings. */
+export type OpenDay = {
+  /** Business-local calendar day, YYYY-MM-DD. */
+  date: string;
+  /** "jeudi 22 octobre" / "Thursday, October 22". */
+  label: string;
+  /** Earliest and latest start time that day, spoken ("9 h", "2:30 PM"). */
+  first: string;
+  last: string;
+  /** Free start times that day. */
+  count: number;
+};
+
+function spokenDay(startAt: string, timeZone: string, language: ReceptionistLanguage) {
+  const at = new Date(startAt);
+  const locale = language === "fr" ? "fr-CA" : "en-CA";
+  const fmt = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(at);
+  if (language === "fr") {
+    const day = zonedParts(at, timeZone).day;
+    return `${fmt({ weekday: "long" })} ${day === 1 ? "1er" : day} ${fmt({ month: "long" })}`;
+  }
+  return `${fmt({ weekday: "long" })}, ${fmt({ month: "long" })} ${zonedParts(at, timeZone).day}`;
+}
+
+function spokenTime(startAt: string, timeZone: string, language: ReceptionistLanguage) {
+  const label = spokenSlotLabel(startAt, timeZone, language);
+  return label.slice(label.lastIndexOf(language === "fr" ? " à " : " at ") + (language === "fr" ? 3 : 4));
+}
+
+/**
+ * Every day of the period with at least one opening, in order: what the
+ * receptionist needs to say "I have openings Tuesday, Wednesday and Friday"
+ * instead of reading out only the first three times of the first day.
+ */
+export function openDays(
+  slots: OpenSlot[],
+  timeZone: string,
+  language: ReceptionistLanguage,
+  maxDays = 31,
+): OpenDay[] {
+  const byDay = new Map<string, OpenSlot[]>();
+  for (const slot of [...slots].sort((a, b) => a.startAt.localeCompare(b.startAt))) {
+    const day = localOf(slot.startAt, timeZone).dateKey;
+    const list = byDay.get(day);
+    if (list) {
+      if (list.at(-1)!.startAt !== slot.startAt) list.push(slot);
+    } else {
+      if (byDay.size === maxDays) break;
+      byDay.set(day, [slot]);
+    }
+  }
+  return [...byDay.entries()].map(([date, list]) => ({
+    date,
+    label: spokenDay(list[0]!.startAt, timeZone, language),
+    first: spokenTime(list[0]!.startAt, timeZone, language),
+    last: spokenTime(list.at(-1)!.startAt, timeZone, language),
+    count: list.length,
+  }));
+}
+
+/**
  * Up to three distinct start times to read out. `exact` is false when nothing
  * matched the caller's wish and these are simply the next openings.
+ *
+ * `spreadDays`: with no particular day asked for, offer the first opening of
+ * three different days instead of three times on the first open day.
  */
 export function pickOffers(
   slots: OpenSlot[],
   pref: TimePreference,
   timeZone: string,
+  options: { spreadDays?: boolean } = {},
 ): { picks: OpenSlot[]; exact: boolean } {
+  const pick = (list: OpenSlot[]) =>
+    options.spreadDays && !pref.dateKey
+      ? firstPerDay(list, timeZone, OFFER_COUNT)
+      : spaced(list, MIN_SPACING_MS);
   const seen = new Set<string>();
   const all = slots
     .filter((slot) => {
@@ -331,7 +418,7 @@ export function pickOffers(
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
   if (all.length === 0) return { picks: [], exact: false };
   if (!hasPreference(pref)) {
-    return { picks: spaced(all, MIN_SPACING_MS), exact: true };
+    return { picks: pick(all), exact: true };
   }
 
   const matches = all.filter((slot) => {
@@ -344,7 +431,14 @@ export function pickOffers(
     return true;
   });
   if (matches.length === 0) {
-    return { picks: spaced(all, MIN_SPACING_MS), exact: false };
+    // Nothing on the wished day or part of day: the next openings instead,
+    // spread over days so the caller has a real choice.
+    return {
+      picks: options.spreadDays
+        ? firstPerDay(all, timeZone, OFFER_COUNT)
+        : spaced(all, MIN_SPACING_MS),
+      exact: false,
+    };
   }
   if (pref.minutes != null) {
     const wanted = pref.minutes;
@@ -359,7 +453,7 @@ export function pickOffers(
       .sort((a, b) => a.startAt.localeCompare(b.startAt));
     return { picks: closest, exact: true };
   }
-  return { picks: spaced(matches, MIN_SPACING_MS), exact: true };
+  return { picks: pick(matches), exact: true };
 }
 
 /* ------------------------------------------------------------------------- */

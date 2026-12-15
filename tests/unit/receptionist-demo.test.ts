@@ -83,7 +83,7 @@ describe("website demo engine", () => {
     assert.equal(r.summary!.callerName, "Marie Tremblay");
     assert.equal(r.summary!.serviceAddress, "123 rue Saint-Denis à Montréal");
     assert.equal(r.summary!.preferredTime, "demain matin");
-    assert.match(r.summary!.nextStep, /Rappeler/);
+    assert.match(r.summary!.nextStep, /Rappelez/);
   });
 
   it("keeps a personal message instead of the service questionnaire", async () => {

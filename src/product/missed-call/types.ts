@@ -55,6 +55,8 @@ export type UrgencyClassification = {
   requiresHuman: boolean;
   escalated: boolean;
   matchedKeyword?: string;
+  /** Why: the caller's own words that set the level ("c'est quand même urgent"). */
+  reason?: string;
 };
 
 export type ServiceAreaRule = {

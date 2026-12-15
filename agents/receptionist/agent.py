@@ -55,6 +55,8 @@ from livekit.plugins import ai_coustics
 import phrases
 from address import PART_LABELS, caller_objected
 from call_record import CallRecord, FoundAppointment, is_e164
+from calendar_sounds import CALENDAR_KINDS, CalendarSounds
+from urgency import EMERGENCY
 from caller_policy import CallerPolicy, parse_caller_policy, say_exactly_instruction
 from delivery import (
     DELIVERY_POLICY,
@@ -115,6 +117,7 @@ from tuning import (
 from voice import (
     VOICE_ENCODING,
     CustomVoice,
+    backup_tts,
     call_voice,
     cascade_settings,
     delivery_settings,
@@ -212,6 +215,8 @@ ASK_REPEAT_SECONDS = 20.0
 # A reply in the wrong language is corrected at most this often: the correction is a
 # standing rule, and repeating it every sentence would only clutter the model's context.
 DRIFT_CORRECTION_SECONDS = 15.0
+# One spoken request reaches the agent twice (final transcript, conversation item).
+LANGUAGE_REQUEST_DEDUPE_SECONDS = 8.0
 # After an "away" event, this long for speech-to-text to report words still in flight.
 QUIET_GRACE_SECONDS = 0.6
 # Unanswered caller turns the agent is prompted to answer before the normal check-in.
@@ -274,6 +279,9 @@ class ReceptionistAgent(Agent):
         self._speech_ended_at: float | None = None
         self._ask_spoken_at: float | None = None
         self._drift_corrected_at: float | None = None
+        # The last language the caller asked for out loud, and when: the same request
+        # arrives twice (final transcript, then the conversation item).
+        self._language_asked: tuple[str, float] | None = None
         configured_wait, max_check_ins = phrases.silence_settings(cfg)
         self.check_in_seconds = check_in_seconds(configured_wait, os.environ)
         self._silence = SilencePolicy(max_check_ins)
@@ -326,6 +334,11 @@ class ReceptionistAgent(Agent):
         self._latency = CallLatency()
         # Set by the entrypoint: reopens this call on a backup voice when the session dies.
         self.resume: Any = None
+        # Set by the entrypoint: soft mouse clicks during calendar lookups (one per call,
+        # shared with a backup voice that takes the call over).
+        self.calendar_sounds: CalendarSounds | None = (
+            resumed_from.calendar_sounds if resumed_from is not None else None
+        )
         self._resumed = resumed_from is not None
         # True once another agent took this call over: it, not this one, reports the call.
         self._handed_off = False
@@ -396,6 +409,11 @@ class ReceptionistAgent(Agent):
         self._busy += 1
         update: asyncio.Task[Any] | None = None
         filler: Any = None
+        # Soft mouse clicks while the calendar is really being read; stopped in `finally`,
+        # so a result, an error and an interruption (cancellation) all end them at once.
+        sounds = self.calendar_sounds if kind in CALENDAR_KINDS else None
+        if sounds is not None:
+            sounds.begin()
         try:
             if self.progress_seconds > 0:
                 if self._duplex() is not None:
@@ -412,6 +430,8 @@ class ReceptionistAgent(Agent):
                         await filler.__aenter__()
             yield
         finally:
+            if sounds is not None:
+                sounds.end()
             self._busy -= 1
             if update is not None:
                 update.cancel()
@@ -723,6 +743,52 @@ class ReceptionistAgent(Agent):
             self._call.pending_caller_text = text[:600]
             return
         self._pin_stt_early(text, getattr(ev, "language", None))
+        self._honor_language_request(text)
+
+    def _honor_language_request(self, text: str | None) -> None:
+        """The caller asked out loud for the other language ("in English please",
+        "parlez-vous anglais?"): switch now, in code. Waiting for the model to call
+        set_language (through the slow backend) or for several sentences of detected
+        speech left callers answered in the old language."""
+        if self._closing or self._transferring:
+            return
+        wanted = phrases.language_request(text)
+        if wanted is None or wanted not in phrases.enabled_languages(self._cfg or None):
+            return
+        if self._lang.decided and wanted == self._lang.language:
+            return  # already speaking it
+        now = time.monotonic()
+        if (
+            self._language_asked is not None
+            and self._language_asked[0] == wanted
+            and now - self._language_asked[1] < LANGUAGE_REQUEST_DEDUPE_SECONDS
+        ):
+            return
+        self._language_asked = (wanted, now)
+        self._lang.switch(wanted)
+        logger.info("caller asked for %s: switching now", wanted)
+        self._spawn(self._switch_now(wanted))
+
+    async def _switch_now(self, language: str) -> None:
+        """Same voice, same conversation, new language: the standing rule goes to the
+        model first, then a reply already under way in the old language is cut and
+        replaced by one in the language the caller asked for. With nothing under way,
+        the model's own reply to the request follows the new rule."""
+        await self._set_language(language)
+        if self._closing or self._agent_state not in ("speaking", "thinking"):
+            return
+        try:
+            await self.session.interrupt()
+        except Exception:
+            # A reply that cannot be interrupted (a goodbye, a booking notice) plays out;
+            # the rule already sent makes the next one right.
+            logger.info("reply in progress could not be interrupted for the language switch")
+            return
+        if not self._closing:
+            self.session.generate_reply(
+                instructions=phrases.switched_instruction(language),
+                allow_interruptions=True,
+            )
 
     def tts_node(self, text: Any, model_settings: Any) -> Any:
         """Speech-to-text pipeline: a sentence the model wrote twice in one reply is said once."""
@@ -908,6 +974,7 @@ class ReceptionistAgent(Agent):
             self._caller_turn_at = now
             self._caller_activity()
             self._silence.on_caller_turn(item.text_content)
+            self._honor_language_request(item.text_content)
             if item.text_content and item.text_content.strip():
                 self._spawn(self._watch_reply(now))
         elif speaker == "agent" and phrases.is_check_in(item.text_content, self._cfg or None):
@@ -1142,6 +1209,14 @@ class ReceptionistAgent(Agent):
             self._has_config and self._client is not None and self._cfg.get("bookingEnabled")
         )
 
+    def booking_possible(self) -> bool:
+        """This line can read the calendar on this call (the entrypoint's view)."""
+        return self._booking_enabled()
+
+    def spawn(self, work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+        """A background task tied to this call (failures are logged, never raised)."""
+        return self._spawn(work)
+
     def _texts_enabled(self) -> bool:
         return bool(
             self._has_config and self._client is not None and self._cfg.get("callerTexts")
@@ -1180,6 +1255,7 @@ class ReceptionistAgent(Agent):
         email: str | None = None,
         message: str | None = None,
         emergency: bool = False,
+        urgency: Literal["urgent", "not_urgent"] | None = None,
     ) -> str:
         """Quietly save what the caller told you, and get back everything on file. Save as
         soon as the caller gives details, all of them in one call (a caller often gives the
@@ -1212,6 +1288,10 @@ class ReceptionistAgent(Agent):
             email: Their email address, only if they offered it.
             message: A message for the team, if they left one.
             emergency: True only when someone is in danger (gas, fire, flooding, injury).
+            urgency: "urgent" when the caller says they need someone soon, even indirectly
+                ("sort of urgent", "as soon as possible", "c'est quand même urgent",
+                "rapidement"); "not_urgent" when they say it can wait. Leave empty if they
+                said nothing about it: never guess.
         """
         before = self._saved_state()
         rejected = self._call.update(
@@ -1255,6 +1335,11 @@ class ReceptionistAgent(Agent):
             rejected.append("callback_same_as_caller_id")
         if emergency:
             self._call.emergency = True
+        if emergency or urgency:
+            # The caller's own last words justify the level in the owner's recap.
+            self._call.urgency.set(
+                EMERGENCY if emergency else urgency, self._last_line("caller")
+            )
 
         notes: list[str] = []
         if "callback_number" in rejected:
@@ -1283,7 +1368,13 @@ class ReceptionistAgent(Agent):
 
     def _saved_state(self) -> tuple:
         call = self._call
-        return (dict(call.slots), call.address, call.address_confirmed, call.emergency)
+        return (
+            dict(call.slots),
+            call.address,
+            call.address_confirmed,
+            call.emergency,
+            call.urgency.level,
+        )
 
     def _address_note(self, result: Any) -> str:
         """What to do next about the address, part by part. Never "repeat the address"
@@ -1674,7 +1765,7 @@ class ReceptionistAgent(Agent):
             return format_booking({"status": "request", "reason": "booking_disabled"}, [])
 
         self._availability_asked = None  # a booking attempt changes what is open
-        async with self._book_lock, self._working(context):
+        async with self._book_lock, self._working(context, "booking"):
             if call.booking:
                 return f"Already booked for {call.booking.get('label')}."
             result = await self._client.book(  # type: ignore[union-attr]
@@ -2304,7 +2395,11 @@ server.setup_fnc = prewarm
 
 
 def build_custom_voice_session(
-    custom: CustomVoice, vad: Any, options: dict[str, Any], language: str | None = None
+    custom: CustomVoice,
+    vad: Any,
+    options: dict[str, Any],
+    language: str | None = None,
+    name: str | None = None,
 ) -> AgentSession:
     """Speech-to-text -> LLM -> an ElevenLabs voice (the owner's clone or the standard one).
 
@@ -2337,7 +2432,9 @@ def build_custom_voice_session(
     return AgentSession(
         stt=_speech_to_text(settings, language),
         llm=inference.LLM(settings.llm),
-        tts=lk_tts.FallbackAdapter([cloned, inference.TTS(settings.fallback_tts)]),
+        # The stand-in voice has the persona's sex and the call's language, never a default
+        # voice that would answer as another person halfway through a sentence.
+        tts=lk_tts.FallbackAdapter([cloned, _backup_voice(name, language)]),
         vad=vad,
         **session_options,
     )
@@ -2363,6 +2460,13 @@ def _speech_to_text(settings: Any, language: str | None) -> Any:
     return lk_stt.FallbackAdapter([tuned, plain], max_retry_per_stt=0)
 
 
+def _backup_voice(name: str | None, language: str | None) -> Any:
+    """The stand-in synthetic voice: the persona's sex (voice.backup_tts) and, once known,
+    the call's language, so French is not read with English phonetics."""
+    descriptor = backup_tts(os.environ, name)
+    return inference.TTS(descriptor, language=language) if language else inference.TTS(descriptor)
+
+
 def pin_voice_language(tts: Any, language: str) -> bool:
     """Make the ElevenLabs voice pronounce `language` (with its text normalization:
     numbers, times, addresses). Without it the multilingual model guesses the
@@ -2371,7 +2475,12 @@ def pin_voice_language(tts: Any, language: str) -> bool:
     voices = getattr(tts, "_tts_instances", None) or [tts]
     pinned = False
     for voice in voices:
-        if type(voice).__module__.startswith("livekit.plugins.elevenlabs"):
+        module = type(voice).__module__
+        # ElevenLabs voices, and the LiveKit Inference stand-in voice: same speaker,
+        # new language, on the next sentence.
+        if module.startswith("livekit.plugins.elevenlabs") or module.startswith(
+            "livekit.agents.inference"
+        ):
             voice.update_options(language=language)
             pinned = True
     return pinned
@@ -2388,7 +2497,11 @@ def build_session(
         languages = phrases.enabled_languages(cfg)
         try:
             session = build_custom_voice_session(
-                custom, vad, options, languages[0] if len(languages) == 1 else None
+                custom,
+                vad,
+                options,
+                languages[0] if len(languages) == 1 else None,
+                receptionist_name(cfg),
             )
             logger.info("voice for this call: %s", custom.describe())
             return session
@@ -2426,12 +2539,14 @@ def build_backup_session(
         settings = cascade_settings(os.environ)
         session_options = dict(options)
         session_options["turn_handling"] = cascade_turn_handling(options.get("turn_handling"))
-        logger.info("backup voice: %s -> %s -> %s", settings.stt, settings.llm, settings.fallback_tts)
+        logger.info(
+            "backup voice: %s -> %s -> %s", settings.stt, settings.llm, backup_tts(os.environ, name)
+        )
         return AgentSession(
             # The call's language, once known: a monolingual recogniser hears addresses better.
             stt=_speech_to_text(settings, language),
             llm=inference.LLM(settings.llm),
-            tts=lk_tts.FallbackAdapter([inference.TTS(settings.fallback_tts)]),
+            tts=lk_tts.FallbackAdapter([_backup_voice(name, language)]),
             vad=vad,
             **session_options,
         )
@@ -2580,6 +2695,13 @@ async def entrypoint(ctx: JobContext) -> None:
     # After the greeting is on its way: listening for the caller's language must
     # never delay the answer, and the call carries on without it if it cannot start.
     agent.start_language_detection(participant)
+    # The calendar clicks get their own track, published in the background: the
+    # greeting never waits for it, and a lookup before it is ready is simply silent.
+    sounds = CalendarSounds.create(os.environ) if agent.booking_possible() else None
+    if sounds is not None:
+        agent.calendar_sounds = sounds
+        ctx.add_shutdown_callback(sounds.aclose)
+        agent.spawn(sounds.start(ctx.room))
 
 
 if __name__ == "__main__":
