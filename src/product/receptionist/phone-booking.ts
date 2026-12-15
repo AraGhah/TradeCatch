@@ -133,6 +133,16 @@ export type PhoneSchedulerDeps = {
   findOrganizationId(config: ReceptionistConfig): Promise<string | null>;
 };
 
+/**
+ * The longest stretch of calendar one phone lookup reads: the business's own
+ * booking period (how far ahead it takes bookings), capped so a lookup stays
+ * fast on a live call.
+ */
+export const PHONE_LOOKUP_MAX_DAYS = 31;
+/** Enough start times for a month of 15-minute steps: no silent cut-off. */
+export const PHONE_LOOKUP_MAX_SLOTS = 3_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const toOpen = (slot: { startAt: string; endAt: string }): OpenSlot => ({
   startAt: slot.startAt,
   endAt: slot.endAt,
@@ -184,12 +194,21 @@ export function createPhoneScheduler(
           return { ok: false, reason: "not_bookable" };
         }
       }
+      // Without an end, the whole booking period the business configured (it
+      // used to be the first 48 start times of the next 7 days: two or three
+      // days, so a caller heard only those however empty the month was).
+      const days = Math.max(
+        1,
+        Math.min(Math.trunc(rules.maxAdvanceDays) || PHONE_LOOKUP_MAX_DAYS, PHONE_LOOKUP_MAX_DAYS),
+      );
+      const until = input.until ?? new Date(input.from.getTime() + days * DAY_MS);
       const { slots } = await scheduling.availability({
         organizationId,
         serviceId: service?.id,
         serviceAddress: input.serviceAddress,
         from: input.from.toISOString(),
-        until: input.until?.toISOString(),
+        until: until.toISOString(),
+        limit: PHONE_LOOKUP_MAX_SLOTS,
       });
       return {
         ok: true,

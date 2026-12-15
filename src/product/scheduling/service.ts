@@ -703,6 +703,8 @@ export function createSchedulingService(deps: SchedulingDeps) {
       until?: string;
       serviceAddress?: string;
       technicianId?: string;
+      /** Most start times to return (default 48): a whole booking period needs more. */
+      limit?: number;
     }) {
       const services = await this.listServices(input.organizationId);
       const service = input.serviceId
@@ -723,6 +725,10 @@ export function createSchedulingService(deps: SchedulingDeps) {
         until,
         serviceAddress: input.serviceAddress,
         technicianId: input.technicianId,
+        limit:
+          input.limit === undefined
+            ? undefined
+            : Math.max(1, Math.min(Math.trunc(input.limit), 5_000)),
       });
       return { slots, service };
     },

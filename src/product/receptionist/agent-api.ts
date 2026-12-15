@@ -149,6 +149,13 @@ export const reportSchema = agentBaseSchema.extend({
     })
     .optional(),
   emergency: z.boolean().optional(),
+  /** How urgent the caller said it is, and their own words for it. */
+  urgency: z
+    .object({
+      level: z.enum(["emergency", "urgent", "not_urgent"]),
+      reason: z.string().max(400).optional(),
+    })
+    .optional(),
   durationSeconds: z.number().min(0).max(24 * 3600).optional(),
   endReason: z.enum(["completed", "caller_hung_up", "silence", "error"]).optional(),
 });

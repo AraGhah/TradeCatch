@@ -67,6 +67,62 @@ function matchRubric(
   return undefined;
 }
 
+/*
+ * What the caller SAYS about urgency, directly or not. Same rules as the voice
+ * agent (agents/receptionist/urgency.py): "it can wait" is checked first
+ * ("pas urgent" contains "urgent"), "not an emergency" alone means it can wait,
+ * and a bare "rapidement" counts only about the visit or the work.
+ */
+const STATED_DENIAL =
+  /\b(?:(?:not|isn'?t|is not|no) (?:an |a real )?emergency|(?:pas|rien de|aucune?) (?:une |d'|de )?(?:vraie )?urgence|pas d'urgence)\b/g;
+const STATED_NOT_URGENT = new RegExp(
+  [
+    String.raw`(?:not|isn'?t|is not|nothing|no) (?:that |too |really |very |super )?urgent`,
+    String.raw`no (?:rush|hurry)|not in a (?:rush|hurry)|whenever (?:you can|is convenient)`,
+    String.raw`(?:it )?can wait`,
+    String.raw`(?:pas|rien de|rien d'|aucunement) (?:tres |vraiment |si |trop |super )?(?:urgent|pressee?|presse)`,
+    String.raw`pas (?:de presse|le feu)`,
+    String.raw`(?:ca|cela) (?:peut|pourrait) attendre`,
+    String.raw`quand vous (?:pouvez|aurez le temps)`,
+  ]
+    .map((p) => `\\b(?:${p})\\b`)
+    .join("|"),
+);
+const STATED_URGENT = new RegExp(
+  [
+    String.raw`urgent|urgente|urgently|urgence|urgency`,
+    String.raw`asap|as soon as (?:possible|you can)|right away|immediately|straight away`,
+    String.raw`(?:need|needs|want) (?:someone|somebody|a (?:plumber|technician|tech|electrician)|it fixed|this fixed|help) (?:quickly|fast|soon|today|now|right now|this week|tonight|asap)`,
+    String.raw`(?:today|tonight) if (?:possible|you can)|same day|can'?t wait|cannot wait|it'?s (?:pretty )?pressing`,
+    String.raw`le plus (?:vite|tot|rapidement) possible|au plus vite|des que possible|aussitot que possible`,
+    String.raw`(?:besoin|venir|passer|quelqu'un|intervenir|reparer|regler|faire|envoyer|technicien)(?: [a-z']+){0,6} (?:rapidement|vite)`,
+    String.raw`au plus sacrant|(?:je suis|on est|c'est|ca) (?:un peu |assez |quand meme )?press(?:e|ee|ant)|ca presse`,
+    String.raw`aujourd'hui meme|des aujourd'hui|(?:quelqu'un|technicien) (?:aujourd'hui|ce soir)`,
+  ]
+    .map((p) => `\\b(?:${p})\\b`)
+    .join("|"),
+);
+
+/**
+ * "priority" when the caller says they need someone soon (even "sort of
+ * urgent", "j'aurais besoin de quelqu'un rapidement"), "routine" when they say
+ * it can wait, null when they said nothing about it.
+ */
+export function statedUrgency(
+  text: string,
+): { level: "priority" | "routine"; phrase: string } | null {
+  const n = normalize(text).replace(/-/g, " ");
+  const denied = STATED_DENIAL.test(n);
+  STATED_DENIAL.lastIndex = 0;
+  const rest = n.replace(STATED_DENIAL, " ");
+  const negative = STATED_NOT_URGENT.exec(rest);
+  if (negative) return { level: "routine", phrase: negative[0] };
+  const positive = STATED_URGENT.exec(rest);
+  if (positive) return { level: "priority", phrase: positive[0] };
+  if (denied) return { level: "routine", phrase: "not an emergency" };
+  return null;
+}
+
 export type UrgencyLogEntry = {
   at: string;
   classification: UrgencyClassification;
@@ -117,6 +173,26 @@ export function classifyUrgency(input: {
     if (!best || rank[entry.level] > rank[best.level]) {
       best = { level: entry.level, entry, kw };
     }
+  }
+
+  // The caller's own words about urgency ("it's sort of urgent") raise a
+  // routine match to priority; the owner's rubric still decides anything higher.
+  const stated = statedUrgency(text);
+  if (
+    stated?.level === "priority" &&
+    (!best || rank[best.level] < rank.priority)
+  ) {
+    const classification: UrgencyClassification = {
+      level: "priority",
+      source: "caller_stated",
+      requiresHuman: false,
+      escalated: false,
+      matchedKeyword: stated.phrase,
+    };
+    return {
+      classification,
+      log: { at, classification, textSample: text.slice(0, 200) },
+    };
   }
 
   if (best) {

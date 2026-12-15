@@ -165,6 +165,69 @@ def languages_named(text: str | None) -> set[str]:
     return {code for code, names in _LANGUAGE_NAMES_SPOKEN.items() if words & set(names)}
 
 
+# The caller asks for a language out loud. Each pattern captures the language asked
+# for; the gaps are short so "talk to someone about my French doors" is no request.
+_LANG = r"(english|french|anglais|francais)"
+# Up to three words between the verb and the language, none of them a word that makes
+# the language an adjective ("about my French drain", "the English contractor").
+_GAP = (
+    r"(?: (?!(?:my|mon|ma|mes|the|a|an|about|your|votre|vos|son|sa|ses|un|une|des|du|"
+    r"de|of|his|her|their|our|notre|nos)\b)[a-z]+){0,3}"
+)
+_REQUEST_PATTERNS = tuple(
+    re.compile(p)
+    for p in (
+        rf"\b(?:in|en) {_LANG}\b",
+        rf"\b(?:speak|talk|speaking|talking|parler|parlez|parle|parles|parliez){_GAP} {_LANG}\b",
+        rf"\b(?:switch|change|changer|passer|continue|continuer){_GAP} {_LANG}\b",
+        rf"\b{_LANG} (?:please|svp|s il vous plait|si possible)\b",
+        rf"^(?:(?:uh|um|euh|ok|okay|oui|yes|so|well|bon) )*{_LANG}(?: (?:please|svp|s il vous plait))?$",
+    )
+)
+# "I don't speak French" / "je ne parle pas anglais": the OTHER language is wanted.
+_REFUSAL_PATTERNS = tuple(
+    re.compile(p)
+    for p in (
+        rf"\b(?:don t|dont|do not|can t|cant|cannot|doesn t) (?:really |very well |much )?(?:speak|understand|talk) (?:much |very well )?{_LANG}\b",
+        rf"\b(?:parle|comprends|comprend|parlons) (?:pas|plus|presque pas) (?:tres bien |bien |beaucoup |vraiment )?(?:l |le |en )?{_LANG}\b",
+    )
+)
+_FROM_TO = re.compile(rf"\b(?:from|du|de l|de) {_LANG} (?:to|into|au|a|en|vers l|vers) {_LANG}\b")
+_LANG_CODE = {"english": "en", "anglais": "en", "french": "fr", "francais": "fr"}
+
+
+def language_request(text: str | None) -> str | None:
+    """"en" or "fr" when the caller asks to be spoken to in that language ("in English
+    please", "parlez-vous anglais?", "I don't speak French"), else None. Naming a
+    language is not enough ("my French doors", "un accent anglais")."""
+    folded = " ".join(_tokens(text or ""))
+    if not folded:
+        return None
+    for pattern in _REFUSAL_PATTERNS:
+        refused = {_LANG_CODE[m] for m in pattern.findall(folded)}
+        if len(refused) == 1:
+            (code,) = refused
+            return "fr" if code == "en" else "en"
+    if len(languages_named(text)) > 1:
+        # "Je parle français et anglais" asks for nothing; "from French to English" does.
+        moved = _FROM_TO.search(folded)
+        return _LANG_CODE[moved.group(2)] if moved else None
+    asked: set[str] = set()
+    for pattern in _REQUEST_PATTERNS:
+        asked |= {_LANG_CODE[m] for m in pattern.findall(folded)}
+    return asked.pop() if len(asked) == 1 else None
+
+
+def switched_instruction(language: str) -> str:
+    """The reply right after the caller asked for a language: in that language, now."""
+    name = LANGUAGE_NAMES.get(language, language)
+    return (
+        f"The caller just asked to speak {name}. From now on speak only {name}. Answer "
+        f"them now in {name}: acknowledge in a few words, then carry on with what you were "
+        "doing or the question you were on. Do not greet again and do not repeat details."
+    )
+
+
 def reply_language(text: str | None) -> str | None:
     """"fr" or "en" when a sentence the agent said is plainly in that language, else
     None (too short, mixed, or only names and numbers)."""

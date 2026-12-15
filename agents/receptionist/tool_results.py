@@ -39,11 +39,29 @@ def format_offers(offers: list[Offer]) -> str:
     return "\n".join(f"{i}. {o.label}" for i, o in enumerate(offers, start=1))
 
 
+def format_open_days(days: Any) -> str:
+    """Every day of the booking period that has an opening, one per line, for the model:
+    "Monday, October 26: 9 AM to 3 PM (4 times)". Empty when the server sent none."""
+    if not isinstance(days, list):
+        return ""
+    lines = []
+    for day in days:
+        if not isinstance(day, Mapping) or not day.get("label"):
+            continue
+        first, last = day.get("first"), day.get("last")
+        span = f"{first} to {last}" if first and last and first != last else str(first or "")
+        count = day.get("count")
+        times = f" ({count} times free)" if isinstance(count, int) and count > 1 else ""
+        lines.append(f"- {day['label']}: {span}{times}".rstrip(": "))
+    return "\n".join(lines)
+
+
 def format_availability(result: Mapping[str, Any] | None, offers: list[Offer]) -> str:
     """`result` is the `availability` object from the endpoint, or None if it failed."""
     if result is None:
         return (
-            "The calendar did not respond. " + NO_BOOKING_ADVICE
+            "The calendar could not be reached, even after a retry. Do NOT guess any "
+            "opening. " + NO_BOOKING_ADVICE
         )
     if not result.get("ok"):
         reason = result.get("reason")
@@ -66,11 +84,23 @@ def format_availability(result: Mapping[str, Any] | None, offers: list[Offer]) -
         else "Nothing matched the caller's exact wish; these are the next real openings. "
         "Say so honestly."
     )
+    days = format_open_days(result.get("days"))
+    calendar = (
+        "\nEvery day with openings in the booking period (this list is complete):\n"
+        f"{days}\n"
+        "Tell the caller naturally which days are open (for example the next few days "
+        "and that later days are open too); do not read this whole list unless asked. "
+        "If they want one of these days that is not among the options, call "
+        "check_availability again with that day as preferred_time to get its exact times."
+        if days
+        else ""
+    )
     return (
         f"{lead}\n{format_offers(offers)}\n"
         "Read out only these times, in this language, slowly, and let the caller choose. "
         "When they choose, call book_appointment with that option number. "
         "Never offer or promise a time that is not in this list."
+        f"{calendar}"
     )
 
 

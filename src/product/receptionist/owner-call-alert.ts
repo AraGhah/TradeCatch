@@ -71,12 +71,12 @@ export function unhandledCallLabel(
 
 /**
  * The banner at the top of the owner email: what happened, in one glance.
- * An emergency always wins, then a booking, a transfer, and anything left to do.
+ * An emergency always wins, then a booking, then anything left to do. Phone
+ * transfer is switched off, so the banner never speaks of one.
  */
 export function callStatusBanner(input: {
   summary: CallSummary;
   booked: boolean;
-  transferred: boolean;
   emergency: boolean;
   needsFollowUp: boolean;
   lang: Lang;
@@ -87,9 +87,9 @@ export function callStatusBanner(input: {
     return {
       tone: "urgent",
       label: fr ? "Urgence" : "Emergency",
-      detail: input.transferred
-        ? fr ? "Transférée à votre ligne d'urgence." : "Transferred to your emergency line."
-        : fr ? "Rappelez le client dès que possible." : "Call the customer back as soon as possible.",
+      detail: fr
+        ? "Rappelez le client immédiatement."
+        : "Call the customer back immediately.",
     };
   }
   if (input.booked) {
@@ -99,13 +99,11 @@ export function callStatusBanner(input: {
       detail: summary.appointment?.label || undefined,
     };
   }
-  if (input.transferred) {
+  if (input.needsFollowUp && summary.urgency === "priority") {
     return {
-      tone: "info",
-      label: fr ? "Appel transféré" : "Call transferred",
-      detail: summary.transferredTo
-        ? `${fr ? "À" : "To"} ${summary.transferredTo}`
-        : undefined,
+      tone: "urgent",
+      label: fr ? "Suivi urgent requis" : "Urgent follow-up required",
+      detail: nextActionLabel(summary, lang),
     };
   }
   if (input.needsFollowUp) {
@@ -130,9 +128,10 @@ export function nextActionLabel(summary: CallSummary, lang: Lang): string {
       return fr ? "Rendez-vous réservé" : "Appointment booked";
     case "appointment_requested":
       return fr ? "Rendez-vous à confirmer" : "Appointment to confirm";
-    case "transferred":
+    // Phone transfer is switched off: an older call recorded as transferred is
+    // shown by what the owner has to do, never as a transfer.
     case "emergency_transferred":
-      return fr ? "Transféré à une personne" : "Transferred to a person";
+      return fr ? "Urgence — rappeler immédiatement" : "Emergency — call back immediately";
     case "faq_answered":
       return fr ? "Question répondue" : "Question answered";
     case "failed":
@@ -242,6 +241,88 @@ function yesNo(value: boolean, lang: Lang): string {
   return value ? (lang === "fr" ? "Oui" : "Yes") : lang === "fr" ? "Non" : "No";
 }
 
+/** The call status in the email, without any transfer wording (transfer is off). */
+function emailOutcomeLabel(outcome: CallSummary["outcome"], lang: Lang): string {
+  if (outcome === "transferred") return OUTCOME_LABEL.message_taken[lang];
+  if (outcome === "emergency_transferred") return lang === "fr" ? "Urgence" : "Emergency";
+  return OUTCOME_LABEL[outcome][lang];
+}
+
+const NOT_BOOKED_REASON: Record<string, Record<Lang, string>> = {
+  reserve_failed: {
+    fr: "le calendrier n'a pas pu enregistrer la réservation",
+    en: "the calendar could not save the booking",
+  },
+  unavailable: {
+    fr: "le calendrier n'a pas répondu",
+    en: "the calendar did not respond",
+  },
+  calendar_error: {
+    fr: "le calendrier n'a pas répondu",
+    en: "the calendar did not respond",
+  },
+  booking_disabled: {
+    fr: "la réservation par téléphone est désactivée",
+    en: "phone booking is turned off",
+  },
+  not_bookable: {
+    fr: "ce service ne peut pas être réservé par téléphone",
+    en: "this service cannot be booked by phone",
+  },
+  invalid_time: {
+    fr: "l'heure choisie n'a pas pu être lue",
+    en: "the chosen time could not be read",
+  },
+};
+
+/**
+ * The appointment line: what the calendar actually says. "Booked" only with a
+ * confirmed reservation; otherwise the time the caller chose and why it is not
+ * booked, so the owner knows exactly what to confirm.
+ */
+function appointmentLine(summary: CallSummary, lang: Lang): string {
+  const fr = lang === "fr";
+  const appointment = summary.appointment;
+  if (appointment?.status === "booked") {
+    return fr
+      ? `Réservé et confirmé dans le calendrier${appointment.label ? ` : ${appointment.label}` : ""}.`
+      : `Booked and confirmed in the calendar${appointment.label ? `: ${appointment.label}` : ""}.`;
+  }
+  if (appointment?.status === "requested") {
+    const why = appointment.notBookedReason
+      ? (NOT_BOOKED_REASON[appointment.notBookedReason]?.[lang] ??
+        (fr ? "il n'a pas pu être confirmé dans le calendrier" : "it could not be confirmed in the calendar"))
+      : undefined;
+    const chosen = appointment.label
+      ? fr
+        ? `Le client a choisi le ${appointment.label}, mais ce rendez-vous n'est pas réservé`
+        : `The customer chose ${appointment.label}, but this appointment is not booked`
+      : fr
+        ? "Rendez-vous demandé, mais pas encore réservé"
+        : "Appointment requested, but not booked yet";
+    return `${chosen}${why ? ` (${why})` : ""}. ${fr ? "À confirmer avec le client." : "Confirm it with the customer."}`;
+  }
+  return fr ? "Aucun rendez-vous réservé pendant l'appel." : "No appointment was booked during the call.";
+}
+
+/** "Urgent — the caller said: “c'est quand même urgent”", only when the call established it. */
+function urgencyLine(summary: CallSummary, lang: Lang): string | undefined {
+  if (summary.urgency === "unknown") return undefined;
+  const fr = lang === "fr";
+  const level =
+    summary.urgency === "critical"
+      ? fr ? "Urgence (danger signalé)" : "Emergency (danger reported)"
+      : summary.urgency === "priority"
+        ? fr ? "Urgent" : "Urgent"
+        : fr ? "Non urgent" : "Not urgent";
+  // A routine level nobody justified is the default, not something the caller said.
+  if (summary.urgency === "routine" && !summary.urgencyReason) return undefined;
+  if (!summary.urgencyReason) return level;
+  return fr
+    ? `${level} — le client a dit : « ${summary.urgencyReason} »`
+    : `${level} — the customer said: "${summary.urgencyReason}"`;
+}
+
 /** The detailed owner email. `to` must already be a configured, validated recipient. */
 export function ownerCallEmail(
   config: ReceptionistConfig,
@@ -253,10 +334,9 @@ export function ownerCallEmail(
   const fr = lang === "fr";
   const url = dashboardCallUrl(lang, session.id);
   const booked = summary.appointment?.status === "booked";
-  const transferred = Boolean(summary.transferredTo);
   const emergency =
     summary.urgency === "critical" || summary.outcome === "emergency_transferred";
-  const needsFollowUp = !booked && !transferred && summary.outcome !== "faq_answered";
+  const needsFollowUp = !booked && summary.outcome !== "faq_answered";
   const spoken = session.language;
   const when = new Date(session.startedAt).toLocaleString(
     fr ? "fr-CA" : "en-CA",
@@ -269,7 +349,7 @@ export function ownerCallEmail(
     title: fr ? "Résumé d'un nouvel appel client" : "New Customer Call Summary",
     // One email per finished call and recipient, even if the report is retried.
     idempotencyKey: `rcs-${session.id}-email-${to.toLowerCase()}`.slice(0, 256),
-    status: callStatusBanner({ summary, booked, transferred, emergency, needsFollowUp, lang }),
+    status: callStatusBanner({ summary, booked, emergency, needsFollowUp, lang }),
     lines: [],
     sections: [
       {
@@ -286,7 +366,7 @@ export function ownerCallEmail(
             label: fr ? "Statut de l'appel" : "Call status",
             value:
               unhandledCallLabel(session, lang) ??
-              OUTCOME_LABEL[summary.outcome][lang],
+              emailOutcomeLabel(summary.outcome, lang),
           },
         ],
       },
@@ -308,29 +388,22 @@ export function ownerCallEmail(
           },
           { label: fr ? "Adresse" : "Address", value: jobAddress(summary) },
           {
-            label: fr ? "Moment souhaité pour le rendez-vous" : "Preferred appointment time",
+            label: fr ? "Disponibilités du client" : "Customer availability",
             value: summary.preferredTime,
           },
-          { label: fr ? "Message" : "Message", value: summary.message },
+          {
+            label: fr ? "Demandes supplémentaires" : "Additional requests",
+            value: summary.message,
+          },
         ],
       },
       {
         heading: fr ? "Résultat de l'appel" : "Call outcome",
         lines: [
+          { label: fr ? "Urgence" : "Urgency", value: urgencyLine(summary, lang) },
           {
-            label: fr ? "Rendez-vous" : "Appointment",
-            value: booked
-              ? `${fr ? "Réservé" : "Booked"}${summary.appointment?.label ? ` — ${summary.appointment.label}` : ""}`
-              : summary.appointment?.status === "requested"
-                ? fr ? "Demandé, non confirmé" : "Requested, not confirmed"
-                : fr ? "Non réservé" : "Not booked",
-          },
-          { label: fr ? "Urgence détectée" : "Emergency detected", value: yesNo(emergency, lang) },
-          {
-            label: fr ? "Appel transféré" : "Call transferred",
-            value: transferred
-              ? `${yesNo(true, lang)} — ${summary.transferredTo}`
-              : yesNo(false, lang),
+            label: fr ? "Statut du rendez-vous" : "Booking status",
+            value: appointmentLine(summary, lang),
           },
           { label: fr ? "Suivi requis" : "Follow-up required", value: yesNo(needsFollowUp, lang) },
           { label: fr ? "Prochaine étape" : "Next step", value: summary.nextStep },

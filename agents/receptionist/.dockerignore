@@ -5,6 +5,7 @@
 !requirements-linux.lock
 !address.py
 !agent.py
+!calendar_sounds.py
 !call_record.py
 !caller_policy.py
 !delivery.py
@@ -21,6 +22,7 @@
 !tradecatch_api.py
 !transfer.py
 !tuning.py
+!urgency.py
 !vad_settings.py
 !voice.py
 !warm_transfer.py

@@ -15,6 +15,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from urgency import EMERGENCY, CallUrgency
+
 from address import (
     PART_LABELS,
     PARTS,
@@ -175,6 +177,9 @@ class CallRecord:
     # Times (startAt) a booking was held for because the day and time were not read back.
     # Each is held once only: a second attempt books, so a call can never get stuck.
     slot_readback_asked: set[str] = field(default_factory=set)
+    # How urgent the caller said it is (emergency / urgent / not urgent), and their words.
+    # Kept for the whole call: it is in every memo to the model and in the report.
+    urgency: CallUrgency = field(default_factory=CallUrgency)
 
     # -- caller details -------------------------------------------------
 
@@ -436,6 +441,7 @@ class CallRecord:
         if speaker == "caller":
             self.pending_caller_text = ""
             self._maybe_confirm_from(cleaned)
+            self.urgency.hear(cleaned)
 
     def duration_seconds(self) -> int:
         return max(0, int(time.monotonic() - self.started_at))
@@ -530,6 +536,9 @@ class CallRecord:
                 items.append(f"{label}: {s[key]}")
         if self.booking:
             items.append(f"BOOKED for {self.booking.get('label')}")
+        urgency = self.urgency.describe()
+        if urgency and items:
+            items.append(urgency)
         if not items:
             return "Nothing is on file yet."
         return "On file (never ask for these again; only confirm or correct them): " + "; ".join(items) + "."
@@ -562,6 +571,12 @@ class CallRecord:
             "durationSeconds": self.duration_seconds(),
             "emergency": self.emergency,
         }
+        level = EMERGENCY if self.emergency else self.urgency.level
+        if level:
+            # The caller's words that make it urgent go with it, for the owner's recap.
+            body["urgency"] = {"level": level}
+            if self.urgency.reason:
+                body["urgency"]["reason"] = self.urgency.reason[:200]
         if is_e164(self.from_e164):
             body["from"] = self.from_e164
         intent = self._intent()

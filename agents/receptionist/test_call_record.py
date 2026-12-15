@@ -346,6 +346,25 @@ class ToolResultTests(unittest.TestCase):
         self.assertIn("only these times", text)
         self.assertIn("option number", text)
 
+    def test_availability_lists_every_open_day_of_the_period(self):
+        days = [
+            {"date": "2026-10-26", "label": "lundi 26 octobre", "first": "9 h", "last": "15 h", "count": 4},
+            {"date": "2026-10-27", "label": "mardi 27 octobre", "first": "13 h", "last": "13 h", "count": 1},
+            {"date": "2026-11-20", "label": "vendredi 20 novembre", "first": "8 h", "last": "16 h", "count": 9},
+        ]
+        text = format_availability({"ok": True, "matchesRequest": True, "days": days}, OFFERS)
+        self.assertIn("this list is complete", text)
+        self.assertIn("- lundi 26 octobre: 9 h to 15 h (4 times free)", text)
+        self.assertIn("- mardi 27 octobre: 13 h", text)
+        self.assertIn("vendredi 20 novembre", text, "days far in the period are not cut off")
+        self.assertIn("check_availability again with that day", text)
+        # The bookable options stay exactly the offered ones.
+        self.assertIn("Never offer or promise a time that is not in this list", text)
+
+    def test_availability_without_days_is_unchanged(self):
+        text = format_availability({"ok": True, "matchesRequest": True}, OFFERS)
+        self.assertNotIn("Every day with openings", text)
+
     def test_availability_admits_when_it_is_not_the_requested_time(self):
         text = format_availability({"ok": True, "matchesRequest": False}, OFFERS)
         self.assertIn("Nothing matched", text)
