@@ -1,0 +1,9 @@
+# Scenario 1 + 6 (FR): French all the way, with a calendar lookup and a booking.
+Bonjour, j'ai un chauffe-eau qui coule dans le sous-sol depuis ce matin.
+Marie Tremblay.
+C'est au douze trente, rue Saint-Denis, à Montréal.
+Oui, c'est bien ça.
+Avez-vous des disponibilités cette semaine?
+La première, c'est parfait.
+Oui, au numéro d'où j'appelle.
+Oui, c'est correct.

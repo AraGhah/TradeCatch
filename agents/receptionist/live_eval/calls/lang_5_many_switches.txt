@@ -1,0 +1,7 @@
+# Scenario 5: switches back and forth; nothing already given is asked again.
+Bonjour, ma fournaise fait un bruit bizarre depuis deux jours.
+Sophie Gagnon, au trente-trois, rue Fleury Ouest, à Montréal.
+Can we switch to English please?
+Actually, on peut revenir au français?
+Sorry, English again please. When can someone come?
+Okay, en français finalement. Le premier créneau, ça me va.

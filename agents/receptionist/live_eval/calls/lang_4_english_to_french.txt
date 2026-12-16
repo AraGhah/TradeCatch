@@ -1,0 +1,6 @@
+# Scenario 4 (the 2026-12-16 failure): English first, then French and an explicit request.
+Hello, I need a plumber, my toilet keeps running.
+Paul Leblanc.
+Est-ce que vous parlez français? J'aimerais continuer en français s'il vous plaît.
+C'est au cinquante-cinq, rue Sherbrooke Est, à Montréal.
+Qu'est-ce que vous avez comme disponibilités cette semaine?

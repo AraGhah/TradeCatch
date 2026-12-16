@@ -1,0 +1,6 @@
+# Scenario 3: starts in French, the caller asks for English mid-call; context must survive.
+Bonjour, mon drain de cuisine est bouché depuis hier.
+Jean Gagnon.
+Excusez-moi, can we continue in English please? My French is not great.
+It's 4250 Saint-Laurent Boulevard, in Montreal.
+What times do you have this week?
