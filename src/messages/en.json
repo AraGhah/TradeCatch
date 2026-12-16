@@ -865,6 +865,116 @@
     },
     "schedulingNote": "Appointment scheduling is switched on for your business once it has been tested with your Google Calendar during setup."
   },
+  "roiCalculator": {
+    "meta": {
+      "title": "Missed-call cost calculator",
+      "description": "Estimate what answering your missed calls could be worth to your trade business, after job costs and the price of a TradeCatch plan. Your numbers stay in your browser."
+    },
+    "page": {
+      "eyebrow": "Calculator",
+      "headline": "What could your missed calls be worth?",
+      "intro": "Put in your own numbers to estimate the jobs that missed calls may cost you, what those jobs would leave after costs, and how that compares with the price of a TradeCatch plan."
+    },
+    "section": {
+      "eyebrow": "Calculator",
+      "title": "Weigh a plan against the calls you miss",
+      "intro": "Use your own numbers. The estimate counts what jobs leave after their costs, not gross revenue, and subtracts the plan price."
+    },
+    "inputsTitle": "Your numbers",
+    "examplesNote": "The starting values are examples, not averages or industry figures. Replace each one with your own.",
+    "privacyNote": "Your numbers stay in this browser. Nothing you enter is sent to TradeCatch or saved.",
+    "fields": {
+      "missedCallsPerMonth": {
+        "label": "Missed calls per month",
+        "unit": "calls",
+        "help": "Calls that rang out or went to voicemail in a typical month. Your phone provider’s call log shows them."
+      },
+      "eligibleLeadRatePct": {
+        "label": "Calls that are real job requests",
+        "unit": "%",
+        "help": "Leave out spam, wrong numbers, suppliers and calls that are not about new work."
+      },
+      "conversionRatePct": {
+        "label": "Job requests that become paid jobs",
+        "unit": "%",
+        "help": "Out of the job requests you do answer, the share you usually win."
+      },
+      "averageJobValue": {
+        "label": "Average job value",
+        "unit": "CAD",
+        "help": "What a typical job brings in, before sales taxes."
+      },
+      "contributionMarginPct": {
+        "label": "Margin left after job costs",
+        "unit": "%",
+        "help": "What stays from each job after materials, labour and other direct costs. It keeps the estimate from counting revenue as profit."
+      },
+      "setupAmortizationMonths": {
+        "label": "Spread the setup fee over",
+        "unit": "months",
+        "help": "The setup fee is paid once. Here it is divided evenly over this many months."
+      }
+    },
+    "errors": {
+      "empty": "Enter a number.",
+      "invalid": "Enter a number using digits only.",
+      "range": "Enter a number from {min} to {max}.",
+      "integer": "Enter a whole number."
+    },
+    "planLegend": "Plan to compare",
+    "planOption": "{monthly} a month, {setup} one-time setup",
+    "setupToggle": "Include the one-time setup fee ({setup})",
+    "results": {
+      "title": "Your estimate",
+      "netGain": "Estimated net benefit per month",
+      "netLoss": "Estimated shortfall per month",
+      "netEven": "Estimated net per month",
+      "netGainNote": "What the recovered jobs would leave after their costs, minus the plan cost.",
+      "netLossNote": "With these numbers, the plan would cost more than the recovered jobs leave after their costs.",
+      "netEvenNote": "With these numbers, the recovered jobs would just cover the plan cost.",
+      "perYear": "{amount} per year",
+      "tableCaption": "Estimate per month and per year",
+      "measure": "Figure",
+      "perMonthColumn": "Per month",
+      "perYearColumn": "Per year",
+      "rows": {
+        "jobs": "Paid jobs from calls that were missed",
+        "revenue": "Revenue from those jobs, before costs",
+        "contribution": "Left after job costs (contribution)",
+        "planCost": "TradeCatch plan cost",
+        "net": "Estimated net"
+      },
+      "planCostPlain": "{plan}: {monthly} a month.",
+      "planCostWithSetup": "{plan}: {monthly} a month, plus the {setup} setup fee spread over {months, plural, one {# month} other {# months}} ({amortized} a month).",
+      "breakEven": "{jobs, plural, =0 {No paid jobs are needed to cover the plan cost.} one {# paid job a month covers the plan cost.} other {# paid jobs a month cover the plan cost.}}",
+      "breakEvenCompare": "Your numbers estimate {jobs} a month.",
+      "breakEvenUnreachable": "The plan cost cannot be covered with these numbers: each job leaves {amount} after its costs. Raise the job value or the margin.",
+      "compareTitle": "Per month: what recovered jobs leave compared with the plan cost",
+      "compareContribution": "Left after job costs",
+      "comparePlanCost": "Plan cost",
+      "compareGain": "Recovered jobs would leave {amount} more than the plan cost each month.",
+      "compareLoss": "Recovered jobs would leave {amount} less than the plan cost each month.",
+      "compareEven": "Recovered jobs would leave about the same as the plan cost each month.",
+      "zeroState": "With these numbers there are no recovered jobs to count. Raise the missed calls, the share of real job requests or the share you win to see an estimate.",
+      "invalidState": "Fix the {count, plural, one {highlighted field} other {# highlighted fields}} to update the estimate.",
+      "announce": "Estimate updated. {net}: {amount} per month. Left after job costs: {contribution}. Plan cost: {cost}."
+    },
+    "assumptionsTitle": "How this estimate works",
+    "assumptions": [
+      "Paid jobs = missed calls × share that are real job requests × share that become paid jobs.",
+      "Revenue = paid jobs × average job value. That is gross revenue, not profit.",
+      "Contribution = revenue × your margin after job costs. This is the figure compared with the plan cost.",
+      "Plan cost = the plan’s monthly price, plus the one-time setup fee divided by the months you choose, when you include it.",
+      "Yearly figures are the monthly figures × 12. Seasons, growth and price changes are not taken into account.",
+      "It assumes an answered call has the same chance of becoming a paid job as a call you answer yourself.",
+      "Amounts are in Canadian dollars and leave out sales taxes."
+    ],
+    "disclaimer": "Every figure here is an estimate built only from the numbers you enter. It is not a promise or a guarantee of revenue, profit or savings.",
+    "ctaTitle": "Want to go over these numbers with us?",
+    "ctaBody": "Book a free demo and we will look at your missed calls and your plan options with you.",
+    "cta": "Book a Free Demo",
+    "standaloneLink": "Open the calculator on its own page"
+  },
   "about": {
     "eyebrow": "About",
     "headline": "For Québec contractors too busy to chase every opportunity.",

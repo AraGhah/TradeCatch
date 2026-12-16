@@ -20,6 +20,7 @@ import {
   ReferralProgramTeaser,
   type ReferralProgramTeaserCopy,
 } from "@/components/ReferralProgramTeaser";
+import { RoiCalculatorBlock } from "@/components/roi-calculator/RoiCalculatorBlock";
 import { schedulingVerified } from "@/lib/launch-flags";
 import { comparisonRowsFromCatalog } from "@/lib/plan-marketing";
 import { planDisplayName } from "@/lib/plan-names";
@@ -274,6 +275,22 @@ export default async function PricingPage({
           <div data-reveal>
             <PlanComparison data={comparison} />
           </div>
+        </Container>
+      </section>
+
+      <section
+        id="roi-calculator"
+        aria-labelledby="roi-calculator-title"
+        className="scroll-mt-28 border-t border-[rgb(var(--ink-rgb)/0.08)] bg-paper"
+        style={{ padding: "var(--section-y) 0" }}
+      >
+        <Container>
+          <RoiCalculatorBlock
+            locale={lang}
+            placement="pricing"
+            headingId="roi-calculator-title"
+            showStandaloneLink
+          />
         </Container>
       </section>
 
