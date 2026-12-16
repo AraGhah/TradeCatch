@@ -71,7 +71,15 @@ TradeCatch (`/app/receptionist`, or `/admin/businesses/<id>`), not in this folde
    `transfer_emergency`. Both pick one of the business's configured lines; the model
    never supplies a number. Closed office → normal transfers are refused;
    emergencies still go through.
-6. **Silence.** One "are you still there?", then a polite goodbye and hang-up.
+6. **Silence.** One "are you still there?" per call, never one per pause. It comes after at
+   least 15 s (25 s after a question the caller may have to look up, 60 s after "one
+   moment"), never while a lookup, a booking or gpt-live's backend model is working. A
+   later long silence ends the call politely. A lookup that drags gets one "still checking".
+   Nothing already confirmed is read back again; after a correction only the changed part
+   is. If the voice says something is booked when no booking was made, it is corrected.
+   Booking outcomes are logged as `availability: ...`, `booking held: ...` and
+   `booking result: ...` (status codes only, none of the caller's words). To find out why a
+   call did not book, see `.claude/skills/receptionist-voice-optimization/`.
 7. **End.** `report` is sent once (retried on network errors), whether the call ended
    normally, the caller hung up, or the model errored.
 
@@ -198,7 +206,8 @@ business is a plan change or an owner decision, not agent configuration.
 | `phrases.py` | Exact greeting / language / silence instructions from config |
 | `persona.py` | Who answers: the name (Lucie unless the business set one) and how she presents herself |
 | `latency.py` | Reply-gap timing per caller turn, the end-of-call summary, and the log comparison tool |
-| `policy.py` | Silence policy (check in once, then say goodbye) |
+| `policy.py` | Silence policy (patient waits, one check-in per call, then goodbye) |
+| `delivery.py` | Speech and waiting rules, backend-model rules, progress line, booking-claim check |
 | `call_record.py` | Per-call record, phone normalisation, report payload |
 | `tool_results.py` | What each tool tells the model (never "booked" unless confirmed) |
 | `tradecatch_api.py` | HTTP client: timeouts, retries, no PII in logs |
@@ -376,7 +385,11 @@ Before relying on a number, call it and check:
       *failed* transfer.
 - [ ] Hang up while the contractor's phone is still ringing: the ringing stops.
 - [ ] The contractor's phone shows the number you expect, in French and in English.
-- [ ] Say nothing for the silence window: one check-in, then goodbye.
+- [ ] Say nothing for the silence window: one check-in (not before 15 s), then, after another long
+      silence, a goodbye. Say "un instant" and stay quiet 40 s: nothing is said.
+- [ ] Ask for openings: one "I'll check", then quiet until the times. No "are you still there?".
+- [ ] The address is read back once. Correct only the postal code: only the postal code is repeated.
+- [ ] Book end to end, then check the log for `booking result: confirmed` and the dashboard calendar.
 - [ ] "Are you a robot?": honest, short, then back to the question.
 - [ ] To measure language detection, place at least 20 calls per language (and 10 mixed) with callers who
       speak naturally, note what the caller spoke and compare it with the `language decision` log lines

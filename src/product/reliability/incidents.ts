@@ -105,23 +105,22 @@ export function createIncidentEngine(deps: IncidentEngineDeps) {
 
   async function enqueue(kind: AlertKind, incident: Incident, nowMs: number): Promise<boolean> {
     const at = new Date(nowMs).toISOString();
-    const queued = await store.enqueueAlert({
-      id: createId("alert"),
-      incidentId: incident.id,
-      kind,
-      priority: incident.priority ?? "warning",
-      status: "pending",
-      attempts: 0,
-      nextAttemptAt: at,
-      idempotencyKey: idempotencyKey(kind, incident, nowMs),
-      createdAt: at,
-    });
-    if (queued && kind !== "recovered")
-      await store.markIncidentAlerted(incident.id, {
-        at,
+    // The alert and the incident's "alerted" mark are one write (see
+    // enqueueIncidentAlert). A recovery does not move the mark.
+    return store.enqueueIncidentAlert(
+      {
+        id: createId("alert"),
+        incidentId: incident.id,
+        kind,
         priority: incident.priority ?? "warning",
-      });
-    return queued;
+        status: "pending",
+        attempts: 0,
+        nextAttemptAt: at,
+        idempotencyKey: idempotencyKey(kind, incident, nowMs),
+        createdAt: at,
+      },
+      kind !== "recovered",
+    );
   }
 
   async function stormGate(priority: Priority, nowMs: number): Promise<boolean> {

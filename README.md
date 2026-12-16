@@ -88,7 +88,7 @@ Use HTTP **POST** with your public HTTPS origin and the appropriate path:
 
 Incoming SMS: `/api/twilio/sms/inbound`. SMS delivery status: `/api/twilio/sms/status`.
 
-Keep signature verification enabled. The voice receptionist needs a matching activated profile; HTTP 200 alone does not prove an AI session started. Without AI credentials, the rule brain can still collect requests. See [Twilio setup and troubleshooting](docs/TWILIO_RECEPTIONIST_SETUP.md).
+Keep signature verification enabled. The voice receptionist needs a matching activated profile; HTTP 200 alone does not prove an AI session started. Without AI credentials, the rule brain can still collect requests. See [Twilio setup and troubleshooting](docs/integrations/twilio-receptionist-setup.md).
 
 ## Testing
 
@@ -125,20 +125,6 @@ Deploy from a clean checkout matching remote `main`, after CI succeeds for that 
 
 ## Documentation
 
-| Topic              | Guide                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| SMS recovery       | [Module A](src/product/missed-call/README.md)                                                                                      |
-| Voice receptionist | [Module guide](src/product/receptionist/README.md), [profile configuration](docs/AI_RECEPTIONIST_CONFIG.md)                        |
-| Phone routing      | [Call management](docs/PHONE_CALL_MANAGEMENT.md)                                                                                   |
-| Billing            | [Stripe setup](docs/STRIPE_BILLING.md)                                                                                             |
-| CRM                | [Native sales CRM](docs/NATIVE_SALES_CRM.md)                                                                                       |
-| Calendar           | [Availability and scheduling](docs/CALENDAR_AVAILABILITY.md)                                                                       |
-| Email and inbox    | [Notifications](docs/NOTIFICATION_DELIVERY.md), [Gmail](docs/GMAIL_SETUP.md)                                                       |
-| Staging and demos  | [Staging](docs/STAGING_ENVIRONMENT.md), [demo businesses](docs/DEMO_BUSINESSES.md)                                                 |
-| Operations         | [Backups](docs/BACKUP_AND_RECOVERY.md), [provider health](docs/PROVIDER_HEALTH.md), [maintenance](docs/MISSED_CALL_MAINTENANCE.md) |
-| Security and data  | [Installation approval](docs/INSTALLATION_APPROVAL.md), [account export](docs/ACCOUNT_EXPORT.md)                                   |
-| Verification       | [Browser checks](docs/BROWSER_VERIFICATION.md), [live delivery](docs/LIVE_DELIVERY_VERIFICATION.md)                                |
-
-All other runbooks and historical verification records are in [docs/](docs/). Current implementations and tests take precedence over older reports.
+The [documentation index](docs/README.md) covers product guides, integrations, architecture, runbooks and historical verification.
 
 Read [AGENTS.md](AGENTS.md) before contributing. Consult the installed Next.js guides in `node_modules/next/dist/docs/` when changing framework behavior.

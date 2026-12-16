@@ -57,7 +57,7 @@ export function launchFlagEnabled(
  * Scheduling is the one launch capability that is on by plan (Professional)
  * but advertised as operational only after live verification against a real
  * Google calendar. `LAUNCH_SCHEDULING_VERIFIED=1` is the operator's statement
- * that the live acceptance in docs/CALENDAR_AVAILABILITY.md has passed. It
+ * that the live acceptance in docs/product/calendar-availability.md has passed. It
  * changes marketing wording only; whether a given business may actually use
  * Google Calendar is still decided per business by the enrollment list
  * (GOOGLE_CALENDAR_PILOT_ORG_IDS).

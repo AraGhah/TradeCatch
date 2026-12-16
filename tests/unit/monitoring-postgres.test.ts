@@ -292,6 +292,48 @@ describe("monitoring on real SQL (PGlite)", { skip: !pgliteAvailable() && "PGlit
       assert.equal(rows[0].statusCode, undefined);
     });
 
+    it("saves a whole run's probes in one statement", async () => {
+      let inserts = 0;
+      const counted = {
+        ...pool,
+        query: (text: string, params?: unknown[]) => {
+          if (/INSERT INTO tc_monitor_probes/.test(text)) inserts += 1;
+          return pool.query(text, params);
+        },
+      } as unknown as typeof pool;
+      await createPostgresReliabilityStore(counted).saveProbes([
+        { target: "page", ok: true, statusCode: 200, durationMs: 300, at: iso(T0) },
+        { target: "api", ok: false, statusCode: 503, durationMs: 40, at: iso(T0) },
+        { target: "database", ok: true, durationMs: 180, at: iso(T0) },
+      ]);
+      await createPostgresReliabilityStore(counted).saveProbes([]);
+      assert.equal(inserts, 1, "one INSERT for three probes, none for an empty run");
+      const rows = await store().listProbes(iso(T0 - MIN));
+      assert.deepEqual(rows.map((r) => [r.target, r.ok, r.statusCode, r.durationMs]).sort(), [
+        ["api", false, 503, 40],
+        ["database", true, undefined, 180],
+        ["page", true, 200, 300],
+      ]);
+    });
+
+    it("prunes old health check history but always keeps each service's newest row", async () => {
+      const day = 24 * 60 * MIN;
+      await db.exec(`DELETE FROM tc_health_checks`);
+      await db.exec(`INSERT INTO tc_health_checks (id, service, status, detail, checked_at) VALUES
+        ('hc_db_old', 'database', 'healthy', NULL, '${iso(T0 - 30 * day)}'),
+        ('hc_db_recent', 'database', 'healthy', NULL, '${iso(T0 - 2 * day)}'),
+        ('hc_db_new', 'database', 'unavailable', NULL, '${iso(T0 - MIN)}'),
+        ('hc_stripe_a', 'stripe', 'healthy', NULL, '${iso(T0 - 40 * day)}'),
+        ('hc_stripe_b', 'stripe', 'degraded', NULL, '${iso(T0 - 20 * day)}'),
+        ('job:/api/x', 'job:/api/x', 'healthy', NULL, '${iso(T0 - 60 * day)}')`);
+      const before = await store().listHealth();
+      const removed = await store().prune(iso(T0), DEFAULT_THRESHOLDS.retention);
+      assert.equal(removed.healthChecks, 2, "the 30-day database row and the older stripe row");
+      const left = (await db.query(`SELECT id FROM tc_health_checks ORDER BY id`)).rows.map((r) => String(r.id));
+      assert.deepEqual(left, ["hc_db_new", "hc_db_recent", "hc_stripe_b", "job:/api/x"]);
+      assert.deepEqual(await store().listHealth(), before, "what the dashboard reads is unchanged");
+    });
+
     it("keeps meta values and counts errors by fingerprint", async () => {
       await store().setMeta("monitor_last_run", "1", iso(T0));
       await store().setMeta("monitor_last_run", "2", iso(T0 + MIN));

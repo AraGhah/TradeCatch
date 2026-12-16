@@ -1,5 +1,6 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { databaseFailureCode, safeDatabaseErrorCode } from "@/lib/postgres-pool";
+import { backoffDelayMs, sleep as realSleep } from "./backoff";
 import { emptySignals, type Signals } from "./rules";
 import type { MonitorThresholds } from "./thresholds";
 import type { ProbeRecord } from "./types";
@@ -230,10 +231,24 @@ export type DatabaseProbe = {
   ok: boolean;
   readOk: boolean;
   writeOk: boolean;
+  /**
+   * How long the database took to answer the read and the write, on a
+   * connection that was already open. This is what the "slow" rule judges.
+   */
   durationMs: number;
+  /**
+   * How long it took to get that connection: on Cloudflare a new TCP, TLS and
+   * pooler login from wherever the run was placed. Measured separately because
+   * it says nothing about the database itself (see probeDatabase). Absent when
+   * the target cannot lend a connection.
+   */
+  connectMs?: number;
   /** Why the last attempt failed (see databaseFailureCode); absent when ok. */
   failureCode?: string;
 };
+
+/** A pool lends one connection for the whole check; a bare query target may not. */
+type ProbeTarget = Queryable & { connect?: () => Promise<PoolClient> };
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -249,23 +264,65 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * Is the database answering, and can it be written to? A read-only or full
  * database still answers SELECT 1 while every customer write fails, so the check
  * writes a heartbeat row too. It only gives up after `probeAttempts` tries, so
- * one dropped connection is not an outage.
+ * one dropped connection is not an outage. Between tries it waits with
+ * exponential backoff and jitter (backoff.ts), so a database that is briefly
+ * overloaded is not hit again at once.
+ *
+ * The response time is measured on an open connection, and getting that
+ * connection is timed apart (`connectMs`). A Worker cannot keep a socket
+ * between runs, so every run opens a new one: TCP, TLS and a pooler login,
+ * about five network round trips from wherever Cloudflare placed the cron.
+ * Timing the two together made the "slow" rule judge network distance: from
+ * 2026-12-05 to 2026-12-07 the check took about 1,050 ms at the median, and
+ * about one in seven runs passed 1,500 ms, while the database spent about
+ * 0.6 ms on the check's SQL (pg_stat_statements). Five such runs in a row
+ * raised "Database responses are slow" (inc_c2e68848, 2026-12-07 21:50 UTC).
+ *
+ * Both statements run on the same connection, so a job sharing the pool cannot
+ * take it between them and make the write open a second one. Availability is
+ * judged exactly as before: getting the connection and reading share one
+ * `probeTimeoutMs`, the write has its own.
  */
 export async function probeDatabase(
-  db: Queryable,
+  db: ProbeTarget,
   t: MonitorThresholds,
   clock: () => number = Date.now,
+  retry: { sleep?: (ms: number) => Promise<void>; random?: () => number } = {},
 ): Promise<DatabaseProbe> {
+  const wait = retry.sleep ?? realSleep;
   let readOk = false;
   let writeOk = false;
   let failureCode = "UNKNOWN";
   for (let attempt = 0; attempt < t.database.probeAttempts; attempt += 1) {
     const started = clock();
+    let client: PoolClient | undefined;
+    let abandoned = false;
+    let failed = false;
+    let connectedAt = started;
     try {
-      await withTimeout(db.query("SELECT 1"), t.database.probeTimeoutMs);
+      const connectAndRead = async () => {
+        if (typeof db.connect === "function") {
+          const lent = await db.connect();
+          // The check already gave up on this attempt: hand the late connection
+          // back closed rather than leaving it checked out.
+          if (abandoned) {
+            lent.release(true);
+            return;
+          }
+          client = lent;
+        }
+        connectedAt = clock();
+        await (client ?? db).query("SELECT 1");
+      };
+      try {
+        await withTimeout(connectAndRead(), t.database.probeTimeoutMs);
+      } catch (error) {
+        abandoned = true;
+        throw error;
+      }
       readOk = true;
       await withTimeout(
-        db.query(
+        (client ?? db).query(
           `INSERT INTO mc_ops_meta (key, value, updated_at) VALUES ('monitor_write_probe', $1, now())
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
           [String(started)],
@@ -273,11 +330,23 @@ export async function probeDatabase(
         t.database.probeTimeoutMs,
       );
       writeOk = true;
-      return { ok: true, readOk, writeOk, durationMs: Math.max(0, clock() - started) };
+      return {
+        ok: true,
+        readOk,
+        writeOk,
+        durationMs: Math.max(0, clock() - connectedAt),
+        connectMs: db.connect ? Math.max(0, connectedAt - started) : undefined,
+      };
     } catch (error) {
       // try again; only the last answer matters
+      failed = true;
       failureCode = databaseFailureCode(error);
+    } finally {
+      // A connection that failed or timed out is closed, not reused.
+      (client as PoolClient | undefined)?.release(failed || undefined);
     }
+    if (attempt < t.database.probeAttempts - 1)
+      await wait(backoffDelayMs(attempt, t.database, retry.random));
   }
   return { ok: false, readOk, writeOk, durationMs: t.database.probeTimeoutMs, failureCode };
 }

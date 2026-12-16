@@ -17,6 +17,7 @@
 import { randomUUID } from "@/lib/id";
 import { toE164 } from "@/lib/phone";
 import { isAfterHours } from "@/product/missed-call/call-handling";
+import { statedUrgency } from "@/product/missed-call/urgency";
 import type { Clock } from "@/product/missed-call/types";
 import { parsePhoneInput } from "@/product/crm/phone";
 import {
@@ -28,10 +29,11 @@ import {
   type AddressInput,
 } from "@/product/scheduling/address";
 import {
-  localDayWindow,
+  openDays,
   parseTimePreference,
   pickOffers,
   spokenSlotLabel,
+  type OpenDay,
   type ReceptionistScheduler,
 } from "./booking";
 import { isConflictError, type ReceptionistStore } from "./store";
@@ -198,6 +200,8 @@ export type AgentAvailability =
       /** False when nothing matched the wish and these are simply the next openings. */
       matchesRequest: boolean;
       offers: AgentOffer[];
+      /** Every day of the booking period with an opening (not only the offers' days). */
+      days: OpenDay[];
     }
   | {
       ok: false;
@@ -236,9 +240,59 @@ export type AgentReportInput = {
     mechanism?: "warm" | "blind" | "bridge";
   };
   emergency?: boolean;
+  /** How urgent the caller said it is, with their own words (the agent's classifier). */
+  urgency?: { level: "emergency" | "urgent" | "not_urgent"; reason?: string };
   durationSeconds?: number;
   endReason?: "completed" | "caller_hung_up" | "silence" | "error";
 };
+
+/**
+ * The call's urgency at the end: the agent's verdict (from the caller's words)
+ * when it sent one, else what the caller's own lines say. An emergency already
+ * on the call is never lowered, and nothing is invented when nobody said
+ * anything about it.
+ */
+export function reportedUrgency(
+  current: CallSession["urgency"],
+  input: Pick<AgentReportInput, "emergency" | "urgency">,
+  callerLines: string[],
+): CallSession["urgency"] {
+  if (input.emergency || input.urgency?.level === "emergency") {
+    return current?.level === "critical"
+      ? { ...current, reason: current.reason ?? clip(input.urgency?.reason, 200) }
+      : { ...EMERGENCY_URGENCY, reason: clip(input.urgency?.reason, 200) };
+  }
+  let next: CallSession["urgency"] | undefined;
+  if (input.urgency) {
+    next = {
+      level: input.urgency.level === "urgent" ? "priority" : "routine",
+      source: "voice_agent:caller_stated",
+      requiresHuman: false,
+      escalated: false,
+      reason: clip(input.urgency.reason, 200),
+    };
+  } else {
+    // An older agent sends no urgency: read the caller's lines the same way.
+    // A later explicit statement wins ("finalement ce n'est pas urgent"); the
+    // same level said again keeps the first words that justified it.
+    for (const line of callerLines) {
+      const stated = statedUrgency(line);
+      if (!stated || next?.level === stated.level) continue;
+      next = {
+        level: stated.level,
+        source: "caller_stated",
+        requiresHuman: false,
+        escalated: false,
+        matchedKeyword: stated.phrase,
+        reason: clip(line, 200),
+      };
+    }
+  }
+  if (!next) return current;
+  // Danger is never talked down.
+  if (current?.level === "critical") return current;
+  return next;
+}
 
 function clip(value: unknown, max = MAX_SLOT_CHARS): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -455,49 +509,32 @@ export function createAgentCallService(deps: AgentCallDeps) {
       const knownAddress = input.serviceAddress ?? confirmedOf(session).serviceAddress;
 
       const now = clock.now();
-      // The caller's "tomorrow at 2" is read in the zone the availability (and
-      // the dashboard calendar) is defined in, not the profile's own zone.
-      const zone = input.preferredTime
-        ? ((await withinBudget(
-            async () => (await deps.scheduler?.timeZone?.(config)) ?? null,
-          )) ?? config.timezone)
-        : config.timezone;
-      const pref = input.preferredTime
-        ? parseTimePreference(input.preferredTime, now, zone)
-        : {};
-      const day = pref.dateKey ? localDayWindow(pref.dateKey, zone) : null;
-
-      const ask = (extra: { serviceId?: string; from: Date; until?: Date }) =>
-        withinBudget(() =>
-          deps.scheduler!.listOpenings({
-            config,
-            issue: clip(input.issue, 300),
-            serviceId: extra.serviceId,
-            serviceAddress: clip(knownAddress, 300),
-            language: input.language,
-            from: extra.from,
-            until: extra.until,
-          }),
-        );
-
-      let opened = await ask({
-        serviceId: input.serviceId,
-        from: day && day.from > now ? day.from : now,
-        until: day?.until,
-      });
+      // ONE lookup over the whole booking period, under one deadline. It used to
+      // be up to three lookups in a row (the zone, the wished day, then the next
+      // days), each allowed 7 s: 21 s against the agent's 9 s wait, so the agent
+      // gave up first and the caller heard "the calendar is not responding". The
+      // wished day is now picked out of the one answer, in the zone it returns.
+      const opened = await withinBudget(() =>
+        deps.scheduler!.listOpenings({
+          config,
+          issue: clip(input.issue, 300),
+          serviceId: input.serviceId,
+          serviceAddress: clip(knownAddress, 300),
+          language: input.language,
+          from: now,
+        }),
+      );
       if (!opened) return { ok: false, reason: "unavailable" };
       if (!opened.ok) return { ok: false, reason: opened.reason };
 
-      let { picks, exact } = pickOffers(opened.slots, pref, opened.timezone);
-      if (picks.length === 0 && day) {
-        // Nothing on the requested day: offer the next openings instead.
-        const wider = await ask({ serviceId: opened.service.id, from: now });
-        if (!wider) return { ok: false, reason: "unavailable" };
-        if (!wider.ok) return { ok: false, reason: wider.reason };
-        opened = wider;
-        picks = pickOffers(wider.slots, {}, wider.timezone).picks;
-        exact = false;
-      }
+      // The caller's "tomorrow at 2" is read in the zone the availability (and
+      // the dashboard calendar) is defined in, not the profile's own zone.
+      const pref = input.preferredTime
+        ? parseTimePreference(input.preferredTime, now, opened.timezone)
+        : {};
+      const { picks, exact } = pickOffers(opened.slots, pref, opened.timezone, {
+        spreadDays: true,
+      });
       if (picks.length === 0) return { ok: false, reason: "no_openings" };
 
       return {
@@ -510,6 +547,9 @@ export function createAgentCallService(deps: AgentCallDeps) {
           startAt: p.startAt,
           label: spokenSlotLabel(p.startAt, opened.timezone, input.language),
         })),
+        // Every open day of the booking period, so the receptionist can say
+        // which days are free instead of only the first few times.
+        days: openDays(opened.slots, opened.timezone, input.language),
       };
     },
 
@@ -641,10 +681,33 @@ export function createAgentCallService(deps: AgentCallDeps) {
           })),
         };
       }
-      if (reserved === null || reserved.status === "error") {
-        return { status: "error", reason: "reserve_failed" };
-      }
-      return { status: "request", reason: reserved.reason };
+      // Not booked: keep what was attempted on the call, so the owner's recap says
+      // which time the caller chose and why it is not in the calendar yet.
+      const reason =
+        reserved === null || reserved.status === "error" ? "reserve_failed" : reserved.reason;
+      const startAt = new Date(input.startAt).toISOString();
+      await mutate(session.id, (s) =>
+        s.booking?.status === "booked"
+          ? s
+          : {
+              ...s,
+              intent: s.intent ?? "appointment",
+              booking: {
+                timezone,
+                offered: [],
+                rounds: 1,
+                misses: 0,
+                ...(s.booking ?? {}),
+                status: "requested",
+                startAt,
+                label: spokenSlotLabel(startAt, timezone, input.language),
+                serviceName: clip(input.serviceName, 120) ?? s.booking?.serviceName,
+                fallbackReason: reason,
+              },
+            },
+      );
+      if (reason === "reserve_failed") return { status: "error", reason };
+      return { status: "request", reason };
     },
 
     /**
@@ -813,7 +876,13 @@ export function createAgentCallService(deps: AgentCallDeps) {
                 },
               ]
             : s.transfers,
-          urgency: input.emergency && !s.urgency ? EMERGENCY_URGENCY : s.urgency,
+          urgency: reportedUrgency(
+            s.urgency,
+            input,
+            (transcript.length > 0 ? transcript : s.turns)
+              .filter((t) => t.speaker === "caller")
+              .map((t) => t.text),
+          ),
           status: input.endReason === "error" ? "failed" : "completed",
           step: "done",
           outcome,

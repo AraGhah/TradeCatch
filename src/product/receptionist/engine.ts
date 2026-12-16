@@ -15,7 +15,16 @@ import { logReceptionistDiagnostic } from "./diagnostics";
 import { isAfterHours } from "@/product/missed-call/call-handling";
 import { shouldAnswerCall } from "./call-handling";
 import { resolveInboundRouting } from "@/product/telephony/call-routing";
-import { livekitHandoffReady } from "@/product/telephony/livekit-handoff";
+import {
+  LIVEKIT_MIN_ANSWERED_SECONDS,
+  livekitHandoffReady,
+  livekitRetryAfterSeconds,
+} from "@/product/telephony/livekit-handoff";
+import {
+  relayAnswers,
+  relayDetectsLanguage,
+  type RelayLeg,
+} from "@/product/telephony/relay-mode";
 import { screeningPrompt } from "@/product/telephony/caller-policy";
 import { classifyUrgency } from "@/product/missed-call/urgency";
 import type { Clock } from "@/product/missed-call/types";
@@ -129,6 +138,14 @@ export type ReceptionistEngineDeps = {
    * environment check; tests inject it.
    */
   livekitHandoffReady?: () => boolean;
+  /**
+   * Whether this leg is answered by the streaming voice in language-detection
+   * mode, so the opening is the LiveKit agent's (no keypad menu). Defaults to
+   * the environment (relay-mode.ts); tests inject it.
+   */
+  hearsCallerLanguage?: (config: ReceptionistConfig, leg: RelayLeg) => boolean;
+  /** Seconds a failed agent is skipped for (env default 300; tests inject it). */
+  livekitRetryAfterSeconds?: () => number;
   /**
    * Authoritative, uncached "is this line still switched on?" for a tenant
    * profile, asked once when a call starts. `configs()` can be up to ~30 s
@@ -579,6 +596,56 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
   }
 
   /**
+   * The agent failed this business's latest call that reached it, less than
+   * the retry window ago: don't make this caller ring through the whole
+   * answer timeout too. Only real failures count; a caller who hung up, or a
+   * call that skipped the agent, does not extend the window. Any doubt (the
+   * lookup fails or is slow) means "try the agent", as before.
+   */
+  async function agentRecentlyFailed(
+    config: ReceptionistConfig,
+    at: Date,
+  ): Promise<boolean> {
+    const windowSeconds = (deps.livekitRetryAfterSeconds ?? livekitRetryAfterSeconds)();
+    if (windowSeconds <= 0) return false;
+    const since = at.getTime() - windowSeconds * 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const recent = await Promise.race([
+        deps.store.listSessions({ clientAccountId: config.clientAccountId, limit: 10 }),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), 800);
+        }),
+      ]);
+      if (!recent) return false;
+      for (const s of recent) {
+        if (s.configId !== config.id) continue;
+        if (Date.parse(s.startedAt) < since) break;
+        const handoff = s.routing?.handoff;
+        if (!handoff) continue;
+        if (handoff.status === "connected") return false;
+        if (
+          handoff.status === "failed" &&
+          (handoff.failure === "no_answer" || handoff.failure === "dropped")
+        ) {
+          return Date.parse(handoff.at) >= since;
+        }
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** The streaming voice answers this leg and listens for the caller's language. */
+  function hearsCallerLanguage(config: ReceptionistConfig, leg: RelayLeg): boolean {
+    if (deps.hearsCallerLanguage) return deps.hearsCallerLanguage(config, leg);
+    return relayAnswers(config, leg) && relayDetectsLanguage();
+  }
+
+  /**
    * The AI answers after a missed ring or a failed hand-off: the LiveKit
    * agent when it is configured, else the built-in receptionist.
    */
@@ -605,7 +672,12 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       };
       return { session: next, result: sipHandoffPlan(config, next) };
     }
-    const opening = openingFor(config, session.afterHours);
+    // A LiveKit business whose agent did not pick up gets the backup voice.
+    const leg: RelayLeg =
+      routing.handoff?.status === "failed" ? "backup" : "first";
+    const opening = openingFor(config, session.afterHours, {
+      spokenLanguage: hearsCallerLanguage(config, leg),
+    });
     const next: CallSession = {
       ...session,
       ...extra,
@@ -613,6 +685,9 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       status: "in_progress",
       language: opening.language,
       step: opening.step,
+      flags: opening.autoLanguage
+        ? { ...session.flags, ...extra.flags, autoLanguage: true }
+        : (extra.flags ?? session.flags),
       turns: [
         ...session.turns,
         turn("system", systemNote, { action: "missed" }),
@@ -1516,8 +1591,30 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         return failSafePlan(config, null, undefined, { cause: "declined" });
       }
 
+      const handsOff =
+        policy.kind === "ai" &&
+        routing.action !== "ring_human" &&
+        usesLivekit(config);
+      // During an agent outage the backup answers at once, not after the 15 s wait.
+      const skipAgent = handsOff && (await agentRecentlyFailed(config, at));
+      if (skipAgent) {
+        logReceptionistDiagnostic({
+          event: "livekit_skipped",
+          code: "LIVEKIT_RECENTLY_FAILED",
+          callSid: input.callSid,
+        });
+      }
       const afterHours = isAfterHours(config, at);
-      const opening = openingFor(config, afterHours);
+      const opening = openingFor(config, afterHours, {
+        // A call that goes to the LiveKit agent first is opened by the agent;
+        // a LiveKit business the hand-off cannot reach gets the backup voice.
+        spokenLanguage:
+          (!usesLivekit(config) || skipAgent) &&
+          hearsCallerLanguage(
+            config,
+            config.voiceEngine === "livekit" ? "backup" : "first",
+          ),
+      });
       const draft: CallSession = {
         id: `rcs_${randomUUID()}`,
         callSid: input.callSid,
@@ -1543,6 +1640,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
             ? "done"
             : opening.step,
         afterHours,
+        ...(opening.autoLanguage ? { flags: { autoLanguage: true } } : {}),
         slots: {},
         turns: [],
         silenceCount: 0,
@@ -1585,10 +1683,14 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
             routing.action === "ring_human" && config.callScreening === true
               ? true
               : undefined,
-          handoff:
-            policy.kind === "ai" &&
-            routing.action !== "ring_human" &&
-            usesLivekit(config)
+          handoff: skipAgent
+            ? {
+                target: "livekit",
+                status: "failed",
+                at: at.toISOString(),
+                failure: "skipped",
+              }
+            : handsOff
               ? { target: "livekit", status: "dialing", at: at.toISOString() }
               : undefined,
           callerPolicy: policy.kind === "ai" ? undefined : policy.kind,
@@ -1722,6 +1824,8 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       confidence?: number;
       defer?: DeferFn;
       callSid?: string;
+      /** The language the streaming voice heard this turn in, when it says. */
+      heardLanguage?: ReceptionistLanguage;
     }): Promise<VoicePlan> {
       // withSession may re-run the mutation on a conflict; alerts must not double-send.
       let deferred = false;
@@ -1857,6 +1961,31 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
               });
               return { session: r.session, result: r.plan };
             }
+            if (next.flags?.autoLanguage) {
+              // Opened like the LiveKit agent: no menu, no "press 1". The
+              // language the caller was heard in is the language of the call,
+              // and what they said is already their reason for calling.
+              const spokenIn =
+                input.heardLanguage &&
+                config.languages.includes(input.heardLanguage)
+                  ? input.heardLanguage
+                  : next.language;
+              if (digits || isGreetingOnly(speech)) {
+                const r = continueInLanguage(config, next, spokenIn, {
+                  chosen: false,
+                });
+                return { session: r.session, result: r.plan };
+              }
+              next = {
+                ...next,
+                language: spokenIn,
+                step: "reason",
+                flags: { ...next.flags, languageLocked: true },
+              };
+              reasonPrefix = afterHoursNotice(config, next);
+            }
+          }
+          if (next.step === "language") {
             const confident =
               input.confidence === undefined ||
               input.confidence >= minAsrConfidence();
@@ -2146,7 +2275,18 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
           //    way this leg completes; the agent reports the conversation
           //    itself, so this routing record stays quiet.
           if (session.routing?.handoff?.status === "dialing") {
-            if (mapped === "completed") {
+            // LiveKit answers once the agent joins, but an agent whose voice
+            // cannot start (no model credits, provider down) gives up and hangs
+            // up within seconds. Twilio reports that as an answered leg, and
+            // the caller, still on the line, would be dropped. A leg the agent
+            // ended that quickly cannot have been a conversation: the
+            // bilingual greeting alone takes about 5 s.
+            const agentDropped =
+              mapped === "completed" &&
+              !callerGone &&
+              input.durationSeconds !== undefined &&
+              input.durationSeconds < LIVEKIT_MIN_ANSWERED_SECONDS;
+            if (mapped === "completed" && !agentDropped) {
               const next: CallSession = {
                 ...session,
                 status: "completed",
@@ -2162,15 +2302,27 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
               };
               return { session: next, result: hangupPlan(session.id) };
             }
+            const errorCode = agentDropped
+              ? "LIVEKIT_AGENT_DROPPED"
+              : "LIVEKIT_HANDOFF_FAILED";
             logReceptionistDiagnostic({
               event: "webhook_failed",
-              code: "LIVEKIT_HANDOFF_FAILED",
+              code: errorCode,
               callSid: session.callSid,
               step: `dial_${status.replace(/[^a-z-]/g, "").slice(0, 20)}`,
             });
             const failedRouting = {
               ...session.routing,
-              handoff: { ...session.routing.handoff, status: "failed" as const },
+              handoff: {
+                ...session.routing.handoff,
+                status: "failed" as const,
+                at: nowIso(),
+                failure: callerGone
+                  ? ("caller_left" as const)
+                  : agentDropped
+                    ? ("dropped" as const)
+                    : ("no_answer" as const),
+              },
             };
             if (callerGone) {
               const next: CallSession = {
@@ -2180,6 +2332,23 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
                 routing: failedRouting,
               };
               return { session: next, result: hangupPlan(session.id) };
+            }
+            // The agent did not pick up within the answer timeout while the
+            // caller waited (it is down, asleep and failing to wake, or out of
+            // credits; 2026-12-01: an unanswered call rang out for 44 s and
+            // nobody knew), or it picked up and dropped the caller at once.
+            // Report it, which opens the platform incident and
+            // raises the owners' "receptionist offline" alert (once per
+            // window). A caller who hung up first proves nothing: a cold start
+            // that was still on its way looks the same, so that stays quiet.
+            try {
+              deps.onFailure?.({
+                clientAccountId: config.clientAccountId,
+                operation: "livekit_handoff",
+                errorCode,
+              });
+            } catch (err) {
+              console.warn("[receptionist] failure report skipped", err);
             }
             // LiveKit unreachable: the built-in receptionist answers instead.
             return aiTakesOver(config, session, "livekit_handoff_failed", {

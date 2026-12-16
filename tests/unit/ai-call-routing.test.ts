@@ -15,7 +15,7 @@ import { describe, it } from "node:test";
 process.env.LAUNCH_ENABLE_CALL_TRANSFER = "1";
 import { demoClientAccount } from "../../src/product/missed-call/fixtures";
 import { createRuleBrain } from "../../src/product/receptionist/brain-rules";
-import { createReceptionistEngine } from "../../src/product/receptionist/engine";
+import { createReceptionistEngine, type ReceptionistFailure } from "../../src/product/receptionist/engine";
 import {
   applyVoicePlanLimits,
   voiceCapabilitiesForPlan,
@@ -44,6 +44,7 @@ import {
 } from "../../src/product/telephony/ai-call-handling-service";
 import { callerE164, callerPolicyFor } from "../../src/product/telephony/caller-policy";
 import {
+  livekitAnswerTimeoutSeconds,
   livekitSipConfig,
   livekitSipUri,
   type LivekitSipTarget,
@@ -113,9 +114,11 @@ function growthConfig(phone: Partial<PhoneSettings>, over: Record<string, unknow
 
 function harness(
   config: ReceptionistConfig,
-  opts: { livekit?: boolean } = {},
+  opts: { livekit?: boolean; hears?: boolean; retryAfterSeconds?: number } = {},
 ) {
   const store = createMemoryReceptionistStore();
+  const clockState = { now: NOW };
+  const failures: ReceptionistFailure[] = [];
   const summaries: string[] = [];
   const recoveries: string[] = [];
   const finalized: string[] = [];
@@ -132,7 +135,7 @@ function harness(
         return [];
       },
     },
-    clock: { now: () => NOW },
+    clock: { now: () => clockState.now },
     async onIncompleteCall(input) {
       recoveries.push(input.callSid);
     },
@@ -140,8 +143,11 @@ function harness(
       finalized.push(session.id);
     },
     livekitHandoffReady: () => opts.livekit === true,
+    onFailure: (failure) => failures.push(failure),
+    hearsCallerLanguage: () => opts.hears === true,
+    livekitRetryAfterSeconds: () => opts.retryAfterSeconds ?? 300,
   });
-  return { engine, store, summaries, recoveries, finalized };
+  return { engine, store, summaries, recoveries, finalized, failures, clockState };
 }
 
 const verbs = (plan: VoicePlan) => plan.verbs.map((v) => v.verb);
@@ -337,7 +343,7 @@ describe("AI Answers All Calls", () => {
     assert.deepEqual(verbs(plan), ["sip_handoff"]);
     assert.doesNotMatch(JSON.stringify(plan), /password|secret/i, "no credential sits in a plan");
     const xml = twiml(plan, { host: "abc.sip.livekit.cloud", transport: "tls", username: "tc", password: "pw-1" });
-    assert.match(xml, /<Dial action="[^"]+\/dial\?session=rcs_[^"]+" method="POST" timeout="20"><Sip username="tc" password="pw-1">sip:\+14385597100@abc\.sip\.livekit\.cloud;transport=tls<\/Sip><\/Dial>/);
+    assert.match(xml, /<Dial action="[^"]+\/dial\?session=rcs_[^"]+" method="POST" timeout="15"><Sip username="tc" password="pw-1">sip:\+14385597100@abc\.sip\.livekit\.cloud;transport=tls<\/Sip><\/Dial>/);
 
     const connected = await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "completed", callSid: "CA_routing_1", callStatus: "completed" });
     assert.deepEqual(verbs(connected), ["hangup"]);
@@ -357,6 +363,63 @@ describe("AI Answers All Calls", () => {
     const s = await session(h, plan.sessionId);
     assert.equal(s.routing?.handoff?.status, "failed");
     assert.equal(s.routing?.quiet, undefined, "the built-in call is reported normally");
+  });
+
+  it("an agent that never picks up is reported as an outage while the backup answers", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true });
+    const plan = await ring(h);
+    const after = await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "no-answer", callSid: "CA_routing_1", callStatus: "in-progress" });
+    assert.deepEqual(verbs(after), ["gather"], "the built-in receptionist takes the caller");
+    assert.deepEqual(h.failures, [
+      { clientAccountId: client.id, operation: "livekit_handoff", errorCode: "LIVEKIT_HANDOFF_FAILED" },
+    ]);
+    // A retried dial callback for the same call does not report it twice.
+    await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "no-answer", callSid: "CA_routing_1", callStatus: "in-progress" });
+    assert.equal(h.failures.length, 1);
+  });
+
+  it("an agent that answers and hangs up within seconds hands the caller to the backup", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true });
+    const plan = await ring(h);
+    // Twilio reports the leg as answered; the caller is still on the line.
+    const after = await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "completed", durationSeconds: 3, callSid: "CA_routing_1", callStatus: "in-progress" });
+    assert.deepEqual(verbs(after), ["gather"], "the built-in receptionist takes the caller");
+    const s = await session(h, plan.sessionId);
+    assert.equal(s.routing?.handoff?.status, "failed");
+    assert.deepEqual(h.failures.map((f) => f.errorCode), ["LIVEKIT_AGENT_DROPPED"]);
+  });
+
+  it("a real agent conversation, or a short one the caller ended, stays with the agent", async () => {
+    for (const [durationSeconds, callStatus] of [[45, "in-progress"], [3, "completed"], [undefined, "in-progress"]] as const) {
+      const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true });
+      const plan = await ring(h);
+      const after = await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "completed", durationSeconds, callSid: "CA_routing_1", callStatus });
+      assert.deepEqual(verbs(after), ["hangup"], String(durationSeconds));
+      assert.equal((await session(h, plan.sessionId)).routing?.handoff?.status, "connected");
+      assert.deepEqual(h.failures, []);
+    }
+  });
+
+  it("a caller who hangs up during the hand-off is not reported as an outage", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true });
+    const plan = await ring(h);
+    const after = await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "no-answer", callSid: "CA_routing_1", callStatus: "completed" });
+    assert.deepEqual(verbs(after), ["hangup"]);
+    assert.deepEqual(h.failures, [], "a cold start still on its way looks the same");
+  });
+
+  it("encrypted media and the answer timeout come from the environment", () => {
+    const secure = livekitSipConfig({ RECEPTIONIST_LIVEKIT_SIP_HOST: "a.sip.livekit.cloud", RECEPTIONIST_LIVEKIT_SIP_SECURE: "1" });
+    assert.ok(secure.ok);
+    if (secure.ok) assert.equal(livekitSipUri(TRADECATCH, secure.target), "sip:+14385597100@a.sip.livekit.cloud;secure=true");
+    const plain = livekitSipConfig({ RECEPTIONIST_LIVEKIT_SIP_HOST: "a.sip.livekit.cloud", RECEPTIONIST_LIVEKIT_SIP_SECURE: "0" });
+    assert.ok(plain.ok && plain.target.secure === undefined);
+    assert.equal(livekitAnswerTimeoutSeconds({}), 15, "the caller waits 15 s at most");
+    assert.equal(livekitAnswerTimeoutSeconds({ RECEPTIONIST_LIVEKIT_ANSWER_TIMEOUT_SECONDS: "12" }), 12);
+    assert.equal(livekitAnswerTimeoutSeconds({ RECEPTIONIST_LIVEKIT_ANSWER_TIMEOUT_SECONDS: "45" }), 15, "never longer than 15 s");
+    for (const bad of ["5", "12.5", "abc"]) {
+      assert.equal(livekitAnswerTimeoutSeconds({ RECEPTIONIST_LIVEKIT_ANSWER_TIMEOUT_SECONDS: bad }), 15, bad);
+    }
   });
 
   it("a retried incoming webhook repeats the hand-off, never a second agent call", async () => {
@@ -382,6 +445,149 @@ describe("AI Answers All Calls", () => {
     assert.deepEqual(verbs(plan), ["dial"]);
     const after = await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "no-answer", callSid: "CA_routing_1", callStatus: "in-progress" });
     assert.deepEqual(verbs(after), ["sip_handoff"]);
+  });
+});
+
+describe("the backup voice, when the LiveKit agent does not pick up", () => {
+  async function backup(h: ReturnType<typeof harness>) {
+    const plan = await ring(h);
+    assert.deepEqual(verbs(plan), ["sip_handoff"]);
+    return h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "no-answer", callSid: "CA_routing_1", callStatus: "in-progress" });
+  }
+
+  it("opens like the agent, with no keypad menu, when the streaming voice hears the language", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true, hears: true });
+    const plan = await backup(h);
+    assert.deepEqual(verbs(plan), ["gather"]);
+    const said = spoken(plan);
+    assert.match(said, /Bonjour, ici Sophia de Nord Plomberie\./);
+    assert.match(said, /How can I help you\?/);
+    assert.doesNotMatch(said, /press 1|appuyez|restez en ligne/i, "no menu");
+    const gather = plan.verbs[0];
+    assert.ok(gather.verb === "gather");
+    assert.deepEqual(gather.prompts.map((p) => p.language), ["fr", "en"], "each line in its own voice");
+    const s = await session(h, plan.sessionId);
+    assert.equal(s.flags?.autoLanguage, true);
+    assert.equal(s.step, "language");
+  });
+
+  it("an English caller is answered in English, and their first words are kept as the reason", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true, hears: true });
+    const opened = await backup(h);
+    const reply = await h.engine.handleGather({ sessionId: opened.sessionId!, speech: "Hi, I have a water leak in my basement", heardLanguage: "en" });
+    const s = await session(h, opened.sessionId);
+    assert.equal(s.language, "en");
+    assert.notEqual(s.step, "language");
+    assert.equal(s.flags?.languageLocked, true);
+    assert.ok(reply.verbs.some((v) => v.verb === "gather" || v.verb === "say"));
+    assert.ok(
+      reply.verbs.every((v) => (v.verb === "gather" ? v.prompts.every((p) => p.language === "en") : v.verb !== "say" || v.language === "en")),
+      "the reply is in English",
+    );
+    assert.doesNotMatch(spoken(reply), /press 1|appuyez/i);
+    assert.ok(s.turns.some((t) => t.speaker === "caller" && /water leak/.test(t.text)));
+  });
+
+  it("a French caller stays in French; a bare hello gets the question in their language", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true, hears: true });
+    const opened = await backup(h);
+    const reply = await h.engine.handleGather({ sessionId: opened.sessionId!, speech: "Bonjour", heardLanguage: "fr" });
+    assert.match(spoken(reply), /Comment puis-je vous aider/);
+    assert.equal((await session(h, opened.sessionId)).language, "fr");
+
+    const h2 = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true, hears: true });
+    const opened2 = await backup(h2);
+    const hello = await h2.engine.handleGather({ sessionId: opened2.sessionId!, speech: "Hello?", heardLanguage: "en" });
+    assert.match(spoken(hello), /How can I help/);
+    assert.equal((await session(h2, opened2.sessionId)).language, "en");
+  });
+
+  it("with no language from the voice it carries on in French, never stuck at a menu", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true, hears: true });
+    const opened = await backup(h);
+    await h.engine.handleGather({ sessionId: opened.sessionId!, speech: "J'ai une fuite d'eau au sous-sol" });
+    const s = await session(h, opened.sessionId);
+    assert.equal(s.language, "fr");
+    assert.notEqual(s.step, "language");
+  });
+
+  it("the classic voice keeps the keypad menu (Twilio <Gather> hears one language)", async () => {
+    const h = harness(growthConfig({ ...ALL, voiceEngine: "livekit" }), { livekit: true, hears: false });
+    const plan = await backup(h);
+    assert.match(spoken(plan), /press 1/i);
+    assert.equal((await session(h, plan.sessionId)).flags?.autoLanguage, undefined);
+  });
+});
+
+describe("during an agent outage, callers do not each wait for the agent", () => {
+  const lk = () => growthConfig({ ...ALL, voiceEngine: "livekit" });
+  async function failAgent(h: ReturnType<typeof harness>, callSid: string, callStatus = "in-progress") {
+    const plan = await ring(h, callSid);
+    assert.deepEqual(verbs(plan), ["sip_handoff"]);
+    await h.engine.handleDialResult({ sessionId: plan.sessionId!, dialStatus: "no-answer", callSid, callStatus });
+  }
+  const later = (h: ReturnType<typeof harness>, seconds: number) => {
+    h.clockState.now = new Date(h.clockState.now.getTime() + seconds * 1000);
+  };
+
+  it("the next caller after a failure is answered by the backup at once", async () => {
+    const h = harness(lk(), { livekit: true });
+    await failAgent(h, "CA_out_1");
+    later(h, 60);
+    const plan = await ring(h, "CA_out_2");
+    assert.deepEqual(verbs(plan), ["gather"], "no 25 s of ringing");
+    const s = await session(h, plan.sessionId);
+    assert.equal(s.routing?.handoff?.status, "failed");
+    assert.equal(s.routing?.handoff?.failure, "skipped");
+    assert.equal(h.failures.length, 1, "the outage was reported once, by the call that found it");
+  });
+
+  it("skipped calls do not extend the window: the agent is tried again after it", async () => {
+    const h = harness(lk(), { livekit: true });
+    await failAgent(h, "CA_out_1");
+    later(h, 200);
+    assert.deepEqual(verbs(await ring(h, "CA_out_2")), ["gather"]);
+    later(h, 150); // 350 s after the failure, 150 s after the skipped call
+    assert.deepEqual(verbs(await ring(h, "CA_out_3")), ["sip_handoff"]);
+  });
+
+  it("a caller who hung up while it rang proves nothing", async () => {
+    const h = harness(lk(), { livekit: true });
+    await failAgent(h, "CA_out_1", "completed");
+    later(h, 30);
+    assert.deepEqual(verbs(await ring(h, "CA_out_2")), ["sip_handoff"]);
+  });
+
+  it("an agent that answered since is trusted again", async () => {
+    const h = harness(lk(), { livekit: true });
+    await failAgent(h, "CA_out_1");
+    later(h, 400);
+    const ok = await ring(h, "CA_out_2");
+    await h.engine.handleDialResult({ sessionId: ok.sessionId!, dialStatus: "completed", durationSeconds: 60, callSid: "CA_out_2", callStatus: "completed" });
+    later(h, 10);
+    assert.deepEqual(verbs(await ring(h, "CA_out_3")), ["sip_handoff"]);
+  });
+
+  it("off with a zero window, and never blocks a call when the lookup fails", async () => {
+    const off = harness(lk(), { livekit: true, retryAfterSeconds: 0 });
+    await failAgent(off, "CA_out_1");
+    later(off, 30);
+    assert.deepEqual(verbs(await ring(off, "CA_out_2")), ["sip_handoff"]);
+
+    const broken = harness(lk(), { livekit: true });
+    broken.store.listSessions = async () => {
+      throw new Error("db down");
+    };
+    assert.deepEqual(verbs(await ring(broken, "CA_out_3")), ["sip_handoff"]);
+  });
+
+  it("a skipped call opens with the backup voice's own opening", async () => {
+    const h = harness(lk(), { livekit: true, hears: true });
+    await failAgent(h, "CA_out_1");
+    later(h, 20);
+    const plan = await ring(h, "CA_out_2");
+    assert.match(spoken(plan), /Bonjour, ici Sophia de Nord Plomberie\./);
+    assert.equal((await session(h, plan.sessionId)).flags?.autoLanguage, true);
   });
 });
 

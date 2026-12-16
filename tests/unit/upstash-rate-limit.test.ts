@@ -178,7 +178,8 @@ function redisCommand(port: number, command: unknown[]): Promise<Reply> {
     let pending = Buffer.alloc(0);
     socket.on("connect", () => socket.write(encodeCommand(command)));
     socket.on("data", (chunk) => {
-      pending = Buffer.concat([pending, chunk]);
+      const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+      pending = Buffer.concat([pending, bytes]);
       const parsed = parseReply(pending);
       if (parsed) {
         socket.end();

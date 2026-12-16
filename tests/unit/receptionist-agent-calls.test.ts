@@ -194,23 +194,69 @@ describe("voice agent — availability", () => {
   });
 
   it("offers the next openings, honestly, when the wished day is full", async () => {
-    const { scheduler, calls } = fakeScheduler({
-      openings: async (input) => ({
-        ok: true,
-        timezone: TZ,
-        service: { id: "svc_1", name: "Estimation" },
-        // A request limited to one day finds nothing; the wider search does.
-        slots: input.until ? [] : SLOTS,
-      }),
-    });
+    const { scheduler, calls } = fakeScheduler();
     const { service, config } = setup({ scheduler });
-    const result = await service.availability(config, { ...base, preferredTime: "jeudi matin" });
+    // Nothing on Saturday: the answer says so and offers the real next openings.
+    const result = await service.availability(config, { ...base, preferredTime: "samedi matin" });
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.matchesRequest, false);
     assert.ok(result.offers.length > 0);
-    assert.equal(calls.openings.length, 2);
-    assert.equal(calls.openings[1]!.serviceId, "svc_1", "keeps the same service");
+    assert.equal(calls.openings.length, 1, "one lookup, never a second one in a row");
+  });
+
+  it("reads the whole booking period in ONE scheduler call (no chained waits)", async () => {
+    const { scheduler, calls } = fakeScheduler();
+    const { service, config } = setup({ scheduler });
+    await service.availability(config, { ...base, preferredTime: "jeudi à 14 h" });
+    assert.equal(calls.openings.length, 1);
+    assert.equal(calls.openings[0]!.until, undefined, "the scheduler applies the booking period");
+    assert.equal(calls.openings[0]!.from.toISOString(), NOW.toISOString());
+  });
+
+  it("spreads the offers over several days and lists every open day", async () => {
+    // Monday to Friday next week, four free times each day.
+    const week: OpenSlot[] = [];
+    for (let day = 26; day <= 30; day += 1) {
+      for (const hour of [13, 14, 17, 19]) {
+        week.push(slot(`2026-10-${day}T${hour}:00:00Z`));
+      }
+    }
+    const { scheduler } = fakeScheduler({
+      openings: async () => ({ ok: true, timezone: TZ, service: { name: "Visite" }, slots: week }),
+    });
+    const { service, config } = setup({ scheduler });
+    const result = await service.availability(config, base);
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    const offerDays = new Set(result.offers.map((o) => o.startAt.slice(0, 10)));
+    assert.equal(offerDays.size, result.offers.length, "one offer per day, not three on Monday");
+    assert.equal(result.days.length, 5, "every open day of the period is returned");
+    assert.deepEqual(
+      result.days.map((d) => d.label),
+      ["lundi 26 octobre", "mardi 27 octobre", "mercredi 28 octobre", "jeudi 29 octobre", "vendredi 30 octobre"],
+    );
+    assert.equal(result.days[0]!.first, "9 h");
+    assert.equal(result.days[0]!.last, "15 h");
+    assert.equal(result.days[0]!.count, 4);
+  });
+
+  it("keeps a wished day's times on that day", async () => {
+    const { scheduler } = fakeScheduler();
+    const { service, config } = setup({ scheduler });
+    const result = await service.availability(config, { ...base, preferredTime: "jeudi" });
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.matchesRequest, true);
+    assert.ok(result.offers.every((o) => o.startAt.startsWith("2026-10-22")));
+  });
+
+  it("answers within its budget when the calendar hangs, instead of letting the agent time out", async () => {
+    const { scheduler } = fakeScheduler({ openings: () => new Promise(() => {}) });
+    const { service, config } = setup({ scheduler });
+    const started = Date.now();
+    assert.deepEqual(await service.availability(config, base), { ok: false, reason: "unavailable" });
+    assert.ok(Date.now() - started < 8_500, "one budget, under the agent's 9 s wait");
   });
 
   it("passes the scheduler's reason through", async () => {
@@ -356,7 +402,12 @@ describe("voice agent — booking", () => {
         const { service, store, config } = setup({ scheduler });
         const result = await service.book(config, { ...base, ...details, startAt: SLOTS[0]!.startAt });
         assert.deepEqual(result, { status: "error", reason: "reserve_failed" });
-        assert.equal((await store.getSessionByCallSid("lk_call-abc123"))?.booking, undefined);
+        // The attempt is kept for the owner's recap, never as a booking.
+        const booking = (await store.getSessionByCallSid("lk_call-abc123"))?.booking;
+        assert.equal(booking?.status, "requested");
+        assert.equal(booking?.fallbackReason, "reserve_failed");
+        assert.equal(booking?.label, "jeudi 22 octobre à 9 h");
+        assert.equal(booking?.appointmentId, undefined);
       }
     } finally {
       console.error = original;
@@ -367,11 +418,33 @@ describe("voice agent — booking", () => {
     const { scheduler } = fakeScheduler({
       reserve: async () => ({ status: "request", reason: "outside_hours" }),
     });
-    const { service, config } = setup({ scheduler });
+    const { service, store, config } = setup({ scheduler });
     assert.deepEqual(
       await service.book(config, { ...base, ...details, startAt: SLOTS[0]!.startAt }),
       { status: "request", reason: "outside_hours" },
     );
+    assert.equal((await store.getSessionByCallSid("lk_call-abc123"))?.booking?.status, "requested");
+  });
+
+  it("a failed attempt never overwrites a booking already made on the call", async () => {
+    let fail = false;
+    const { scheduler } = fakeScheduler({
+      reserve: async (input) =>
+        fail ? { status: "error" } : { status: "confirmed", appointmentId: "apt_1", startAt: input.startAt },
+    });
+    const { service, store, config } = setup({ scheduler });
+    await service.book(config, { ...base, ...details, startAt: SLOTS[0]!.startAt });
+    fail = true;
+    const original = console.error;
+    console.error = () => {};
+    try {
+      await service.book(config, { ...base, ...details, startAt: SLOTS[1]!.startAt });
+    } finally {
+      console.error = original;
+    }
+    const booking = (await store.getSessionByCallSid("lk_call-abc123"))?.booking;
+    assert.equal(booking?.status, "booked");
+    assert.equal(booking?.appointmentId, "apt_1");
   });
 
   it("rejects a time that is not a date and a disabled booking line", async () => {

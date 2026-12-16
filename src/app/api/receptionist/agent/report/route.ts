@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
         transcript: body.transcript,
         transfer: body.transfer,
         emergency: body.emergency,
+        urgency: body.urgency,
         durationSeconds: body.durationSeconds,
         endReason: body.endReason,
       });

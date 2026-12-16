@@ -48,7 +48,8 @@ type Diagnostic = {
     | "activation_check_failed"
     | "inactive_line_answered"
     | "relay_turn_failed"
-    | "relay_fallback";
+    | "relay_fallback"
+    | "livekit_skipped";
   code?: string;
   callSid?: string;
   step?: string;

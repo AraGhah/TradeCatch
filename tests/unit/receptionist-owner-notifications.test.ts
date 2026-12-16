@@ -20,9 +20,14 @@ import {
   dashboardCallUrl,
   formatDuration,
   formatPhone,
+  ownerCallEmail,
 } from "../../src/product/receptionist/owner-call-alert";
 import { createMemoryReceptionistStore } from "../../src/product/receptionist/store";
-import type { ReceptionistConfig } from "../../src/product/receptionist/types";
+import type {
+  CallSession,
+  CallSummary,
+  ReceptionistConfig,
+} from "../../src/product/receptionist/types";
 import {
   createMemorySmsPort,
   SmsDeliveryError,
@@ -215,6 +220,83 @@ describe("owner email after a call", () => {
     return undefined;
   }
 
+  it("states the urgency with the caller's own words, in both languages", async () => {
+    const h = harness();
+    await finishedCall(h, {
+      urgency: { level: "urgent", reason: "I need someone as soon as possible" },
+    });
+    assert.equal(
+      lineValue(h.emails[0]!, "Urgency"),
+      'Urgent — the customer said: "I need someone as soon as possible"',
+    );
+    assert.equal(h.emails[0]!.status?.label, "Urgent follow-up required");
+    assert.match(lineValue(h.emails[0]!, "Next step") ?? "", /^Urgent request: Call back the caller at \(514\) 555-0123/);
+
+    const fr = harness({ config: makeConfig({ defaultLanguage: "fr" }) });
+    await finishedCall(fr, {
+      language: "fr",
+      transcript: [{ speaker: "caller", text: "C'est quand même urgent, ça coule sous l'évier" }],
+    });
+    assert.equal(
+      lineValue(fr.emails[0]!, "Urgence"),
+      "Urgent — le client a dit : « C'est quand même urgent, ça coule sous l'évier »",
+      "an older agent that sends no urgency: the server reads the caller's words",
+    );
+  });
+
+  it("leaves urgency out when nobody said anything about it", async () => {
+    const h = harness();
+    await finishedCall(h);
+    assert.equal(lineValue(h.emails[0]!, "Urgency"), undefined);
+  });
+
+  it("an emergency stays an emergency even if the caller later downplays it", async () => {
+    const h = harness();
+    await finishedCall(h, {
+      emergency: true,
+      urgency: { level: "emergency", reason: "I smell gas in the basement" },
+      transcript: [{ speaker: "caller", text: "it's not urgent anymore" }],
+    });
+    assert.match(lineValue(h.emails[0]!, "Urgency") ?? "", /^Emergency \(danger reported\) — the customer said: "I smell gas/);
+  });
+
+  it("reports the real booking status: booked, or chosen but not booked and why", async () => {
+    const h = harness();
+    await finishedCall(h);
+    assert.equal(lineValue(h.emails[0]!, "Booking status"), "No appointment was booked during the call.");
+
+    const session = { id: "rcs_b", startedAt: NOW.toISOString(), language: "en", slots: {} } as unknown as CallSession;
+    const base = { outcome: "appointment_requested", urgency: "unknown", callerE164: CALLER, nextStep: "x" } as CallSummary;
+    const email = (summary: CallSummary, lang: "en" | "fr" = "en") =>
+      ownerCallEmail(makeConfig({ defaultLanguage: lang }), session, summary, OWNER_EMAIL);
+
+    const booked = email({ ...base, outcome: "appointment_booked", appointment: { status: "booked", label: "Thursday, October 22 at 9 AM" } });
+    assert.equal(lineValue(booked, "Booking status"), "Booked and confirmed in the calendar: Thursday, October 22 at 9 AM.");
+
+    const notBooked = email(
+      { ...base, appointment: { status: "requested", label: "jeudi 22 octobre à 9 h", notBookedReason: "reserve_failed" } },
+      "fr",
+    );
+    assert.equal(
+      lineValue(notBooked, "Statut du rendez-vous"),
+      "Le client a choisi le jeudi 22 octobre à 9 h, mais ce rendez-vous n'est pas réservé (le calendrier n'a pas pu enregistrer la réservation). À confirmer avec le client.",
+    );
+    const unknownReason = email({ ...base, appointment: { status: "requested", notBookedReason: "weird_code" } });
+    assert.equal(
+      lineValue(unknownReason, "Booking status"),
+      "Appointment requested, but not booked yet (it could not be confirmed in the calendar). Confirm it with the customer.",
+    );
+  });
+
+  it("never shows a transfer line, heading or placeholder, in either language", async () => {
+    for (const lang of ["en", "fr"] as const) {
+      const h = harness({ config: makeConfig({ defaultLanguage: lang }) });
+      await finishedCall(h, { transfer: { targetName: "Ligne générale", completed: true } });
+      const flat = JSON.stringify(h.emails[0]);
+      assert.doesNotMatch(flat, /transf|Ligne générale/i, lang);
+    }
+  });
+
   it("shows the city when that is all the caller gave, instead of an empty address", async () => {
     const h = harness();
     await finishedCall(h, {
@@ -251,7 +333,7 @@ describe("owner email after a call", () => {
     });
     const email = h.emails[0]!;
     assert.equal(lineValue(email, "Email"), "john@example.com");
-    assert.equal(lineValue(email, "Preferred appointment time"), "Thursday morning");
+    assert.equal(lineValue(email, "Customer availability"), "Thursday morning");
     assert.equal(
       lineValue(email, "Project details"),
       "Replace the kitchen faucet and check the shut-off valve",
@@ -352,7 +434,10 @@ describe("delivery records", () => {
       transfer: { targetName: "On call", completed: true },
     });
     assert.match(h.memorySms.sent[0]!.body, /\nUrgency: Emergency\n/);
-    assert.match(h.memorySms.sent[0]!.body, /\nStatus: Transferred to a person\n/);
+    // Phone transfer is off: even an old transferred report is not shown as one.
+    assert.match(h.memorySms.sent[0]!.body, /\nStatus: Emergency — call back immediately\n/);
+    assert.doesNotMatch(h.memorySms.sent[0]!.body, /transfer/i);
+    assert.doesNotMatch(JSON.stringify(h.emails[0]), /transf/i);
   });
 
   it("mutes a switched-off channel without invalidating the business or losing the call", async () => {

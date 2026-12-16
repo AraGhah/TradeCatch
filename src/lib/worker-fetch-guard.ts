@@ -9,7 +9,7 @@
  * and 5xx) pass through untouched, and the failure is always logged. It also
  * cannot recover an isolate that Cloudflare kills for exceeding its resource
  * limits (Error 1102); that happens outside the script. See
- * docs/WORKER_MEMORY.md for how that failure is prevented and detected.
+ * docs/operations/cloudflare-worker-memory.md for how that failure is prevented and detected.
  */
 
 const RETRY_AFTER_SECONDS = "5";

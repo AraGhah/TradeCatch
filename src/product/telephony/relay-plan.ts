@@ -39,7 +39,11 @@ export type RelayTurn = {
   tokens: RelayToken[];
   /** Seconds to wait for the caller after the tokens are spoken. */
   listenSeconds: number | null;
-  /** Language to transcribe the caller in next (the menu can switch it). */
+  /**
+   * Language to transcribe the caller in next (the menu can switch it).
+   * "multi" (only on the intro) means the TwiML listens for any language, so
+   * the first decided language must be sent to Twilio to lock it.
+   */
   language?: string;
   end: RelayHandoff | null;
 };
@@ -139,7 +143,7 @@ export function parseRelayTurn(raw: unknown): RelayTurn | null {
         ? (value.end as RelayHandoff)
         : null;
     const language =
-      typeof value.language === "string" && /^[a-z]{2}-[A-Z]{2}$/.test(value.language)
+      typeof value.language === "string" && /^(?:[a-z]{2}-[A-Z]{2}|multi)$/.test(value.language)
         ? value.language
         : undefined;
     return { tokens, listenSeconds, ...(language ? { language } : {}), end };

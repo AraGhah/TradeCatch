@@ -613,7 +613,7 @@ describe("phone booking — a call that books", () => {
     );
     assert.match(
       summary?.nextStep ?? "",
-      /Appointment confirmed: Thursday, October 22 at 9:30 AM\. No callback needed\./,
+      /The appointment is confirmed for Thursday, October 22 at 9:30 AM\. No callback is needed\./,
     );
   });
 
@@ -1068,5 +1068,44 @@ describe("phone booking — records", () => {
     assert.equal(summary.appointment?.status, "requested");
     assert.equal(summary.outcome, "appointment_requested");
     assert.match(summary.headline, /Appointment request/);
+  });
+});
+
+describe("phone scheduler — the whole booking period", () => {
+  it("reads every opening up to the business's own booking horizon, not 48 times in 7 days", async () => {
+    const ctx = setup();
+    const rules = await ctx.scheduling.getRules(ORG);
+    const phone = createPhoneScheduler({
+      scheduling: async () => ctx.scheduling,
+      findOrganizationId: async () => ORG,
+    });
+    const opened = await phone.listOpenings({ config: ctx.config, language: "fr", from: NOW });
+    assert.equal(opened.ok, true);
+    if (!opened.ok) return;
+    assert.ok(opened.slots.length > 48, `more than the old 48-slot cap (${opened.slots.length})`);
+    const last = Date.parse(opened.slots.at(-1)!.startAt);
+    const horizonDays = Math.min(rules.maxAdvanceDays, 31);
+    assert.ok(last > NOW.getTime() + 7 * 86_400_000, "beyond the old 7-day window");
+    assert.ok(last <= NOW.getTime() + horizonDays * 86_400_000, "never past the booking period");
+  });
+
+  it("spreadDays offers one opening per day; without it the old spacing is kept", () => {
+    const slots = [
+      { startAt: "2026-10-22T13:00:00Z", endAt: "2026-10-22T14:00:00Z" },
+      { startAt: "2026-10-22T15:00:00Z", endAt: "2026-10-22T16:00:00Z" },
+      { startAt: "2026-10-22T17:00:00Z", endAt: "2026-10-22T18:00:00Z" },
+      { startAt: "2026-10-23T13:00:00Z", endAt: "2026-10-23T14:00:00Z" },
+      { startAt: "2026-10-26T13:00:00Z", endAt: "2026-10-26T14:00:00Z" },
+    ];
+    const spread = pickOffers(slots, {}, "America/Toronto", { spreadDays: true }).picks;
+    assert.deepEqual(
+      spread.map((s) => s.startAt.slice(0, 10)),
+      ["2026-10-22", "2026-10-23", "2026-10-26"],
+    );
+    const old = pickOffers(slots, {}, "America/Toronto").picks;
+    assert.deepEqual(
+      old.map((s) => s.startAt.slice(0, 10)),
+      ["2026-10-22", "2026-10-22", "2026-10-22"],
+    );
   });
 });

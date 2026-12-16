@@ -1,4 +1,4 @@
-import { decryptSecret, encryptSecret, signState, verifyState } from "./crypto";
+import { decryptSecret, encryptSecret, signState, verifyState } from "@/lib/server/secret-crypto";
 import {
   clientCredentials,
   createGoogleClient,

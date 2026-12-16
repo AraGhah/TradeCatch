@@ -29,6 +29,7 @@ import {
   languageMenuPrompts,
   openingQuestion,
   phrase,
+  spokenLanguageOpening,
 } from "./prompts";
 import { liveTransfersAllowedNow } from "./transfer-policy";
 import type {
@@ -244,6 +245,7 @@ export function voiceAgentContext(input: {
   if (input.bookingEnabled) {
     lines.push(
       "* To book: call check_availability, read out ONLY the times it returns, then call book_appointment with the time the caller chose. Say the appointment is booked ONLY when book_appointment returns status confirmed.",
+      "* Once the caller has chosen a time, finish the booking on this call: when book_appointment answers that something is still needed, get that one thing and call it again.",
       "* If book_appointment says the time was taken, offer the alternatives it returns. If booking fails or is unavailable, say so honestly and offer to pass the request to the team, who will confirm a time.",
       "* Never invent or guess an opening. If there are none, offer a callback.",
       "* Existing appointments (when is it, move it, cancel it, where is the technician): call find_appointment with the name it is under. It only finds appointments booked under the number the caller is calling from; never reveal anything it did not return. To move one: check_availability with existing_appointment, then move_appointment. To cancel: repeat which one, get a clear yes, then cancel_appointment. Say moved or canceled ONLY when the tool says MOVED or CANCELED.",
@@ -300,7 +302,7 @@ export function voiceAgentContext(input: {
       : input.bookingEnabled
         ? "4. The appointment. Always offer one, even if they did not ask: ask which day and time of day suit them, then follow the booking steps above."
         : "4. The appointment. Always ask, even if they did not mention one: which day and time of day suit them, saved as preferred_time. Say the team will call to confirm the time; never say it is booked.",
-    "5. Before booking (or before saying goodbye), sum up once, in one or two natural sentences: the name, the address, the problem and the time, and ask if that is right. Save any correction (only the part that changed), then book or say goodbye. Do not confirm the same detail twice.",
+    "5. Before booking (or before saying goodbye), sum up once, in one or two natural sentences: the name, the problem and the time (the address only if the caller has not confirmed it already), and ask if that is right. Save any correction (only the part that changed), then book or say goodbye. Do not confirm the same detail twice.",
     "An emergency skips the name and the appointment: safety first, then the address and a callback number. A wrong number or a transfer needs none of this.",
     "",
     "# AFTER YOU ANSWER A QUESTION (overrides any shorter checklist above)",
@@ -365,21 +367,7 @@ function languageSelectFor(
     },
     afterChoice: { fr: forLanguage("fr"), en: forLanguage("en") },
     detection: {
-      opening: bilingual
-        ? [
-            {
-              text: phrase("bilingualWelcome", "fr", {
-                name: receptionistNameOrDefault(config.receptionistName),
-                business: config.businessName,
-              }),
-              lang: "fr",
-            },
-            { text: phrase("bilingualQuestion", "en"), lang: "en" },
-          ]
-        : [
-            { text: greetingStatement(config, start), lang: start },
-            { text: openingQuestion(config, start), lang: start },
-          ],
+      opening: spokenLanguageOpening(config, start),
       ask: bilingual
         ? [
             { text: phrase("askLanguageFr", "fr"), lang: "fr" },
@@ -446,7 +434,7 @@ export function buildAgentConfig(
     },
     languageSelect: languageSelectFor(config, afterHours),
     silence: {
-      checkInSeconds: 8,
+      checkInSeconds: 15,
       maxCheckIns: 1,
       checkIn: {
         fr: phrase("stillThere", "fr"),

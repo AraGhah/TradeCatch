@@ -1,0 +1,35 @@
+{
+	"nodes":[
+		{"id":"fd877085f11eb44b","type":"file","file":"Project Review/Components/Web pages.md","x":0,"y":0,"width":410,"height":310},
+		{"id":"7b861d6e851a9e53","type":"file","file":"Project Review/Components/UI components.md","x":0,"y":440,"width":410,"height":310},
+		{"id":"50a8169ff4bac706","type":"file","file":"Project Review/Components/API - app.md","x":550,"y":0,"width":410,"height":310},
+		{"id":"a424d33829713915","type":"file","file":"Project Review/Components/API - twilio.md","x":550,"y":440,"width":410,"height":310},
+		{"id":"95670fe1ae97ee2c","type":"file","file":"Project Review/Components/API - webhooks.md","x":550,"y":880,"width":410,"height":310},
+		{"id":"89b0f5c85ed8ada0","type":"file","file":"Project Review/Components/Product - saas.md","x":1100,"y":0,"width":410,"height":310},
+		{"id":"cb035f0f63928b99","type":"file","file":"Project Review/Components/Product - missed-call.md","x":1100,"y":440,"width":410,"height":310},
+		{"id":"9c8d87f995629198","type":"file","file":"Project Review/Components/Product - telephony.md","x":1650,"y":880,"width":410,"height":310},
+		{"id":"8084e719ad88b301","type":"file","file":"Project Review/Components/Product - scheduling.md","x":1650,"y":440,"width":410,"height":310},
+		{"id":"2c8a6a2368df8126","type":"file","file":"Project Review/Components/Shared libraries.md","x":1650,"y":0,"width":410,"height":310},
+		{"id":"aafa474de53a3d87","type":"file","file":"Project Review/Components/Worker.md","x":2200,"y":0,"width":410,"height":310},
+		{"id":"836a13210b2cf197","type":"file","file":"Project Review/Components/Product - receptionist.md","x":1100,"y":880,"width":410,"height":310}
+	],
+	"edges":[
+		{"id":"86e2cac202e12363","fromNode":"50a8169ff4bac706","fromSide":"bottom","toNode":"cb035f0f63928b99","toSide":"top","label":"8 source imports"},
+		{"id":"8d2e49212659994b","fromNode":"50a8169ff4bac706","fromSide":"right","toNode":"89b0f5c85ed8ada0","toSide":"left","label":"46 source imports"},
+		{"id":"28c2f13a6ace416b","fromNode":"a424d33829713915","fromSide":"right","toNode":"cb035f0f63928b99","toSide":"left","label":"11 source imports"},
+		{"id":"15af24db24cdb3f7","fromNode":"a424d33829713915","fromSide":"bottom","toNode":"836a13210b2cf197","toSide":"top","label":"5 source imports"},
+		{"id":"b786d77b47b32358","fromNode":"95670fe1ae97ee2c","fromSide":"right","toNode":"836a13210b2cf197","toSide":"left","label":"4 source imports"},
+		{"id":"c56292d88bd1d1ec","fromNode":"95670fe1ae97ee2c","fromSide":"right","toNode":"9c8d87f995629198","toSide":"left","label":"2 source imports"},
+		{"id":"322d1b5d0f2513a8","fromNode":"836a13210b2cf197","fromSide":"top","toNode":"cb035f0f63928b99","toSide":"bottom","label":"34 source imports"},
+		{"id":"ef73db3ec3c0daca","fromNode":"836a13210b2cf197","fromSide":"top","toNode":"8084e719ad88b301","toSide":"bottom","label":"6 source imports"},
+		{"id":"946bc41cb30742dd","fromNode":"89b0f5c85ed8ada0","fromSide":"right","toNode":"2c8a6a2368df8126","toSide":"left","label":"24 source imports"},
+		{"id":"17e072d07f94afaa","fromNode":"9c8d87f995629198","fromSide":"left","toNode":"836a13210b2cf197","toSide":"right","label":"35 source imports"},
+		{"id":"471697200288b0cc","fromNode":"7b861d6e851a9e53","fromSide":"right","toNode":"2c8a6a2368df8126","toSide":"left","label":"212 source imports"},
+		{"id":"cbb9a0c7deeb55e7","fromNode":"fd877085f11eb44b","fromSide":"bottom","toNode":"836a13210b2cf197","toSide":"top","label":"21 source imports"},
+		{"id":"fe4da9a594e62426","fromNode":"fd877085f11eb44b","fromSide":"right","toNode":"89b0f5c85ed8ada0","toSide":"left","label":"89 source imports"},
+		{"id":"52d3c9621a0661de","fromNode":"fd877085f11eb44b","fromSide":"right","toNode":"8084e719ad88b301","toSide":"left","label":"7 source imports"},
+		{"id":"844cbd44a4f8577a","fromNode":"fd877085f11eb44b","fromSide":"bottom","toNode":"7b861d6e851a9e53","toSide":"top","label":"211 source imports"},
+		{"id":"4f2e4ec938b0fd42","fromNode":"aafa474de53a3d87","fromSide":"bottom","toNode":"9c8d87f995629198","toSide":"top","label":"1 source imports"},
+		{"id":"f2682c0540918f4f","fromNode":"aafa474de53a3d87","fromSide":"left","toNode":"2c8a6a2368df8126","toSide":"right","label":"4 source imports"}
+	]
+}

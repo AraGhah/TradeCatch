@@ -7,6 +7,7 @@ import { databaseFailureCode, getPgPool } from "@/lib/postgres-pool";
 import type { AlertPayload } from "./alerts";
 import { collectSignals, createWebsiteCheck, probeDatabase } from "./collectors";
 import { createAdminAlertNotifier } from "./notify";
+import { registeredOutageLedger } from "./outage-ledger";
 import { createPostgresReliabilityStore } from "./postgres-store";
 import { createReliabilityService, type Probe } from "./service";
 import { createMemoryReliabilityStore, type ReliabilityStore } from "./store";
@@ -303,6 +304,9 @@ export async function runMonitorOnce() {
     now,
     siteUrl,
     simulated: environmentName() !== "production",
+    // Registered by worker.ts from the MONITOR_OUTAGES Durable Object binding;
+    // undefined under Node (dev, tests), where the heartbeat gap still applies.
+    outageLedger: registeredOutageLedger(),
   });
 }
 

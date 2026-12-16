@@ -19,8 +19,55 @@ import type {
   SystemAlert,
 } from "./types";
 
+/**
+ * One claimed outbox event, turned into its notification. `event.updatedAt` is
+ * the claim stamp claimOutbox returned: it identifies this worker's lease.
+ */
+export type ApplyOutboxInput = {
+  event: OutboxEvent;
+  /** Stored when the event matches no notification and joins no group. */
+  create: ContractorNotification;
+  /** Only notifications created at or after this instant are grouped into. */
+  groupSinceIso: string;
+  /** The group notification with this event folded in. */
+  merge(group: ContractorNotification): ContractorNotification;
+  nowIso: string;
+};
+
+/**
+ * - created: `create` was stored; the caller fans it out, then completes the event.
+ * - existing: a notification with the event's key already exists (an earlier run
+ *   stored it and stopped before completing); fan it out again, then complete.
+ * - grouped: folded into a recent notification; the event is already completed.
+ * - stale: the lease is no longer this worker's (it expired and another run
+ *   reclaimed the event, or the event was completed); nothing was changed.
+ */
+export type ApplyOutboxResult =
+  | { outcome: "created" | "existing" | "grouped"; notification: ContractorNotification }
+  | { outcome: "stale"; notification: null };
+
 export type NotificationStore = {
   insertOutbox(row: OutboxEvent): Promise<OutboxEvent | null>;
+  /**
+   * Deduplicates and stores a claimed event's notification as one transaction:
+   * the lease check, the lookup by idempotency key, the group lookup and
+   * update, the insert, and (for a grouped event) the event's completion.
+   *
+   * These were separate writes. Two workers holding one event (an expired
+   * lease), or two events with the same consolidate key, could each create a
+   * notification or append to the group, a retry after a crash could append
+   * the same event to its group twice, and two concurrent appends lost one.
+   */
+  applyOutboxEvent(input: ApplyOutboxInput): Promise<ApplyOutboxResult>;
+  /**
+   * Rewrites a notification's title and message only if nothing changed it
+   * since `expectedUpdatedAt` (a group append in between wins). Never touches
+   * its grouped content. False when the row moved on.
+   */
+  updateNotificationText(
+    row: ContractorNotification,
+    expectedUpdatedAt: string,
+  ): Promise<boolean>;
   claimOutbox(
     limit: number,
     nowIso: string,
@@ -162,6 +209,57 @@ export function createMemoryNotificationStore(): NotificationStore {
     },
     async saveOutbox(row) {
       outbox.set(row.id, structuredClone(row));
+    },
+    // No await inside: in one process this runs to completion, as the
+    // PostgreSQL transaction does.
+    async applyOutboxEvent({ event, create, groupSinceIso, merge, nowIso }) {
+      const held = outbox.get(event.id);
+      if (
+        !held ||
+        held.status !== "processing" ||
+        held.updatedAt !== event.updatedAt
+      )
+        return { outcome: "stale", notification: null };
+      const existing = [...notes.values()].find(
+        (row) =>
+          row.organizationId === event.organizationId &&
+          row.idempotencyKey === event.idempotencyKey,
+      );
+      if (existing)
+        return { outcome: "existing", notification: structuredClone(existing) };
+      const key = event.payload.consolidateKey;
+      const group = key
+        ? [...notes.values()]
+            .filter(
+              (row) =>
+                row.organizationId === event.organizationId &&
+                row.consolidateKey === key &&
+                row.createdAt >= groupSinceIso,
+            )
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+        : undefined;
+      if (group) {
+        const merged = structuredClone(merge(structuredClone(group)));
+        notes.set(group.id, merged);
+        held.status = "done";
+        held.updatedAt = nowIso;
+        return { outcome: "grouped", notification: structuredClone(merged) };
+      }
+      notes.set(create.id, structuredClone(create));
+      return { outcome: "created", notification: structuredClone(create) };
+    },
+    async updateNotificationText(row, expectedUpdatedAt) {
+      const current = notes.get(row.id);
+      if (
+        !current ||
+        current.organizationId !== row.organizationId ||
+        current.updatedAt !== expectedUpdatedAt
+      )
+        return false;
+      current.title = row.title;
+      current.message = row.message;
+      current.updatedAt = row.updatedAt;
+      return true;
     },
     async findNotificationByKey(organizationId, key) {
       const row = [...notes.values()].find(

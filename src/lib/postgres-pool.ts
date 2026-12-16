@@ -43,8 +43,72 @@ const UNCODED_FAILURES: [RegExp, string][] = [
   [/^timeout exceeded when trying to connect$/, "CONNECT_TIMEOUT"],
   [/^Connection terminated unexpectedly$/, "CONNECTION_CLOSED"],
   [/^Connection terminated$/, "CONNECTION_CLOSED"],
-  [/^(?:database check timed out|timeout)$/, "QUERY_TIMEOUT"],
+  [
+    /^(?:database check timed out|timeout|Query read timeout)$/,
+    "QUERY_TIMEOUT",
+  ],
 ];
+
+/**
+ * What kind of failure a code from databaseFailureCode is. Each kind needs a
+ * different response: a network path or timeout (connectivity), a refused
+ * login (authentication), no free connections or resources (overload), the
+ * provider pausing, restarting or failing internally (provider), or a missing
+ * setting on this Worker (configuration).
+ */
+export type DatabaseFailureClass =
+  | "connectivity"
+  | "authentication"
+  | "overload"
+  | "provider"
+  | "configuration"
+  | "unknown";
+
+export function classifyDatabaseFailure(
+  code: string | undefined,
+): DatabaseFailureClass {
+  const c = code ?? "UNKNOWN";
+  if (c === "28P01" || c === "28000") return "authentication";
+  if (c === "NOT_CONFIGURED" || c === "3D000") return "configuration";
+  if (["53300", "53400", "53200", "53100", "57014"].includes(c))
+    return "overload";
+  if (c.startsWith("57P") || c === "XX000" || c === "25006" || c === "08P01")
+    return "provider";
+  if (
+    c.startsWith("08") ||
+    [
+      "CONNECT_TIMEOUT",
+      "QUERY_TIMEOUT",
+      "CONNECTION_CLOSED",
+      ...SAFE_NETWORK_CODES,
+    ].includes(c)
+  )
+    return "connectivity";
+  return "unknown";
+}
+
+/**
+ * Bounds that every pool gets unless it sets its own. `pg` waits forever by
+ * default, for a connection and for a query's answer. On 2026-12-07 the
+ * network path from one Cloudflare location to the database stalled: a
+ * scheduled run then waited about 260 seconds on sockets that never answered,
+ * and in 10 of 11 such runs the monitor hung before it could alert. These
+ * limits make a stalled socket fail with CONNECT_TIMEOUT or QUERY_TIMEOUT, so
+ * the caller's own error handling and retries run instead. The query limit sits
+ * well above any normal application query and below the database's own
+ * statement_timeout (120 s), so a slow but healthy query is not cut short.
+ */
+export const DEFAULT_CONNECT_TIMEOUT_MS = 8_000;
+export const DEFAULT_QUERY_TIMEOUT_MS = 30_000;
+
+export function withPoolDefaults(options: PoolConfig): PoolConfig {
+  return {
+    ...options,
+    connectionTimeoutMillis:
+      options.connectionTimeoutMillis || DEFAULT_CONNECT_TIMEOUT_MS,
+    query_timeout: options.query_timeout || DEFAULT_QUERY_TIMEOUT_MS,
+  };
+}
 
 /**
  * Why a database operation failed, as a short code that is safe to log and to
@@ -67,7 +131,7 @@ export function databaseFailureCode(error: unknown): string {
 }
 
 function managedPool(options: PoolConfig): Pool {
-  const pool = new Pool(options);
+  const pool = new Pool(withPoolDefaults(options));
   // pg forwards disconnected idle-client errors to the pool, after removing
   // that client. Without a listener EventEmitter throws outside query catches,
   // which can surface as an unhandled CloudflareSocket rejection. Do not retry
@@ -198,7 +262,7 @@ export function getPgPool(connectionString: string): Pool {
       connectionString,
       max: 5,
       idleTimeoutMillis: 20_000,
-      connectionTimeoutMillis: 8_000,
+      connectionTimeoutMillis: DEFAULT_CONNECT_TIMEOUT_MS,
     });
   }
   return sharedPool;

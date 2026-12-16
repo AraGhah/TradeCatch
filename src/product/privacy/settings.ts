@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * A business's privacy choices. Each one changes what TradeCatch actually does
- * (see docs/privacy-settings.md for where each is enforced); a setting that
+ * (see docs/product/privacy-settings.md for where each is enforced); a setting that
  * would change nothing is not offered.
  */
 export const RETENTION_OPTIONS = [30, 90, 180] as const;

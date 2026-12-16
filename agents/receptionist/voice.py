@@ -202,6 +202,36 @@ def delivery_settings(env: Mapping[str, str]) -> dict[str, float] | None:
     return chosen
 
 
+# The backup voice (the realtime voice died, or a cloned voice failed to synthesize)
+# had no voice set, so LiveKit Inference spoke with the model's default voice: a
+# receptionist called Sophie could come back with another speaker's voice mid-call.
+# It now has the persona's sex, like the realtime voice (tuning.persona_voice_settings).
+# Both ids are Cartesia voices listed in LiveKit's Cartesia TTS page; sonic-3 speaks
+# French and English, and the call's language is pinned once it is known. Which one
+# sounds closest to Sophie is for a person to judge on a call: AGENT_FALLBACK_VOICE_FEMALE
+# / _MALE override them, and a voice in AGENT_FALLBACK_TTS ("provider/model:voice") wins.
+CARTESIA_VOICE_FEMALE = "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc"  # "Jacqueline"
+CARTESIA_VOICE_MALE = "a167e0f3-df7e-4d52-a9c3-f949145efdab"  # "Blake"
+_VOICE_PART = re.compile(r"^[A-Za-z0-9._-]{4,64}$")
+
+
+def backup_tts(env: Mapping[str, str], name: str | None) -> str:
+    """The backup voice descriptor, always with a voice: the persona's sex, female when
+    the name says nothing (the realtime default, "marin", is female too)."""
+    descriptor = _descriptor(env, "AGENT_FALLBACK_TTS", DEFAULT_FALLBACK_TTS)
+    if ":" in descriptor:
+        return descriptor  # the operator chose the voice
+    gender = None if _flag_off(env, "AGENT_VOICE_MATCH_NAME") else name_gender(name)
+    gender = gender or "female"
+    own = (env.get(f"AGENT_FALLBACK_VOICE_{gender.upper()}") or "").strip()
+    if _VOICE_PART.fullmatch(own):
+        return f"{descriptor}:{own}"
+    if descriptor.startswith("cartesia/"):
+        default = CARTESIA_VOICE_MALE if gender == "male" else CARTESIA_VOICE_FEMALE
+        return f"{descriptor}:{default}"
+    return descriptor  # another provider: its voice ids are unknown here
+
+
 def cascade_settings(env: Mapping[str, str]) -> CascadeSettings:
     return CascadeSettings(
         stt=_descriptor(env, "AGENT_CUSTOM_VOICE_STT", DEFAULT_STT),

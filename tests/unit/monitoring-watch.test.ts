@@ -31,6 +31,8 @@ const START = Date.parse("2026-11-20T15:00:00.000Z");
 type World = {
   down: Set<string>;
   database: "ok" | "down" | "slow";
+  /** Time the database check spent getting its connection (reported apart). */
+  connectMs?: number;
   storeDown: boolean;
   /** What every store call rejects with while storeDown (default: an uncoded error quoting a URL). */
   storeError?: Error;
@@ -123,7 +125,13 @@ function harness(
                   durationMs: T.database.probeTimeoutMs,
                   failureCode: world.probeCode,
                 }
-              : { ok: true, readOk: true, writeOk: true, durationMs: world.database === "slow" ? T.database.slowMs + 400 : 15 },
+              : {
+                  ok: true,
+                  readOk: true,
+                  writeOk: true,
+                  durationMs: world.database === "slow" ? T.database.slowMs + 400 : 15,
+                  connectMs: world.connectMs,
+                },
       collectSignals: opts.noSignals ? undefined : async () => {
         if (world.collectThrows) throw new Error("query exploded");
         return { signals: world.signals, degraded: world.degraded };
@@ -135,6 +143,8 @@ function harness(
               emergency.push(payload);
             },
       databaseUnconfigured: opts.databaseUnconfigured,
+      // Storage retries back off between attempts; no real waiting in tests.
+      sleep: async () => {},
     });
   async function tick(minutes = 1): Promise<MonitorRun> {
     clock += minutes * MIN;
@@ -475,6 +485,34 @@ describe("MON-09 database unavailable", () => {
     assert.equal(incident.fingerprint, "database:slow");
     assert.equal(incident.priority, "warning");
     assert.equal(h.emergency.length, 0);
+  });
+
+  it("slow connections to a fast database raise nothing, and are reported apart (inc_c2e68848)", async () => {
+    const h = harness();
+    h.world.connectMs = 1_700;
+    let last: MonitorRun | undefined;
+    for (let i = 0; i < T.database.slowConsecutive + 2; i += 1) last = await h.tick();
+    assert.equal((await h.incidents()).length, 0);
+    assert.equal(last?.checks.database, "ok");
+    assert.deepEqual(last?.databaseTiming, { responseMs: 15, connectMs: 1_700 });
+    assert.equal(h.sent.length, 0);
+  });
+
+  it("a slow-database incident still opens, emails, and resolves once the database answers quickly again", async () => {
+    const h = harness();
+    h.world.database = "slow";
+    for (let i = 0; i < T.database.slowConsecutive; i += 1) await h.tick();
+    const [opened] = await h.incidents();
+    assert.equal(opened.fingerprint, "database:slow");
+    assert.equal(h.sent.length, 1, "the warning is emailed once");
+    assert.match(h.sent[0].subject, /WARNING/);
+    h.world.database = "ok";
+    h.world.connectMs = 1_700;
+    for (let i = 0; i < 8; i += 1) await h.tick();
+    const [after] = await h.incidents();
+    assert.equal(incidentState(after.status), "resolved");
+    // Unchanged policy: only critical and high incidents send a recovery email.
+    assert.equal(h.sent.length, 1);
   });
 });
 

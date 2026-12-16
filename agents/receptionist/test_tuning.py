@@ -1,6 +1,7 @@
 import unittest
 
 from routing import call_id_from_room, caller_number
+from delivery import BACKEND_INSTRUCTIONS
 from tuning import (
     DEFAULT_HANG_UP_TAIL,
     PHONE_LINE_INTERRUPTION,
@@ -105,7 +106,17 @@ class TurnHandlingTests(unittest.TestCase):
 
 
 class DelegationOptionsTests(unittest.TestCase):
-    QUICK = {"responses_options": {"reasoning": {"effort": "low"}, "text": {"verbosity": "low"}}}
+    QUICK = {
+        "responses_options": {
+            "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low"},
+            "instructions": BACKEND_INSTRUCTIONS,
+        }
+    }
+
+    def test_the_backend_instructions_can_be_switched_off(self):
+        options = delegation_options({"AGENT_DELEGATION_INSTRUCTIONS": "off"})
+        self.assertNotIn("instructions", options["responses_options"])
 
     def test_nothing_set_asks_the_backend_for_quick_answers(self):
         self.assertEqual(delegation_options({}), self.QUICK)
@@ -114,7 +125,13 @@ class DelegationOptionsTests(unittest.TestCase):
         env = {"AGENT_DELEGATION_REASONING": " MINIMAL ", "AGENT_DELEGATION_VERBOSITY": "Medium"}
         self.assertEqual(
             delegation_options(env),
-            {"responses_options": {"reasoning": {"effort": "minimal"}, "text": {"verbosity": "medium"}}},
+            {
+                "responses_options": {
+                    "reasoning": {"effort": "minimal"},
+                    "text": {"verbosity": "medium"},
+                    "instructions": BACKEND_INSTRUCTIONS,
+                }
+            },
         )
 
     def test_unknown_values_fall_back_to_the_quick_defaults_so_tools_keep_working(self):
@@ -124,15 +141,19 @@ class DelegationOptionsTests(unittest.TestCase):
     def test_default_gives_one_setting_back_to_the_service(self):
         self.assertEqual(
             delegation_options({"AGENT_DELEGATION_REASONING": "default"}),
-            {"responses_options": {"text": {"verbosity": "low"}}},
+            {"responses_options": {"text": {"verbosity": "low"}, "instructions": BACKEND_INSTRUCTIONS}},
         )
         self.assertEqual(
             delegation_options({"AGENT_DELEGATION_VERBOSITY": " Default "}),
-            {"responses_options": {"reasoning": {"effort": "low"}}},
+            {"responses_options": {"reasoning": {"effort": "low"}, "instructions": BACKEND_INSTRUCTIONS}},
         )
 
     def test_default_for_both_sends_nothing(self):
-        env = {"AGENT_DELEGATION_REASONING": "default", "AGENT_DELEGATION_VERBOSITY": "default"}
+        env = {
+            "AGENT_DELEGATION_REASONING": "default",
+            "AGENT_DELEGATION_VERBOSITY": "default",
+            "AGENT_DELEGATION_INSTRUCTIONS": "off",
+        }
         self.assertEqual(delegation_options(env), {})
 
 

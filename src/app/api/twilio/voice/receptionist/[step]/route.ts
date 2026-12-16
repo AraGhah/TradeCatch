@@ -10,16 +10,21 @@ import {
 } from "@/product/receptionist/diagnostics";
 import { getReceptionistRuntime } from "@/product/receptionist/runtime";
 import { recordCallStatus } from "@/product/receptionist/status-recorder";
-import type { VoicePlan } from "@/product/receptionist/types";
+import type {
+  CallSession,
+  ReceptionistConfig,
+  VoicePlan,
+} from "@/product/receptionist/types";
 import {
   renderTwiml,
   type TwimlCallbackUrl,
 } from "@/product/receptionist/voice";
 import {
-  relayModeFromEnv,
+  relayAnswers,
+  relayDetectsLanguage,
   relayVoicesFromEnv,
   renderConversationRelayTwiml,
-  usesConversationRelay,
+  type RelayLeg,
 } from "@/product/telephony/conversation-relay";
 import { planToRelay } from "@/product/telephony/relay-plan";
 import { callEventId } from "@/product/telephony/call-events";
@@ -74,6 +79,53 @@ async function parseForm(
   } catch {
     return {};
   }
+}
+
+/**
+ * ConversationRelay (streaming ElevenLabs voice, the caller can interrupt)
+ * for an AI plan, when the relay answers this leg; null keeps <Gather>. The
+ * opening prompts travel with the TwiML so the socket speaks them, each in
+ * its language's voice. If the relay breaks, relay-ended carries the call on
+ * in the classic voice.
+ */
+function relayTwimlFor(
+  request: NextRequest,
+  plan: VoicePlan,
+  session: CallSession | null,
+  config: ReceptionistConfig | null,
+  leg: RelayLeg,
+): NextResponse | null {
+  if (
+    !config ||
+    !plan.sessionId ||
+    !plan.verbs.some((v) => v.verb === "gather") ||
+    !relayAnswers(config, leg)
+  ) {
+    return null;
+  }
+  const base = (
+    process.env.MISSED_CALL_PUBLIC_WEBHOOK_BASE?.trim() ||
+    request.nextUrl.origin
+  ).replace(/\/$/, "");
+  const wsUrl = `${base.replace(/^http/, "ws")}/api/voice/socket?session=${encodeURIComponent(plan.sessionId)}`;
+  const lang = session?.language || config.defaultLanguage;
+  // Listening for any language only while the engine is still deciding it.
+  const detectLanguage =
+    relayDetectsLanguage() &&
+    session?.flags?.autoLanguage === true &&
+    session.step === "language";
+  const intro = planToRelay(plan);
+  return xml(
+    renderConversationRelayTwiml({
+      websocketUrl: wsUrl,
+      language: lang,
+      actionUrl: `${base}/api/webhooks/twilio/relay-ended`,
+      sessionId: plan.sessionId,
+      intro: detectLanguage ? { ...intro, language: "multi" } : intro,
+      voices: relayVoicesFromEnv(),
+      detectLanguage,
+    }),
+  );
 }
 
 function callbackUrlFor(request: NextRequest): TwimlCallbackUrl {
@@ -288,32 +340,16 @@ async function handlePost(
           });
         }
 
-        // ConversationRelay (ElevenLabs voices) when enabled for this business
-        // and the plan is AI (not dial). The opening prompts travel with the
-        // TwiML so the socket speaks them, each in its language's voice.
-        if (
-          config &&
-          usesConversationRelay(config.voiceEngine, relayModeFromEnv()) &&
-          plan.sessionId &&
-          plan.verbs.some((v) => v.verb === "gather")
-        ) {
-          const base = (
-            process.env.MISSED_CALL_PUBLIC_WEBHOOK_BASE?.trim() ||
-            request.nextUrl.origin
-          ).replace(/\/$/, "");
-          const wsUrl = `${base.replace(/^http/, "ws")}/api/voice/socket?session=${encodeURIComponent(plan.sessionId)}`;
-          const lang = session?.language || config.defaultLanguage;
-          return xml(
-            renderConversationRelayTwiml({
-              websocketUrl: wsUrl,
-              language: lang,
-              actionUrl: `${base}/api/webhooks/twilio/relay-ended`,
-              sessionId: plan.sessionId,
-              intro: planToRelay(plan),
-              voices: relayVoicesFromEnv(),
-            }),
-          );
-        }
+        // A LiveKit business answered here (hand-off not configured) is on
+        // its backup; a hand-off plan has no <Gather>, so it is unaffected.
+        const relay = relayTwimlFor(
+          request,
+          plan,
+          session,
+          config,
+          config?.voiceEngine === "livekit" ? "backup" : "first",
+        );
+        if (relay) return relay;
 
         return render(plan);
       }
@@ -351,6 +387,21 @@ async function handlePost(
             plan,
           ),
         );
+        // The LiveKit agent did not take the call: the backup answers in the
+        // streaming voice when the relay is on, else in the classic one.
+        if (plan.sessionId && plan.verbs.some((v) => v.verb === "gather")) {
+          const session = await store.getSession(plan.sessionId);
+          if (session?.routing?.handoff?.status === "failed") {
+            const relay = relayTwimlFor(
+              request,
+              plan,
+              session,
+              engine.resolveConfig(session.toE164),
+              "backup",
+            );
+            if (relay) return relay;
+          }
+        }
         return render(plan);
       }
 

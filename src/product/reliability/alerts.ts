@@ -1,3 +1,4 @@
+import { classifyDatabaseFailure, type DatabaseFailureClass } from "@/lib/postgres-pool";
 import type { ReliabilityStore } from "./store";
 import type { MonitorThresholds } from "./thresholds";
 import { assertAlertSafe, sanitizeAlertText, UnsafeAlertPayloadError } from "./sanitize";
@@ -192,6 +193,24 @@ export function describeDatabaseFailure(code: string | undefined): string {
   return "No error code was available. Check the Worker logs for tradecatch.monitoring.stage_failed.";
 }
 
+/** The failure class in words, for the "Failure type" line of an alert. */
+export function describeFailureClass(kind: DatabaseFailureClass): string {
+  switch (kind) {
+    case "connectivity":
+      return "Connectivity: the database could not be reached or did not answer in time";
+    case "authentication":
+      return "Authentication: the database refused the login";
+    case "overload":
+      return "Overload: the database or its pooler ran out of connections or resources";
+    case "provider":
+      return "Provider: the database host reported a pause, restart or internal error";
+    case "configuration":
+      return "Configuration: this Worker is missing a database setting";
+    default:
+      return "Unknown";
+  }
+}
+
 /**
  * The alert for a database that cannot store anything, so there is no incident
  * row and no outbox to carry it. It is sent straight away, once per window (the
@@ -207,6 +226,12 @@ export function composeDatabaseOutageNotice(ctx: {
   failureCode?: string;
   /** The monitor's own database check, when it ran. */
   check?: { readOk: boolean; writeOk: boolean };
+  /**
+   * The Cloudflare location the checks went out from. Scheduled runs land in
+   * locations worldwide; on 2026-12-07 every failure came from one of them
+   * (SIN) while the others reached the database normally.
+   */
+  checkedFrom?: string;
 }): AlertPayload {
   const window = Math.floor(ctx.now.getTime() / ctx.windowMs);
   const base = ctx.siteUrl?.replace(/\/+$/, "");
@@ -222,6 +247,7 @@ export function composeDatabaseOutageNotice(ctx: {
         "The monitor could not use the database, so this alert could not be stored as an incident. The incident is recorded automatically, with its start time, once the database is back, and a resolution email follows.",
     },
     { label: "Failure code", value: code },
+    { label: "Failure type", value: describeFailureClass(classifyDatabaseFailure(code)) },
     { label: "Likely cause", value: describeDatabaseFailure(code) },
   ];
   if (ctx.check)
@@ -229,6 +255,8 @@ export function composeDatabaseOutageNotice(ctx: {
       label: "Database check",
       value: `read ${ctx.check.readOk ? "ok" : "failed"}, write ${ctx.check.writeOk ? "ok" : "failed"}`,
     });
+  if (ctx.checkedFrom && /^[A-Z]{3}$/.test(ctx.checkedFrom))
+    lines.push({ label: "Checked from", value: `Cloudflare ${ctx.checkedFrom}` });
   lines.push(
     { label: "Business", value: "Platform-wide" },
     { label: "Alert sent", value: ctx.now.toISOString() },
@@ -347,6 +375,7 @@ export async function deliverDueAlerts(deps: {
     run.attempted += 1;
     const attempt = row.attempts + 1;
     const now = deps.now();
+    let delivered = false;
     try {
       let payload: AlertPayload;
       if (row.kind === "digest") {
@@ -370,21 +399,43 @@ export async function deliverDueAlerts(deps: {
       }
       payload = safePayload({ ...payload, idempotencyKey: `tc-alert-${row.id}-${attempt}` });
       await withTimeout(deps.notify(payload), retry.sendTimeoutMs);
-      await deps.store.finishAlert(row.id, {
-        status: "sent",
-        attempts: attempt,
-        nextAttemptAt: now.toISOString(),
-        sentAt: now.toISOString(),
-      });
-      if (row.incidentId)
-        await deps.store.addIncidentEvent({
-          incidentId: row.incidentId,
-          kind: "admin_notified",
-          detail: row.kind,
-          at: now.toISOString(),
-        });
+      delivered = true;
       run.sent += 1;
+      await deps.store.finishAlert(
+        row.id,
+        {
+          status: "sent",
+          attempts: attempt,
+          nextAttemptAt: now.toISOString(),
+          sentAt: now.toISOString(),
+        },
+        row.incidentId
+          ? {
+              incidentId: row.incidentId,
+              kind: "admin_notified",
+              detail: row.kind,
+              at: now.toISOString(),
+            }
+          : undefined,
+      );
     } catch (error) {
+      if (delivered) {
+        // The email went out; only recording it failed. Recording a failure
+        // here would spend an attempt, and the next attempt's idempotency key
+        // differs, so the provider would send the email again. Left alone, the
+        // lease expires and the retry reuses this attempt's key, which the
+        // provider drops as a duplicate.
+        console.warn(
+          JSON.stringify({
+            event: "tradecatch.monitoring.alert_record_failed",
+            alertId: row.id,
+            incidentId: row.incidentId,
+            kind: row.kind,
+            attempt,
+          }),
+        );
+        continue;
+      }
       const code = failureCode(error);
       const giveUp = attempt >= retry.maxAttempts;
       const pause = retry.backoffMs[Math.min(attempt - 1, retry.backoffMs.length - 1)];
@@ -400,19 +451,23 @@ export async function deliverDueAlerts(deps: {
         }),
       );
       try {
-        await deps.store.finishAlert(row.id, {
-          status: giveUp ? "exhausted" : "pending",
-          attempts: attempt,
-          nextAttemptAt: new Date(now.getTime() + pause).toISOString(),
-          lastError: code,
-        });
-        if (row.incidentId)
-          await deps.store.addIncidentEvent({
-            incidentId: row.incidentId,
-            kind: giveUp ? "admin_notification_exhausted" : "admin_notification_failed",
-            detail: code,
-            at: now.toISOString(),
-          });
+        await deps.store.finishAlert(
+          row.id,
+          {
+            status: giveUp ? "exhausted" : "pending",
+            attempts: attempt,
+            nextAttemptAt: new Date(now.getTime() + pause).toISOString(),
+            lastError: code,
+          },
+          row.incidentId
+            ? {
+                incidentId: row.incidentId,
+                kind: giveUp ? "admin_notification_exhausted" : "admin_notification_failed",
+                detail: code,
+                at: now.toISOString(),
+              }
+            : undefined,
+        );
       } catch {
         // The failure record itself failed (database down): the lease expires and the row is retried.
       }

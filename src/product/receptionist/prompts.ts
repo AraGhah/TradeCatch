@@ -11,6 +11,7 @@
 
 import { defaultGreetings } from "./config";
 import { splitGreeting } from "./language-select";
+import { receptionistNameOrDefault } from "./persona";
 import type { ReceptionistConfig, ReceptionistLanguage } from "./types";
 
 type Copy = Record<ReceptionistLanguage, string>;
@@ -389,6 +390,35 @@ export function openingQuestion(
     splitGreeting(greetingFor(config, language)).question ??
     PHRASES.askHelp[language]
   );
+}
+
+/**
+ * The pickup lines of a receptionist that hears the caller's language instead
+ * of offering a keypad menu: the LiveKit agent's (served to it through
+ * agent-config.ts) and the streaming backup's. On a bilingual line, "Bonjour,
+ * ici {name} de {business}." in the French voice, then "How can I help you?"
+ * in the English voice; the caller's answer decides the language.
+ */
+export function spokenLanguageOpening(
+  config: ReceptionistConfig,
+  start: ReceptionistLanguage,
+): { text: string; lang: ReceptionistLanguage }[] {
+  if (config.languages.length > 1) {
+    return [
+      {
+        text: phrase("bilingualWelcome", "fr", {
+          name: receptionistNameOrDefault(config.receptionistName),
+          business: config.businessName,
+        }),
+        lang: "fr",
+      },
+      { text: phrase("bilingualQuestion", "en"), lang: "en" },
+    ];
+  }
+  return [
+    { text: greetingStatement(config, start), lang: start },
+    { text: openingQuestion(config, start), lang: start },
+  ];
 }
 
 export function afterHoursFor(

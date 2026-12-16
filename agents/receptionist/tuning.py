@@ -22,6 +22,8 @@ or wait half a minute before answering.
                                     "default" leaves it to the service)
   AGENT_DELEGATION_VERBOSITY        gpt-live backend text verbosity ("low", "medium", "high";
                                     default "low"; "default" leaves it to the service)
+  AGENT_DELEGATION_INSTRUCTIONS     "off": give the gpt-live backend model no instructions
+                                    of its own (see delivery.BACKEND_INSTRUCTIONS)
 
 gpt-live (the standard voice) takes its own turns, so the endpointing, interruption
 and preemptive settings above only shape the ElevenLabs pipeline (cloned or standard
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from delivery import BACKEND_INSTRUCTIONS
 from persona import name_gender
 
 DEFAULT_VOICE = "marin"
@@ -123,6 +126,10 @@ def delegation_options(env: Mapping[str, str]) -> dict[str, Any]:
         verbosity = DEFAULT_DELEGATION_VERBOSITY
     if verbosity != SERVICE_DEFAULT:
         responses["text"] = {"verbosity": verbosity}
+    # The backend model sees the tools but none of the voice instructions.
+    # AGENT_DELEGATION_INSTRUCTIONS=off sends none, as before.
+    if _flag(env, "AGENT_DELEGATION_INSTRUCTIONS") is not False:
+        responses["instructions"] = BACKEND_INSTRUCTIONS
     return {"responses_options": responses} if responses else {}
 
 

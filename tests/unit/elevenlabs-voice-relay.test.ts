@@ -17,6 +17,7 @@ import {
 } from "../../src/product/receptionist/runtime";
 import {
   normalizeRelayVoice,
+  relayAnswers,
   relayModeFromEnv,
   renderConversationRelayTwiml,
   usesConversationRelay,
@@ -28,7 +29,7 @@ import {
   validateTwilioSocketSignature,
   verifyRelayTurn,
 } from "../../src/product/telephony/relay-auth";
-import { estimateSpeechMs, planToRelay, type RelayTurn } from "../../src/product/telephony/relay-plan";
+import { estimateSpeechMs, parseRelayTurn, planToRelay, type RelayTurn } from "../../src/product/telephony/relay-plan";
 import { routeRelayUpgrade, VoiceRelaySession } from "../../src/product/telephony/relay-session";
 
 const KEYS = [
@@ -46,6 +47,9 @@ const KEYS = [
   "CONVERSATION_RELAY_MODE",
   "ELEVENLABS_RELAY_VOICE_FR",
   "ELEVENLABS_RELAY_VOICE_EN",
+  "CONVERSATION_RELAY_LANGUAGE_DETECTION",
+  "RECEPTIONIST_LIVEKIT_SIP_HOST",
+  "RECEPTIONIST_LIVEKIT_SIP_SECURE",
 ] as const;
 const saved = new Map(KEYS.map((k) => [k, process.env[k]]));
 const env = process.env as Record<string, string | undefined>;
@@ -293,6 +297,104 @@ describe("incoming call with ElevenLabs relay", () => {
   });
 });
 
+
+describe("the receptionist backup on the streaming voice", () => {
+  function dial(id: string, params: Record<string, string>) {
+    return step(
+      twilioSigned(`/api/twilio/voice/receptionist/dial?session=${id}`, { CallSid: SID, From: CALLER, To: LINE, ...params }),
+      { params: Promise.resolve({ step: "dial" }) },
+    );
+  }
+  async function agentNeverAnswers(): Promise<{ id: string; xml: string }> {
+    const first = await (await incoming()).text();
+    assert.match(first, /<Sip>sip:\+14385597001@abc\.sip\.livekit\.cloud;secure=true<\/Sip>/, first);
+    const id = await sessionId();
+    const xml = await (await dial(id, { DialCallStatus: "no-answer", CallStatus: "in-progress" })).text();
+    return { id, xml };
+  }
+
+  beforeEach(() => {
+    env.RECEPTIONIST_LIVEKIT_SIP_HOST = "abc.sip.livekit.cloud";
+    env.RECEPTIONIST_LIVEKIT_SIP_SECURE = "1";
+    setConfig("livekit");
+  });
+
+  it("who answers which leg", () => {
+    const livekit = { voiceEngine: "livekit" as const };
+    const relay = { voiceEngine: "conversation_relay" as const };
+    const gather = { voiceEngine: "gather" as const };
+    for (const mode of ["opt_in", "all"]) {
+      assert.equal(relayAnswers(livekit, "backup", { CONVERSATION_RELAY_MODE: mode }), true, mode);
+      assert.equal(relayAnswers(livekit, "first", { CONVERSATION_RELAY_MODE: mode }), false, "the agent keeps its own calls");
+      assert.equal(relayAnswers(relay, "first", { CONVERSATION_RELAY_MODE: mode }), true);
+    }
+    assert.equal(relayAnswers(gather, "first", { CONVERSATION_RELAY_MODE: "opt_in" }), false);
+    assert.equal(relayAnswers(livekit, "backup", {}), false, "off by default");
+  });
+
+  it("listens for any language with Deepgram multi, and speaks with ElevenLabs", () => {
+    const xml = renderConversationRelayTwiml({
+      websocketUrl: "wss://x/api/voice/socket?session=s",
+      language: "fr",
+      actionUrl: "https://x/api/webhooks/twilio/relay-ended",
+      sessionId: "s",
+      voices: { fr: `${FR_VOICE}-v4`, en: `${EN_VOICE}-v4` },
+      detectLanguage: true,
+    });
+    for (const attr of ['transcriptionLanguage="multi"', 'transcriptionProvider="Deepgram"', 'speechModel="nova-3-general"', 'ttsLanguage="fr-CA"', 'ttsProvider="ElevenLabs"']) {
+      assert.ok(xml.includes(attr), attr);
+    }
+    assert.doesNotMatch(xml, / language="/, "no fixed language for both directions");
+    assert.equal(parseRelayTurn(JSON.stringify({ tokens: [], listenSeconds: null, end: null, language: "multi" }))?.language, "multi");
+  });
+
+  it("with the relay off, the backup is the classic voice", async () => {
+    const { xml } = await agentNeverAnswers();
+    assert.doesNotMatch(xml, /ConversationRelay/);
+    assert.match(xml, /<Gather/);
+  });
+
+  it("with the relay on, the caller the agent missed gets the streaming voice, opened like the agent", async () => {
+    env.CONVERSATION_RELAY_MODE = "opt_in";
+    env.CONVERSATION_RELAY_LANGUAGE_DETECTION = "1";
+    const { id, xml } = await agentNeverAnswers();
+    assert.ok(xml.includes(`url="wss://tradecatch.test/api/voice/socket?session=${id}"`), xml);
+    assert.ok(xml.includes('transcriptionLanguage="multi"'), xml);
+    const intro = parseRelayTurn(xml.match(/<Parameter name="intro" value="([^"]+)"/)?.[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+    assert.ok(intro, "the opening rides with the TwiML");
+    assert.equal(intro.language, "multi");
+    assert.deepEqual(intro.tokens.map((t) => t.lang), ["fr-CA", "en-US"]);
+    assert.match(intro.tokens[0].text, /^Bonjour, ici .+ de Nord Plomberie\.$/);
+    assert.equal(intro.tokens[1].text, "How can I help you?");
+    assert.doesNotMatch(xml, /press 1|appuyez/i);
+
+    // The caller answers in English: the call goes on in English.
+    const res = await signedTurn({ sessionId: id, callSid: SID, kind: "prompt", speech: "Hi, my water heater is leaking", language: "en" });
+    assert.equal(res.status, 200);
+    const turn = (await res.json()) as RelayTurn;
+    assert.ok(turn.tokens.length > 0 && turn.tokens.every((t) => t.lang === "en-US"), JSON.stringify(turn));
+    assert.equal(turn.language, "en-US", "the socket locks transcription to English");
+    const session = await getReceptionistRuntime().store.getSession(id);
+    assert.equal(session?.language, "en");
+  });
+
+  it("without language detection the streaming backup keeps the keypad opening", async () => {
+    env.CONVERSATION_RELAY_MODE = "opt_in";
+    const { xml } = await agentNeverAnswers();
+    assert.match(xml, /ConversationRelay/);
+    assert.doesNotMatch(xml, /multi/);
+  });
+
+  it("a business set to LiveKit with no hand-off configured is answered by the backup voice", async () => {
+    delete env.RECEPTIONIST_LIVEKIT_SIP_HOST;
+    env.CONVERSATION_RELAY_MODE = "opt_in";
+    env.CONVERSATION_RELAY_LANGUAGE_DETECTION = "1";
+    const xml = await (await incoming()).text();
+    assert.match(xml, /ConversationRelay/);
+    assert.ok(xml.includes('transcriptionLanguage="multi"'), xml);
+  });
+});
+
 describe("relay turn route", () => {
   beforeEach(() => {
     env.CONVERSATION_RELAY_MODE = "opt_in";
@@ -402,7 +504,10 @@ class FakeSocket {
   }
 }
 
-function harness(answer: (body: Record<string, unknown>) => RelayTurn | Response) {
+function harness(
+  answer: (body: Record<string, unknown>) => RelayTurn | Response | Promise<RelayTurn | Response>,
+  extraEnv: Record<string, string> = {},
+) {
   const socket = new FakeSocket();
   socket.serializeAttachment({ sessionId: "rcs_1", callSid: null });
   const store = new Map<string, unknown>();
@@ -429,13 +534,14 @@ function harness(answer: (body: Record<string, unknown>) => RelayTurn | Response
     );
     const parsed = JSON.parse(body) as Record<string, unknown>;
     turns.push(parsed);
-    const reply = answer(parsed);
+    const reply = await answer(parsed);
     return reply instanceof Response ? reply : Response.json(reply);
   };
   const relay = new VoiceRelaySession(ctx as unknown as DurableObjectState, {
     TWILIO_AUTH_TOKEN: TOKEN,
     MISSED_CALL_PUBLIC_WEBHOOK_BASE: BASE,
     WORKER_SELF_REFERENCE: { fetch: selfFetch } as unknown as Fetcher,
+    ...extraEnv,
   });
   const message = (msg: Record<string, unknown>) =>
     relay.webSocketMessage(socket as unknown as WebSocket, JSON.stringify(msg));
@@ -496,6 +602,44 @@ describe("VoiceRelaySession bridge", () => {
     assert.equal(h.socket.sent[switchAt + 1]?.token, "How can I help?");
     await h.message({ type: "prompt", voicePrompt: "a leak", last: true });
     assert.equal(h.socket.sent.filter((m) => m.type === "language").length, 1, "sent once per change");
+  });
+
+  it("passes on the language Twilio heard, and locks transcription once it is decided", async () => {
+    const h = harness(() => ({ ...listening("Comment puis-je vous aider ?"), language: "fr-CA" }));
+    await h.setup({ ...listening("Bonjour, ici Lucie."), language: "multi" });
+    assert.equal(h.socket.sent.some((m) => m.type === "language"), false, "still listening for any language");
+    await h.message({ type: "prompt", voicePrompt: "bonjour", lang: "fr", last: true });
+    assert.equal(h.turns.at(-1)?.language, "fr");
+    assert.deepEqual(
+      h.socket.sent.find((m) => m.type === "language"),
+      { type: "language", ttsLanguage: "fr-CA", transcriptionLanguage: "fr-CA" },
+      "French decided: Twilio stops guessing",
+    );
+  });
+
+  it("covers a slow answer with a short \"Un instant.\" once, in the call's language", async () => {
+    const slow = harness(
+      () => new Promise<RelayTurn>((resolve) => setTimeout(() => resolve(listening("Très bien, quelle est votre adresse ?")), 60)),
+      { VOICE_RELAY_FILLER_MS: "10" },
+    );
+    await slow.setup({ ...listening("Bonjour."), language: "fr-CA" });
+    await slow.message({ type: "prompt", voicePrompt: "une fuite", last: true });
+    const spokenTokens = slow.socket.sent.filter((m) => m.type === "text").map((m) => m.token);
+    assert.deepEqual(spokenTokens, ["Bonjour.", "Un instant.", "Très bien, quelle est votre adresse ?"]);
+
+    const fast = harness(() => listening("D'accord."), { VOICE_RELAY_FILLER_MS: "50" });
+    await fast.setup({ ...listening("Bonjour."), language: "fr-CA" });
+    await fast.message({ type: "prompt", voicePrompt: "une fuite", last: true });
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(fast.socket.sent.some((m) => m.token === "Un instant."), false, "a quick answer needs no cover");
+
+    const undecided = harness(
+      () => new Promise<RelayTurn>((resolve) => setTimeout(() => resolve(listening("How can I help?")), 60)),
+      { VOICE_RELAY_FILLER_MS: "10" },
+    );
+    await undecided.setup({ ...listening("Bonjour."), language: "multi" });
+    await undecided.message({ type: "prompt", voicePrompt: "hello", lang: "en", last: true });
+    assert.equal(undecided.socket.sent.some((m) => m.token === "Un instant." || m.token === "One moment."), false, "no guess at the caller's language");
   });
 
   it("lets the goodbye finish before ending, and ignores speech meanwhile", async () => {

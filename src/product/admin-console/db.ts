@@ -44,8 +44,10 @@ export async function withAdvisoryLock<T>(
 ): Promise<T> {
   if (!db?.connect) return work();
   const client = await db.connect();
+  let locked = false;
   try {
     await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [key]);
+    locked = true;
     try {
       return await work();
     } finally {
@@ -54,6 +56,9 @@ export async function withAdvisoryLock<T>(
         .catch(() => undefined);
     }
   } finally {
-    client.release();
+    // A lock request that failed (e.g. the pool's query time limit) may still be
+    // waiting on the server: discard that connection instead of pooling it, so
+    // a lock granted later cannot stay held by an idle pooled session.
+    client.release(locked ? undefined : true);
   }
 }

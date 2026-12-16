@@ -6,7 +6,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const file = path.join(__dirname, "..", "docs", "dev-audit-exceptions.json");
+const file = path.join(__dirname, "..", "docs", "security", "dev-audit-exceptions.json");
 const rows = JSON.parse(fs.readFileSync(file, "utf8"));
 const today = new Date().toISOString().slice(0, 10);
 const expired = rows.filter((r) => r.expiresOn < today);
