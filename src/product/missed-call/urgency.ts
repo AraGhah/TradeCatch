@@ -26,7 +26,7 @@ export const HARDCODED_CRITICAL_TRIGGERS: {
   {
     id: "critical_flood",
     patterns: [
-      /\b(inondation|flooding|flood|debordement|sewer backup|refoulement)\b/i,
+      /\b(inondation|inondee?s?|flooding|flood|debordement|sewer backup|refoulement)\b/i,
     ],
   },
   {
@@ -123,6 +123,8 @@ export function statedUrgency(
   return null;
 }
 
+const NO_FIRE_IDIOM = /\bpas\s+(?:le|de)\s+feu\b/gi;
+
 export type UrgencyLogEntry = {
   at: string;
   classification: UrgencyClassification;
@@ -137,10 +139,14 @@ export function classifyUrgency(input: {
   const text = input.issueDescription.trim();
   const normalized = normalize(text);
   const at = (input.at ?? new Date()).toISOString();
+  // "(Il n'y a / y'a) pas le feu" is the Québec "no rush", not a fire. Only the
+  // idiom is taken out: smoke, flames or "en feu" in the same sentence still count.
+  const scanNormalized = normalized.replace(NO_FIRE_IDIOM, " ");
+  const scanText = text.replace(NO_FIRE_IDIOM, " ");
 
   for (const trigger of HARDCODED_CRITICAL_TRIGGERS) {
     for (const pattern of trigger.patterns) {
-      if (pattern.test(normalized) || pattern.test(text)) {
+      if (pattern.test(scanNormalized) || pattern.test(scanText)) {
         const classification: UrgencyClassification = {
           level: "critical",
           source: trigger.id,
