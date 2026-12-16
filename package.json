@@ -51,16 +51,16 @@
     "@swc/helpers": "0.5.24",
     "framer-motion": "^14.14.0",
     "gsap": "^3.15.1",
-    "jose": "^6.2.19",
+    "jose": "^6.3.1",
     "libphonenumber-js": "^1.13.18",
-    "lucide-react": "^1.87.0",
-    "next": "^16.5.0",
-    "next-intl": "^4.16.3",
+    "lucide-react": "^1.91.0",
+    "next": "^16.5.1",
+    "next-intl": "^4.17.2",
     "pg": "^8.22.0",
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "resend": "^6.42.0",
+    "resend": "^6.44.0",
     "zod": "^4.4.3"
   },
   "overrides": {
@@ -74,8 +74,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@opennextjs/cloudflare": "^1.20.20",
-    "@playwright/test": "^1.65.2",
+    "@opennextjs/cloudflare": "^1.21.0",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^26",
     "@types/pg": "^8.20.0",
@@ -83,14 +83,14 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
-    "eslint-config-next": "^16.5.0",
+    "eslint-config-next": "^16.5.1",
     "ffmpeg-static": "^5.3.0",
     "jsqr": "^1.4.0",
     "playwright": "^1.61.1",
     "prettier": "^3.10.2",
     "tailwindcss": "^4",
-    "tsx": "^4.23.1",
+    "tsx": "^4.23.16",
     "typescript": "^5",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.173.1"
   }
 }
