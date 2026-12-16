@@ -458,6 +458,9 @@ class ResumeTests(FlowCase):
             resumed_from=self.agent,
         )
         self.assertIs(backup._lang, self.agent._lang)
+        # What the caller was last heard speaking and asking for carries over too.
+        self.assertEqual(backup._language_asked, self.agent._language_asked)
+        self.assertEqual(backup._heard_language, self.agent._heard_language)
         backup_session = FakeSession()
         type(backup).session = property(lambda self: backup_session)
         try:
