@@ -10,7 +10,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * the claims an industry page must never make.
  */
 const COPY_RULES: { name: string; pattern: RegExp; locales?: IndustryLocale[] }[] = [
-  { name: "em or en dash", pattern: /[–—]/ },
+  { name: "em or en dash", pattern: /[\u2013\u2014]/ },
   { name: "obsolete AI-prefixed product name", pattern: /\bAI receptionist\b|\bréceptionniste IA\b/i },
   { name: "round-the-clock guarantee", pattern: /24\s*\/\s*7|24\s*h\s*sur\s*24|around the clock/i },
   { name: "compliance claim", pattern: /\b(HIPAA|PIPEDA|Law 25|Loi 25|GDPR|SOC ?2|certified|certifiée?s?)\b/i },
@@ -129,7 +129,7 @@ export function validateRegistry(entries: readonly IndustryEntry[]): string[] {
       if (!text.trim()) errors.push(`${at} ${path} is empty`);
       for (const rule of COPY_RULES) {
         if (rule.locales && !rule.locales.includes(locale)) continue;
-        if (/\b(does not|do not|never|not offered|ne transfère pas|pas offert|n’est pas offert)\b/i.test(text) && rule.name === "call transfer claim")
+        if (/\b(does not|do not|never|not offered|ne transfère pas|pas offert|n\u2019est pas offert)\b/i.test(text) && rule.name === "call transfer claim")
           continue;
         if (rule.pattern.test(text)) errors.push(`${at} ${path}: ${rule.name}: "${text.slice(0, 70)}"`);
       }
