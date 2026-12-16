@@ -1,0 +1,9 @@
+# Scenario 2 + 6 (EN): an English caller after the French greeting, calendar and booking.
+Hi, I've got a leak under my kitchen sink and I need someone to come look at it.
+John Smith.
+It's 4250 Saint-Laurent Boulevard, in Montreal.
+Yes, that's right.
+What do you have available this week?
+The first one works for me.
+Yes, you can call me back at this number.
+Yes, that's all correct.

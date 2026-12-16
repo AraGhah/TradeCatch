@@ -65,6 +65,29 @@ def _cascade(vad: Any, options: dict[str, Any]) -> AgentSession:
     )
 
 
+def _transcript_listener(agent: Any) -> Any:
+    """Console mode has no phone participant for the language listener to hear. This
+    stands in for it, from the voice session's own final transcripts: the request check
+    and the language decision run on the same code paths as on a call; only the
+    recogniser's language tag is replaced by the language of the words.
+    LIVE_EVAL_LISTENER=off leaves the model to follow the caller alone."""
+    import phrases
+    from language import Heard
+
+    def on_transcribed(ev: Any) -> None:
+        text = (getattr(ev, "transcript", "") or "").strip()
+        if not text or not getattr(ev, "is_final", False):
+            return
+        wanted = phrases.language_request(text)
+        if wanted:
+            agent._on_listener_request(wanted)
+        words = phrases.speech_language(text)
+        tag = str(getattr(ev, "language", "") or "") or words
+        agent._on_heard(Heard(tag, len(text.split()), None, text_language=words))
+
+    return on_transcribed
+
+
 @server.rtc_session(agent_name="tradecatch-receptionist-eval")
 async def entrypoint(ctx: JobContext) -> None:
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
@@ -86,6 +109,8 @@ async def entrypoint(ctx: JobContext) -> None:
     else:
         session = A.build_session(cfg, vad, options)
     agent.attach(session, ctx)
+    if os.environ.get("LIVE_EVAL_LISTENER", "transcript") == "transcript":
+        session.on("user_input_transcribed", _transcript_listener(agent))
 
     async def report() -> None:
         logger.info(
