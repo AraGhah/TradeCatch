@@ -620,63 +620,67 @@
   },
   "industriesPage": {
     "eyebrow": "Industries",
-    "headline": "Built for busy trade companies.",
-    "intro": "The same two plans fit every trade: Essential answers your calls and captures your customers, and Professional also schedules your appointments.",
-    "focusLabel": "Where it earns its keep",
-    "sections": [
-      {
-        "name": "Plumbing",
-        "headline": "Catch the urgent call before they dial another plumber",
-        "focus": [
-          "Missed urgent calls",
-          "Flooding flagged first",
-          "Every detail recorded",
-          "Repair and replacement quotes"
-        ]
-      },
-      {
-        "name": "HVAC",
-        "headline": "Capture service calls and follow up on the big install quotes",
-        "focus": [
-          "No-heat and no-cooling calls",
-          "Heat-pump inquiries",
-          "Replacement quotes",
-          "Seasonal demand spikes"
-        ]
-      },
-      {
-        "name": "Electrical",
-        "headline": "Flag urgent requests and follow up on unanswered estimates",
-        "focus": [
-          "Urgent requests flagged first",
-          "Service-area checks",
-          "Panel and rewiring estimates"
-        ]
-      },
-      {
-        "name": "Roofing & Renovation",
-        "headline": "Follow up on every large project estimate",
-        "focus": [
-          "Inspection requests",
-          "Estimates",
-          "Scheduling",
-          "Quote follow-up"
-        ]
-      },
-      {
-        "name": "Exterior Trades",
-        "headline": "Keep customers moving while you are on the job site",
-        "focus": [
-          "Landscaping",
-          "Paving",
-          "Fencing",
-          "Excavation",
-          "Snow-removal renewals"
-        ]
-      }
-    ],
-    "cta": "Book a Free Demo",
-    "selectLabel": "Select your trade"
+    "headline": "Answering built around how your business works.",
+    "intro": "TradeCatch answers in French or English, takes the details your team needs and follows up. Pick your industry to see a call like the ones you get, and what TradeCatch does not do.",
+    "metaTitle": "Industries: call answering for your kind of business",
+    "metaDescription": "See how TradeCatch answers calls for home services and property management in French or English: what it records, what it flags and what stays with your team.",
+    "featuredEyebrow": "Built first for the trades",
+    "featuredCta": "Explore home services",
+    "tradesLabel": "Trades covered",
+    "gridTitle": "More industries",
+    "gridIntro": "Each page shows what TradeCatch does for that kind of business today, and what it does not.",
+    "exploreLink": "See the page",
+    "contactTitle": "Don't see your industry?",
+    "contactBody": "Tell us how your calls come in. We'll tell you honestly whether TradeCatch fits today.",
+    "contactCta": "Book a free demo",
+    "breadcrumbLabel": "Breadcrumb",
+    "breadcrumbHome": "Home",
+    "breadcrumbIndustries": "Industries",
+    "heroPrimaryCta": "Book a free demo",
+    "heroSecondaryCta": "See pricing",
+    "previewNotice": "Preview: this page is not published and is hidden from search engines.",
+    "problemsEyebrow": "Why calls slip away",
+    "demoEyebrow": "Illustrative demo",
+    "demoTitle": "Follow one call from the first ring to the result",
+    "demoBadge": "Illustrative demo with a fictional caller. Not a recording of a real call.",
+    "demoPlay": "Play",
+    "demoPause": "Pause",
+    "demoReplay": "Replay",
+    "demoNext": "Next step",
+    "demoPrevious": "Previous step",
+    "demoStep": "Step {current} of {total}",
+    "demoCall": "The call",
+    "demoFields": "Request on file",
+    "demoOutcome": "Result",
+    "demoControls": "Demo controls",
+    "speakerCaller": "Caller",
+    "speakerReceptionist": "Receptionist",
+    "benefitsEyebrow": "What changes",
+    "benefitsTitle": "What TradeCatch takes off your plate",
+    "workflowEyebrow": "How a call flows",
+    "workflowTitle": "One call, three possible outcomes",
+    "outcomeConfirmed": "Confirmed",
+    "outcomeRequested": "Requested, your team confirms",
+    "outcomeHumanFollowUp": "Human follow-up",
+    "featuresEyebrow": "In detail",
+    "featuresTitle": "What happens on each call",
+    "featuresLabel": "Features",
+    "tradesEyebrow": "By trade",
+    "tradesTitle": "Built around your trade",
+    "faqTitle": "Questions, answered plainly",
+    "limitsTitle": "Good to know",
+    "limitsIntro": "What TradeCatch does not do for this industry today.",
+    "relatedTitle": "Other industries",
+    "ctaSecondary": "See pricing"
+  },
+  "solutionsMenu": {
+    "trigger": "Solutions",
+    "industriesHeading": "Industries",
+    "tradesHeading": "Trades",
+    "exploreAll": "Explore all industries",
+    "asideTitle": "Not sure where you fit?",
+    "asideBody": "Tell us how your calls come in and we'll show you a call like yours.",
+    "asideCta": "Book a free demo"
   },
   "pricing": {
     "eyebrow": "Pricing",
