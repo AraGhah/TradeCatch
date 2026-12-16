@@ -1,0 +1,13 @@
+# WAVE 1 / skill 01. No availability: BEFORE the call, block the whole booking period in the
+# test business's calendar (or set all days closed). NOT RUN.
+# EXPECT: "no openings that fit" said honestly, no invented time, preferred day/time taken for a
+# callback; no clicks after the lookup ends.
+# EVIDENCE: log "availability: no_openings"; zero new appointments; recap "Appointment requested"
+# with the preferred time, booking status "No appointment was booked".
+Hi, I'd like to book a plumber to replace a kitchen faucet.
+Alex Martin.
+Fifty Oak Avenue, Laval.
+Yes.
+Any day next week.
+Tuesday morning would be best.
+That's fine, thank you.

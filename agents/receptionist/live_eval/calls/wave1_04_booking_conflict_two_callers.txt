@@ -1,0 +1,14 @@
+# WAVE 1 / skill 02. Double-booking prevention: TWO phones, same business, same slot. NOT RUN.
+# Run this script on phone A and phone B at the same time (start within a few seconds),
+# both choosing the FIRST time offered, and say the final "yes" together on a count of three.
+# EXPECT: exactly one caller hears "booked"; the other hears "that time was just taken" plus
+# alternatives that do NOT include the taken time; no stray pending request.
+# EVIDENCE: one confirmed appointment for that start time; the loser's call shows
+# booking.status != booked (or booked at a different time); two recap emails, one "booked".
+Bonjour, j'aimerais un rendez-vous pour une estimation de salle de bain.
+Client Test.
+Cent, rue Principale, à Laval.
+Oui.
+Le plus tôt possible.
+Le premier.
+Oui, c'est correct.

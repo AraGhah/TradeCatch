@@ -1,0 +1,10 @@
+# WAVE 1 / skills 01+02. Booking happy path, English. NOT RUN.
+# EXPECT: as wave1_02 in English; "booked" only after confirmed; weekday + time, never only "tomorrow".
+Hi, I need someone to look at my furnace, it's making a banging noise.
+John Smith.
+Twelve Main Street, Laval.
+Yes.
+What days do you have open?
+The second one works.
+Yes, call me back at this number.
+That's all correct.
