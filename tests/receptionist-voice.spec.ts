@@ -19,9 +19,9 @@ declare global {
 }
 
 const test = base.extend({
-  extraHTTPHeaders: async ({}, use) => {
+  extraHTTPHeaders: async ({}, provide) => {
     // The demo endpoint enforces its own per-client limit in browser tests.
-    await use({ "x-forwarded-for": freshIp() });
+    await provide({ "x-forwarded-for": freshIp() });
   },
 });
 
