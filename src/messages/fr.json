@@ -865,6 +865,116 @@
     },
     "schedulingNote": "La prise de rendez-vous est activée pour votre entreprise une fois qu’elle a été testée avec votre Google Agenda pendant l’installation."
   },
+  "roiCalculator": {
+    "meta": {
+      "title": "Calculateur du coût des appels manqués",
+      "description": "Estimez ce que vos appels manqués pourraient valoir pour votre entreprise, après les coûts de vos travaux et le prix d’un forfait TradeCatch. Vos chiffres restent dans votre navigateur."
+    },
+    "page": {
+      "eyebrow": "Calculateur",
+      "headline": "Combien vos appels manqués pourraient-ils valoir?",
+      "intro": "Entrez vos propres chiffres pour estimer les contrats que vos appels manqués pourraient vous coûter, ce qu’il en resterait après les coûts, et comment cela se compare au prix d’un forfait TradeCatch."
+    },
+    "section": {
+      "eyebrow": "Calculateur",
+      "title": "Comparez un forfait aux appels que vous manquez",
+      "intro": "Utilisez vos propres chiffres. L’estimation compte ce qui reste des contrats après leurs coûts, pas le revenu brut, et soustrait le prix du forfait."
+    },
+    "inputsTitle": "Vos chiffres",
+    "examplesNote": "Les valeurs de départ sont des exemples, pas des moyennes ni des données de l’industrie. Remplacez chacune par la vôtre.",
+    "privacyNote": "Vos chiffres restent dans ce navigateur. Rien de ce que vous entrez n’est envoyé à TradeCatch ni enregistré.",
+    "fields": {
+      "missedCallsPerMonth": {
+        "label": "Appels manqués par mois",
+        "unit": "appels",
+        "help": "Les appels restés sans réponse ou envoyés à la boîte vocale pendant un mois normal. Le journal d’appels de votre fournisseur les indique."
+      },
+      "eligibleLeadRatePct": {
+        "label": "Appels qui sont de vraies demandes de travaux",
+        "unit": "%",
+        "help": "Excluez les pourriels, les faux numéros, les fournisseurs et les appels qui ne portent pas sur un nouveau contrat."
+      },
+      "conversionRatePct": {
+        "label": "Demandes qui deviennent des contrats payés",
+        "unit": "%",
+        "help": "Parmi les demandes auxquelles vous répondez, la part que vous décrochez habituellement."
+      },
+      "averageJobValue": {
+        "label": "Valeur moyenne d’un contrat",
+        "unit": "CAD",
+        "help": "Ce que rapporte un contrat typique, avant les taxes de vente."
+      },
+      "contributionMarginPct": {
+        "label": "Marge après les coûts du contrat",
+        "unit": "%",
+        "help": "Ce qui reste de chaque contrat après les matériaux, la main-d’œuvre et les autres coûts directs. L’estimation ne confond ainsi pas revenu et profit."
+      },
+      "setupAmortizationMonths": {
+        "label": "Répartir les frais d’installation sur",
+        "unit": "mois",
+        "help": "Les frais d’installation sont payés une seule fois. Ici, ils sont répartis également sur ce nombre de mois."
+      }
+    },
+    "errors": {
+      "empty": "Entrez un nombre.",
+      "invalid": "Entrez un nombre en chiffres seulement.",
+      "range": "Entrez un nombre de {min} à {max}.",
+      "integer": "Entrez un nombre entier."
+    },
+    "planLegend": "Forfait à comparer",
+    "planOption": "{monthly} par mois, {setup} d’installation une seule fois",
+    "setupToggle": "Inclure les frais d’installation uniques ({setup})",
+    "results": {
+      "title": "Votre estimation",
+      "netGain": "Gain net estimé par mois",
+      "netLoss": "Manque à gagner estimé par mois",
+      "netEven": "Résultat net estimé par mois",
+      "netGainNote": "Ce que les contrats récupérés laisseraient après leurs coûts, moins le coût du forfait.",
+      "netLossNote": "Avec ces chiffres, le forfait coûterait plus que ce que les contrats récupérés laissent après leurs coûts.",
+      "netEvenNote": "Avec ces chiffres, les contrats récupérés couvriraient tout juste le coût du forfait.",
+      "perYear": "{amount} par année",
+      "tableCaption": "Estimation par mois et par année",
+      "measure": "Donnée",
+      "perMonthColumn": "Par mois",
+      "perYearColumn": "Par année",
+      "rows": {
+        "jobs": "Contrats payés issus d’appels manqués",
+        "revenue": "Revenu de ces contrats, avant les coûts",
+        "contribution": "Reste après les coûts (contribution)",
+        "planCost": "Coût du forfait TradeCatch",
+        "net": "Résultat net estimé"
+      },
+      "planCostPlain": "{plan} : {monthly} par mois.",
+      "planCostWithSetup": "{plan} : {monthly} par mois, plus les frais d’installation de {setup} répartis sur {months} mois ({amortized} par mois).",
+      "breakEven": "{jobs, plural, =0 {Aucun contrat payé n’est nécessaire pour couvrir le coût du forfait.} one {# contrat payé par mois couvre le coût du forfait.} other {# contrats payés par mois couvrent le coût du forfait.}}",
+      "breakEvenCompare": "Vos chiffres en estiment {jobs} par mois.",
+      "breakEvenUnreachable": "Le coût du forfait ne peut pas être couvert avec ces chiffres : chaque contrat laisse {amount} après ses coûts. Augmentez la valeur du contrat ou la marge.",
+      "compareTitle": "Par mois : ce que laissent les contrats récupérés comparé au coût du forfait",
+      "compareContribution": "Reste après les coûts",
+      "comparePlanCost": "Coût du forfait",
+      "compareGain": "Les contrats récupérés laisseraient {amount} de plus que le coût du forfait chaque mois.",
+      "compareLoss": "Les contrats récupérés laisseraient {amount} de moins que le coût du forfait chaque mois.",
+      "compareEven": "Les contrats récupérés laisseraient à peu près le coût du forfait chaque mois.",
+      "zeroState": "Avec ces chiffres, il n’y a aucun contrat récupéré à compter. Augmentez les appels manqués, la part de vraies demandes ou la part que vous décrochez pour voir une estimation.",
+      "invalidState": "Corrigez {count, plural, one {le champ en surbrillance} other {les # champs en surbrillance}} pour mettre l’estimation à jour.",
+      "announce": "Estimation mise à jour. {net} : {amount} par mois. Reste après les coûts : {contribution}. Coût du forfait : {cost}."
+    },
+    "assumptionsTitle": "Comment cette estimation est calculée",
+    "assumptions": [
+      "Contrats payés = appels manqués × part de vraies demandes de travaux × part qui devient un contrat payé.",
+      "Revenu = contrats payés × valeur moyenne d’un contrat. C’est un revenu brut, pas un profit.",
+      "Contribution = revenu × votre marge après les coûts du contrat. C’est ce chiffre qui est comparé au coût du forfait.",
+      "Coût du forfait = le prix mensuel du forfait, plus les frais d’installation uniques divisés par le nombre de mois choisi, si vous les incluez.",
+      "Les chiffres annuels sont les chiffres mensuels × 12. Les saisons, la croissance et les changements de prix ne sont pas pris en compte.",
+      "On suppose qu’un appel répondu a la même chance de devenir un contrat payé qu’un appel auquel vous répondez vous-même.",
+      "Les montants sont en dollars canadiens et excluent les taxes de vente."
+    ],
+    "disclaimer": "Chaque chiffre ici est une estimation fondée uniquement sur les chiffres que vous entrez. Ce n’est ni une promesse ni une garantie de revenu, de profit ou d’économies.",
+    "ctaTitle": "Vous voulez revoir ces chiffres avec nous?",
+    "ctaBody": "Réservez une démo gratuite et nous examinerons avec vous vos appels manqués et les forfaits qui vous conviennent.",
+    "cta": "Réserver une démo gratuite",
+    "standaloneLink": "Ouvrir le calculateur sur sa propre page"
+  },
   "about": {
     "eyebrow": "À propos",
     "headline": "Pour les entrepreneurs québécois trop occupés pour courir après chaque occasion.",
