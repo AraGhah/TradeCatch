@@ -341,20 +341,22 @@ class FakeListener:
 
 
 class OpeningAndLanguageTests(FlowCase):
-    async def test_the_call_opens_in_french_and_english_at_once_with_no_menu(self):
+    async def test_the_call_opens_in_french_only_with_no_menu(self):
         await self.agent.on_enter()
         await self.settle()
         self.assertEqual(len(self.session.replies), 1)
         opening = self.session.replies[0]
-        self.assertLess(opening.index("Bonjour, ici Acme."), opening.index("How can I help you?"))
         self.assertIn('[Canadian French (Québec)] "Bonjour, ici Acme."', opening)
-        self.assertIn('[North American English] "How can I help you?"', opening)
+        self.assertIn("Comment puis-je vous aider", opening)
+        self.assertNotIn("How can I help you", opening)
+        self.assertNotIn("North American English", opening)
         for banned in ("press", "restez en ligne", "appuyez"):
             self.assertNotIn(banned, opening.lower())
 
-    async def test_the_voice_model_starts_with_the_language_not_known_yet(self):
-        self.assertIn("not known yet", self.agent.instructions)
-        self.assertNotIn("The call is in Canadian French", self.agent.instructions)
+    async def test_the_voice_model_starts_in_french_and_follows_the_caller(self):
+        self.assertIn("The call starts in Canadian French", self.agent.instructions)
+        self.assertIn("if they answer in English, reply in North American English", self.agent.instructions)
+        self.assertNotIn("speak only", self.agent.instructions.lower())
         self.assertEqual(self.call.language, "fr")
 
     async def test_no_keypad_handler_is_attached(self):
@@ -377,51 +379,71 @@ class OpeningAndLanguageTests(FlowCase):
         self.agent._on_heard(heard("fr-CA"))
         await self.settle()
         self.assertEqual(self.call.language, "fr")
+        self.assertTrue(self.agent._lang.decided)
         self.assertIn("Canadian French", self.agent.instructions)
-        self.assertNotIn("not known yet", self.agent.instructions)
         self.assertEqual(len(self.session.replies), 1)
 
     async def test_a_one_word_hello_decides_nothing(self):
         await self.agent.on_enter()
         self.agent._on_heard(heard("en", words=1))
         await self.settle()
-        self.assertIn("not known yet", self.agent.instructions)
+        self.assertFalse(self.agent._lang.decided)
+        self.assertEqual(self.call.language, "fr")
         self.assertEqual(len(self.session.replies), 1)
 
-    async def test_an_unclear_caller_is_asked_once_in_both_languages(self):
-        await self.agent.on_enter()
-        self.agent._on_heard(heard("es"))
-        self.agent._on_heard(heard("es"))
-        await self.settle()
-        self.assertEqual(len(self.session.replies), 2)
-        question = self.session.replies[1]
-        self.assertLess(question.index("Français ou anglais?"), question.index("French or English?"))
-        # Still talking in a language the line does not offer: it does not ask again.
-        self.agent._on_heard(heard("es"))
-        await self.settle()
-        self.assertEqual(len(self.session.replies), 2)
-
-    async def test_the_answer_to_the_question_decides_even_when_it_is_one_word(self):
-        await self.agent.on_enter()
-        self.agent._on_heard(heard("es"))
-        self.agent._on_heard(heard("es"))
-        await self.settle()
-        self.agent._on_heard(heard("en", words=1))
-        await self.settle()
-        self.assertEqual(self.call.language, "en")
-        self.assertIn("North American English", self.agent.instructions)
-        self.assertEqual(len(self.session.replies), 2)
-
-    async def test_no_usable_answer_keeps_the_start_language(self):
+    async def test_an_unclear_caller_is_never_asked_french_or_english(self):
         await self.agent.on_enter()
         for _ in range(4):
             self.agent._on_heard(heard("es"))
+            self.agent._on_heard(heard("en", words=2))
         await self.settle()
+        self.assertEqual(len(self.session.replies), 1)
         self.assertEqual(self.call.language, "fr")
-        self.assertIn("Canadian French", self.agent.instructions)
-        self.assertEqual(len(self.session.replies), 2)
+        self.assertIn("The call starts in Canadian French", self.agent.instructions)
 
-    async def test_it_does_not_ask_again_when_the_model_already_asked(self):
+    async def test_the_agents_own_voice_coming_back_does_not_decide_the_call(self):
+        # 2026-12-16: the opening's English question came back on the caller's line as
+        # 5 English words and decided the call. The opening is French now, and French
+        # that begins while the agent speaks French counts for nothing either.
+        await self.agent.on_enter()
+        self.agent._on_agent_state(SimpleNamespace(new_state="speaking"))
+        began = self.agent._agent_speaking_since
+        self.agent._on_heard(Heard("fr", 5, 0.83, text_language="fr", started_at=began + 1.2))
+        await self.settle()
+        self.assertFalse(self.agent._lang.decided)
+        # The caller talking over the greeting in English is heard: it cannot be echo.
+        self.agent._on_heard(Heard("en", 6, 0.9, text_language="en", started_at=began + 1.5))
+        await self.settle()
+        self.assertEqual(self.call.language, "en")
+
+    async def test_the_callers_words_reported_while_the_agent_answers_them_still_count(self):
+        # The listener reports an utterance about a second after it ends, when the agent
+        # is often already answering it: words that began before the reply are kept.
+        await self.agent.on_enter()
+        self.agent._on_agent_state(SimpleNamespace(new_state="speaking"))
+        began = self.agent._agent_speaking_since
+        self.agent._on_heard(Heard("fr", 6, 0.9, text_language="fr", started_at=began - 2.0))
+        self.assertTrue(self.agent._lang.decided)
+        self.assertEqual(self.agent._recent_caller_language(), "fr")
+
+    async def test_echo_is_also_ignored_just_after_the_agent_stops(self):
+        await self.agent.on_enter()
+        self.agent._on_agent_state(SimpleNamespace(new_state="speaking"))
+        self.agent._on_agent_state(SimpleNamespace(new_state="listening"))
+        quiet = self.agent._agent_quiet_at
+        self.agent._agent_speaking_since -= 3  # a 3 s sentence
+        self.agent._on_heard(Heard("fr", 6, 0.9, started_at=quiet + 0.5))
+        self.assertFalse(self.agent._lang.decided)
+        self.agent._on_heard(Heard("fr", 6, 0.9, started_at=quiet + 3.0))
+        self.assertTrue(self.agent._lang.decided)
+
+    async def test_an_utterance_with_no_timing_is_never_taken_for_echo(self):
+        await self.agent.on_enter()
+        self.agent._on_agent_state(SimpleNamespace(new_state="speaking"))
+        self.agent._on_heard(heard("fr"))
+        self.assertTrue(self.agent._lang.decided)
+
+    async def test_the_answer_to_the_models_own_question_decides_even_when_it_is_one_word(self):
         await self.agent.on_enter()
         self.agent._on_item(
             SimpleNamespace(
@@ -430,9 +452,10 @@ class OpeningAndLanguageTests(FlowCase):
                 )
             )
         )
-        self.agent._on_heard(heard("es"))
-        self.agent._on_heard(heard("es"))
+        self.agent._on_heard(heard("en", words=1))
         await self.settle()
+        self.assertEqual(self.call.language, "en")
+        self.assertIn("North American English", self.agent.instructions)
         self.assertEqual(len(self.session.replies), 1)
 
     async def test_a_borrowed_word_in_a_french_call_does_not_change_the_language(self):
@@ -455,20 +478,27 @@ class OpeningAndLanguageTests(FlowCase):
         self.assertIn("North American English", self.agent.instructions)
         self.assertEqual(len(self.session.replies), 1)
 
+    async def test_one_plainly_english_sentence_switches_a_french_call(self):
+        await self.agent.on_enter()
+        self.agent._on_heard(heard("fr"))
+        self.agent._on_heard(Heard("en", 7, 0.9, text_language="en"))
+        await self.settle()
+        self.assertEqual(self.call.language, "en")
+
     async def test_speech_heard_during_a_transfer_is_ignored(self):
         await self.agent.on_enter()
         self.agent._transferring = True
         self.agent._on_heard(heard("en"))
         await self.settle()
         self.assertEqual(self.call.language, "fr")
-        self.assertIn("not known yet", self.agent.instructions)
+        self.assertFalse(self.agent._lang.decided)
 
     async def test_what_is_logged_has_a_language_and_a_size_but_never_words(self):
         with self.assertLogs("agent-tradecatch-receptionist", level="INFO") as logs:
-            self.agent._on_heard(Heard("en", 6, 0.93))
+            self.agent._on_heard(Heard("en", 6, 0.93, text_language="en"))
             await self.settle()
         text = "\n".join(logs.output)
-        self.assertIn("caller language heard: en (6 words, confidence 0.93)", text)
+        self.assertIn("caller language heard: en, words en (6 words, confidence 0.93)", text)
         self.assertIn("language decision: set en [clear_speech] after 1 utterances", text)
 
     async def test_the_caller_can_still_ask_out_loud_for_another_language(self):
@@ -498,7 +528,9 @@ class OpeningAndLanguageTests(FlowCase):
         cfg = copy.deepcopy(CFG)
         cfg["languageSelect"]["languages"] = ["fr"]
         self.make_agent(cfg)
-        self.assertIn("not available", await self.agent.set_language(None, "en"))
+        reply = await self.agent.set_language(None, "en")
+        self.assertIn("answers in French and in English only", reply)
+        self.assertEqual(self.call.language, "fr")
         self.assertEqual(self.call.language, "fr")
 
     async def test_a_single_language_line_has_nothing_to_detect(self):
@@ -526,11 +558,12 @@ class OpeningAndLanguageTests(FlowCase):
             A.start_listener = original
         self.assertEqual(calls, [])
 
-    async def test_an_older_server_without_language_settings_still_greets_in_both(self):
+    async def test_an_older_server_without_language_settings_greets_in_french(self):
         self.make_agent({"instructions": "Base prompt.", "businessName": "Acme"})
         await self.agent.on_enter()
         self.assertIn("Bonjour, ici Lucie de Acme.", self.session.replies[0])
-        self.assertIn("How can I help you?", self.session.replies[0])
+        self.assertIn("Comment puis-je vous aider ?", self.session.replies[0])
+        self.assertNotIn("How can I help you", self.session.replies[0])
         self.assertNotIn("press 1", self.session.replies[0])
         self.assertEqual(self.call.language, "fr")
 
@@ -586,6 +619,7 @@ class LanguageListenerWiringTests(FlowCase):
         self.assertIs(self.started[0]["participant"], participant)
         self.assertEqual(self.started[0]["on_heard"], self.agent._on_heard)
         self.assertEqual(self.started[0]["on_failed"], self.agent._on_listener_failed)
+        self.assertEqual(self.started[0]["on_request"], self.agent._on_listener_request)
 
     async def test_the_kill_switch_starts_no_listener_and_leaves_switching_to_the_model(self):
         original = os.environ.get("AGENT_LANGUAGE_DETECTION")
@@ -682,15 +716,17 @@ class GptLiveLanguageTests(FlowCase):
         self.assertEqual(len(self.agent.rules), rules_before + 1)
         rule = self.agent.rules[-1]
         self.assertIn("LANGUAGE UPDATE", rule)
-        self.assertIn("speak only North American English", rule)
+        self.assertIn("From now on reply in North American English", rule)
         self.assertIn("replaces the LANGUAGE OF THIS CALL section", rule)
-        self.assertNotIn("Canadian French", rule)
+        # Never a limit: the model must not tell a caller it cannot speak French.
+        self.assertNotIn("speak only", rule.lower())
+        self.assertIn("never tell a caller that you can only speak one language", rule)
         # The starting rule says a later update wins, so the two do not compete.
         self.assertIn("A later LANGUAGE UPDATE replaces this section.", self.agent.rules[0])
 
     async def test_the_starting_rule_follows_the_caller(self):
-        self.assertIn("not known yet", self.agent.rules[0])
-        self.assertIn("Reply in the language the caller speaks", self.agent.rules[0])
+        self.assertIn("The call starts in Canadian French", self.agent.rules[0])
+        self.assertIn("Reply in the language the caller speaks to you", self.agent.rules[0])
 
     async def test_an_english_caller_tells_the_voice_model_to_answer_in_english(self):
         await self.agent.on_enter()
@@ -702,12 +738,40 @@ class GptLiveLanguageTests(FlowCase):
         self.assertEqual(len(self.session.replies), 1)
         self.assertEqual(self.call.language, "en")
 
-    async def test_a_french_caller_also_gets_a_standing_rule(self):
+    async def test_a_rule_from_speech_waits_for_the_reply_under_way(self):
+        # gpt-live restarts a reply that a new rule reaches mid-way ("Sure, no problem."
+        # twice). The model already answers the English it heard; the rule can wait.
+        await self.agent.on_enter()
+        self.agent._on_agent_state(SimpleNamespace(new_state="thinking"))
+        self.agent._on_heard(heard("en"))
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), 1)
+        self.assertEqual(self.agent._held_rule, "en")
+        self.agent._on_agent_state(SimpleNamespace(new_state="speaking"))
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), 1)
+        self.agent._on_agent_state(SimpleNamespace(new_state="listening"))
+        await self.settle()
+        self.assert_model_speaks_english_from_now_on(1)
+        self.assertEqual(self.call.language, "en")
+
+    async def test_an_explicit_request_is_never_held(self):
+        await self.agent.on_enter()
+        self.agent._on_agent_state(SimpleNamespace(new_state="thinking"))
+        self.agent._on_listener_request("en")
+        await self.settle()
+        self.assert_model_speaks_english_from_now_on(1)
+        self.assertIsNone(self.agent._held_rule)
+
+    async def test_a_french_caller_needs_no_new_rule(self):
+        # The model already speaks French and follows the caller: confirming French
+        # adds nothing to its context.
         await self.agent.on_enter()
         self.agent._on_heard(heard("fr"))
         await self.settle()
-        self.assertEqual(len(self.agent.rules), 2)
-        self.assertIn("speak only Canadian French", self.agent.rules[-1])
+        self.assertEqual(len(self.agent.rules), 1)
+        self.assertTrue(self.agent._lang.decided)
+        self.assertEqual(self.call.language, "fr")
 
     async def test_english_on_the_fallback_prompt_also_reaches_the_voice_model(self):
         self.agent = GptLiveHarness(cfg=None, call=self.call, client=None, sip_identity="sip_1")
@@ -731,7 +795,7 @@ class GptLiveLanguageTests(FlowCase):
         self.agent._on_heard(heard("en"))
         await self.settle()
         await self.agent.set_language(None, "fr")
-        self.assertIn("speak only Canadian French", self.agent.rules[-1])
+        self.assertIn("From now on reply in Canadian French", self.agent.rules[-1])
         self.assertEqual(self.call.language, "fr")
 
     async def test_a_listener_failure_adds_one_rule_and_does_not_change_the_language(self):
@@ -755,7 +819,7 @@ class GptLiveLanguageTests(FlowCase):
         await self.settle()
         # The language is recorded for the report; the model still follows the caller on its own.
         self.assertEqual(self.call.language, "en")
-        self.assertIsNone(self.agent._model_language)
+        self.assertEqual(self.agent._model_language, "fr")
         self.assertEqual(len(self.agent.rules), 1)
         # The model accepts rules again: the caller's next utterance delivers the one it missed.
         self.agent.update_chat_ctx = lambda chat_ctx, **kw: accept(self.agent, chat_ctx, **kw)
@@ -789,7 +853,7 @@ class LanguageDriftTests(FlowCase):
         self.assertIn("reply language drift: answered in en, the call is in fr", "\n".join(logs.output))
         self.assertEqual(len(self.agent.rules), before + 1)
         self.assertIn("LANGUAGE CORRECTION", self.agent.rules[-1])
-        self.assertIn("Speak only Canadian French", self.agent.rules[-1])
+        self.assertIn("Reply in Canadian French", self.agent.rules[-1])
         self.assertEqual(self.call.language, "fr")
 
     async def test_the_correction_is_not_repeated_every_sentence(self):
@@ -818,14 +882,16 @@ class LanguageDriftTests(FlowCase):
         said(self.agent, "assistant", "Of course, I can continue in English. What is your address?")
         await self.settle()
         self.assertEqual(self.call.language, "en")
-        self.assertIn("speak only North American English", self.agent.rules[-1])
+        self.assertIn("reply in North American English", self.agent.rules[-1])
 
     async def test_the_model_cannot_move_a_french_caller_to_english_on_its_own(self):
         await self.french_call()
         with self.assertLogs("agent-tradecatch-receptionist", level="INFO") as logs:
             reply = await self.agent.set_language(None, "en")
         self.assertIn("Not switched", reply)
-        self.assertIn("Keep speaking only Canadian French", reply)
+        self.assertIn("Keep answering in Canadian French", reply)
+        self.assertIn("You do speak both French and English", reply)
+        self.assertIn("Never tell the caller you cannot speak a language", reply)
         self.assertEqual(self.call.language, "fr")
         self.assertIn("set_language(en) refused", "\n".join(logs.output))
 
@@ -835,13 +901,47 @@ class LanguageDriftTests(FlowCase):
         self.assertIn("Switched", await self.agent.set_language(None, "en"))
         self.assertEqual(self.call.language, "en")
 
+    async def test_a_reply_that_follows_the_caller_into_english_is_kept(self):
+        # The model hears the caller too: when its English reply matches what the
+        # listener just heard the caller speak, the call follows instead of fighting it.
+        await self.french_call()
+        self.agent._on_heard(heard("en", words=8))  # one sentence: not enough on its own
+        await self.settle()
+        self.assertEqual(self.call.language, "fr")
+        rules = len(self.agent.rules)
+        said(self.agent, "assistant", "Sure, I can help you in English. What is the address?")
+        await self.settle()
+        self.assertEqual(self.call.language, "en")
+        self.assertEqual(len(self.agent.rules), rules + 1)
+        self.assertIn("LANGUAGE UPDATE", self.agent.rules[-1])
+        self.assertNotIn("LANGUAGE CORRECTION", "\n".join(self.agent.rules))
+
+    async def test_an_english_caller_answered_in_english_before_detection_is_followed(self):
+        await self.agent.on_enter()
+        self.agent._on_heard(Heard("en", 3, 0.8))  # too thin to leave French alone
+        said(self.agent, "assistant", "Hi! Sure, what can I do for you today?")
+        await self.settle()
+        self.assertEqual(self.call.language, "en")
+
+    async def test_the_model_may_switch_as_soon_as_the_listener_heard_the_request(self):
+        # The voice model's own transcript of "in French please" arrives after its
+        # tool call; the listener heard it first.
+        await self.agent.on_enter()
+        self.agent._on_heard(heard("en"))
+        await self.settle()
+        self.agent._language_asked = None
+        self.agent._on_heard(Heard("fr", 3, 0.99, text_language="fr"))
+        self.assertIn("Switched", await self.agent.set_language(None, "fr"))
+        self.assertEqual(self.call.language, "fr")
+
     async def test_a_caller_already_speaking_the_other_language_is_switched(self):
         await self.french_call()
+        # Saying their French is not good is asking for English: no second sentence needed.
         said(self.agent, "user", "Sorry, my French is not very good at all")
         self.agent._on_heard(heard("en", words=8))
         await self.settle()
-        self.assertEqual(self.call.language, "fr")  # one sentence is not enough on its own
-        self.assertIn("Switched", await self.agent.set_language(None, "en"))
+        self.assertEqual(self.call.language, "en")
+        self.assertNotIn("Not switched", await self.agent.set_language(None, "en"))
         self.assertEqual(self.call.language, "en")
 
 
@@ -883,6 +983,26 @@ class VoicePinTests(FlowCase):
         self.assertEqual(str(self.voice._opts.language), "en")
         await self.agent.set_language(None, "fr")
         self.assertEqual(str(self.voice._opts.language), "fr")
+
+    async def test_the_french_opening_is_pronounced_in_french_and_the_ears_stay_open(self):
+        class Ears:
+            def __init__(self):
+                self.pinned = []
+
+            def update_options(self, language):
+                self.pinned.append(language)
+
+        ears = Ears()
+        self.session.stt = ears
+        await self.agent.on_enter()
+        # Same voice, French pronunciation from the first word...
+        self.assertEqual(str(self.voice._opts.language), "fr")
+        # ...while speech-to-text keeps listening for both, for an English caller.
+        self.assertEqual(ears.pinned, [])
+        self.agent._on_heard(Heard("en", 6, 0.9, text_language="en"))
+        await self.settle()
+        self.assertEqual(str(self.voice._opts.language), "en")
+        self.assertEqual(ears.pinned, ["en"])
 
 
 class ReplyGapTests(FlowCase):
