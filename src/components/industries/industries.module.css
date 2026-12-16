@@ -1,0 +1,46 @@
+/* Scoped styles for the industry pages and the directory. Tokens come from
+   src/app/globals.css; nothing here redefines them. */
+
+/* A quiet structural accent on navy bands: one ember hairline and a faint
+   architectural grid that fades out toward the content. No gradients as
+   decoration, no glow. */
+.heroRule {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 96px 96px;
+  mask-image: linear-gradient(to left, rgb(0 0 0 / 0.9), transparent 70%);
+}
+
+.heroRule::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--pad-x);
+  width: clamp(48px, 8vw, 120px);
+  height: 2px;
+  background: var(--color-orange);
+}
+
+/* The TradeCatch node in the workflow: a slow, small pulse. Off for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .pulse {
+    animation: industryPulse 2.4s var(--ease-out) infinite;
+  }
+}
+
+@keyframes industryPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(228 118 43 / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(228 118 43 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(228 118 43 / 0);
+  }
+}

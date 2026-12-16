@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { routing } from "@/i18n/routing";
+import { industrySitemapEntries } from "@/content/industries/sitemap";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://tradecatch.ca";
 
@@ -12,7 +13,7 @@ const PATHS = Object.keys(routing.pathnames).filter(
 );
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return routing.locales.flatMap((locale) =>
+  const staticPages = routing.locales.flatMap((locale) =>
     PATHS.map((path) => {
       const pathnames =
         routing.pathnames[path as keyof typeof routing.pathnames];
@@ -29,4 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       };
     }),
   );
+
+  // Industry pages come from the registry: published entries only.
+  return [...staticPages, ...industrySitemapEntries(SITE_URL)];
 }

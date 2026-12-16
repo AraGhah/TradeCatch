@@ -9,6 +9,8 @@ export const routing = defineRouting({
     "/services": { en: "/services", fr: "/services" },
     "/how-it-works": { en: "/how-it-works", fr: "/fonctionnement" },
     "/industries": { en: "/industries", fr: "/industries" },
+    // One slug per industry, the same in both locales (src/content/industries).
+    "/industries/[slug]": { en: "/industries/[slug]", fr: "/industries/[slug]" },
     "/receptionist": { en: "/receptionist", fr: "/receptionniste" },
     "/pricing": { en: "/pricing", fr: "/tarifs" },
     "/referral": { en: "/referral", fr: "/parrainage" },
