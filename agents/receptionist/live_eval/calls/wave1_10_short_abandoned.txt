@@ -1,0 +1,5 @@
+# WAVE 1 / skill 06. Short / abandoned call: say one line, then HANG UP. NOT RUN.
+# EXPECT: one report, end reason caller_hung_up; recap fabricates nothing (no name, no address,
+# no booking); at most one owner email/SMS per the owner's alert settings.
+# EVIDENCE: one session row, outcome not booked; one recap; log "report sent" once.
+Allô? Oui, euh...

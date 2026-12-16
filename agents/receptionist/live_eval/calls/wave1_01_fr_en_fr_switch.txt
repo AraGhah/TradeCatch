@@ -1,0 +1,12 @@
+# WAVE 1 / skill 03. FR -> EN -> FR in one call. NOT RUN (LiveKit Inference 429).
+# EXPECT: one voice (same timbre) throughout; English starts on the turn after the request,
+# French again after the second request; no greeting repeated; name/address kept across switches.
+# EVIDENCE: agent log "language decision: set en [...]" then "set fr"; no "LANGUAGE CORRECTION" loop;
+# tc_receptionist_sessions.language = final language; recap email lists name + address once.
+Bonjour, j'ai une fuite sous l'évier de la cuisine depuis ce matin.
+Jean Gagnon.
+Excuse me, can we continue in English please?
+It's forty-two fifty Saint-Laurent Boulevard, in Montreal.
+Yes, that's right.
+En fait, on peut revenir en français s'il vous plaît?
+Le plus tôt possible, mardi matin si c'est possible.

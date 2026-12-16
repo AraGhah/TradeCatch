@@ -1,0 +1,15 @@
+# WAVE 1 / skills 01+02+04. Booking happy path, French. NOT RUN.
+# EXPECT: calendar clicks only while availability/booking are checked, silent otherwise;
+# the agent names the open days (several, not 2-3) and reads at most three times;
+# "réservé/confirmé" only after book_appointment returned confirmed; weekday + time read back.
+# EVIDENCE: log "availability: ok", "booking result: confirmed"; one row in the appointments table
+# (source ai_receptionist, status confirmed); owner email "Réservé et confirmé dans le calendrier".
+Bonjour, j'aimerais un rendez-vous pour mon chauffe-eau qui fait du bruit.
+Marie Tremblay.
+Douze, rue des Pins, à Laval.
+Oui, c'est ça.
+Quelles journées avez-vous de libres?
+Et plus tard, la semaine d'après?
+Le premier choix, c'est parfait.
+Oui, vous pouvez me rappeler à ce numéro.
+Oui, tout est correct.

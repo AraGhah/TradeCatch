@@ -1,0 +1,11 @@
+# WAVE 1 / skill 02. Caller declines the offered times, then declines to book (FR then EN lines
+# can be run as two calls). NOT RUN.
+# EXPECT: after two refused lists the agent stops offering and takes a preferred time; nothing booked;
+# polite goodbye. EVIDENCE: zero appointments; recap "Appointment requested" or "Message taken".
+Bonjour, j'aurais besoin d'un électricien pour ajouter une prise.
+Paul Côté.
+Cinq, rue du Lac, à Terrebonne.
+Oui.
+Non, aucune de ces heures-là ne me convient.
+Non plus. Finalement, je vais rappeler plus tard.
+Non merci, c'est tout.

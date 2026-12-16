@@ -1,0 +1,12 @@
+# WAVE 1 / skill 01 + 07. Calendar failure. STAGING ONLY, NOT RUN: disconnect the test business's
+# Cal.com/Google calendar (or revoke its token) before the call. A true provider timeout/429
+# cannot be forced in production; it is covered offline (receptionist-wave1-verification.test.ts).
+# EXPECT: "the calendar is not available right now" (or booking unavailable), NEVER "no openings";
+# the request is taken for the team; nothing called booked.
+# EVIDENCE: log "availability: unavailable" or "not_bookable"; zero appointments; recap says not booked.
+Bonjour, je voudrais un rendez-vous pour déboucher un drain.
+Luc Gagnon.
+Vingt, rue des Érables, à Montréal.
+Oui.
+Jeudi après-midi.
+D'accord, merci.
