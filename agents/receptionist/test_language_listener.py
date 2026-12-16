@@ -129,6 +129,25 @@ class GrouperTests(unittest.TestCase):
         self.assertFalse(hasattr(heard, "text"))
         self.assertNotIn("Main Street", repr(heard))
 
+    def test_the_words_give_their_own_language_beside_the_tag(self):
+        grouper = UtteranceGrouper()
+        grouper.add("en", "oui je voudrais", 0.83)
+        grouper.add("en", "un rendez-vous pour demain", 0.83)
+        heard = grouper.take()
+        self.assertEqual((heard.language, heard.text_language), ("en", "fr"))
+
+    def test_words_that_say_nothing_give_no_language(self):
+        grouper = UtteranceGrouper()
+        grouper.add("fr", "1230 Saint-Denis", 0.9)
+        self.assertIsNone(grouper.take().text_language)
+
+    def test_the_words_are_dropped_after_each_utterance(self):
+        grouper = UtteranceGrouper()
+        grouper.add("en", "can you help me with the sink", 0.9)
+        grouper.take()
+        grouper.add("fr", "Tremblay", 0.9)
+        self.assertIsNone(grouper.take().text_language)
+
 
 class ListenTests(unittest.IsolatedAsyncioTestCase):
     async def start(self, **kwargs):
@@ -187,6 +206,37 @@ class ListenTests(unittest.IsolatedAsyncioTestCase):
         stream.events.put_nowait(final("en", "actually in English please"))
         await pause(0.2)
         self.assertEqual([h.language for h in self.rec.heard], ["fr", "en"])
+        await self.finish()
+
+    async def test_a_request_for_a_language_is_reported_at_once(self):
+        requests: list[str] = []
+        await self.start(on_request=requests.append, gap_seconds=5.0)
+        self.streams[0].events.put_nowait(final("en", "can we speak in French please"))
+        await pause(0.1)
+        # Reported on the final transcript, long before the 5 s utterance gap closes.
+        self.assertEqual(requests, ["fr"])
+        self.assertEqual(self.rec.heard, [])
+        await self.finish()
+        self.assertEqual(len(self.rec.heard), 1)
+
+    async def test_naming_a_language_is_not_a_request(self):
+        requests: list[str] = []
+        await self.start(on_request=requests.append)
+        self.streams[0].events.put_nowait(final("en", "I need my French doors fixed"))
+        await pause(0.2)
+        self.assertEqual(requests, [])
+        await self.finish()
+
+    async def test_a_bug_in_the_request_handler_does_not_stop_the_listener(self):
+        def broken(_):
+            raise ValueError("boom")
+
+        await self.start(on_request=broken)
+        self.streams[0].events.put_nowait(final("fr", "en anglais svp"))
+        self.streams[0].events.put_nowait(final("fr", "merci"))
+        await pause(0.2)
+        self.assertEqual(len(self.rec.heard), 1)
+        self.assertEqual(self.rec.failed, [])
         await self.finish()
 
     async def test_interim_results_are_ignored(self):

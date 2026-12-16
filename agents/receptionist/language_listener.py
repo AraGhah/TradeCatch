@@ -4,7 +4,9 @@ The realtime voice model hears the call but does not say what language it heard,
 so a second, text-only speech-to-text stream (Deepgram nova-3 in its multilingual
 mode, through LiveKit Inference) runs beside it. This module groups that stream's
 short final transcripts into utterances and reports each as a language.Heard:
-language code, word count, confidence. The words themselves are counted and then
+language code, word count, confidence, and the language the words themselves are
+in. A final transcript that asks for a language out loud is reported at once
+(`on_request`). The words are read in memory for those two things and then
 dropped: they are never stored, logged or sent anywhere else.
 
 Nothing here can end or delay a call. If the stream cannot start or keeps
@@ -17,8 +19,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from typing import Any, AsyncIterable, Awaitable, Callable
 
+import phrases
 from language import Heard
 
 logger = logging.getLogger("agent-tradecatch-receptionist")
@@ -34,21 +38,32 @@ RESTART_DELAY_SECONDS = 0.5
 
 
 class UtteranceGrouper:
-    """Merges final transcripts into utterances: dominant language, total words, mean confidence."""
+    """Merges final transcripts into utterances: dominant language, total words, mean
+    confidence, and the language of the words themselves. The words are held only until
+    the utterance is reported, then dropped."""
 
     def __init__(self) -> None:
         self._parts: list[tuple[str | None, int, float | None]] = []
+        self._texts: list[str] = []
+        self._started_at: float | None = None
 
-    def add(self, language: str | None, text: str, confidence: float | None) -> None:
+    def add(
+        self, language: str | None, text: str, confidence: float | None, at: float | None = None
+    ) -> None:
         words = len(text.split())
         if words:
+            if not self._parts:
+                self._started_at = time.monotonic() if at is None else at
             self._parts.append((language, words, confidence))
+            self._texts.append(text)
 
     def __bool__(self) -> bool:
         return bool(self._parts)
 
     def take(self) -> Heard | None:
         parts, self._parts = self._parts, []
+        texts, self._texts = self._texts, []
+        started_at, self._started_at = self._started_at, None
         if not parts:
             return None
         weight: dict[str | None, int] = {}
@@ -62,7 +77,13 @@ class UtteranceGrouper:
             if scored
             else None
         )
-        return Heard(language=language, words=total, confidence=confidence)
+        return Heard(
+            language=language,
+            words=total,
+            confidence=confidence,
+            text_language=phrases.speech_language(" ".join(texts)),
+            started_at=started_at,
+        )
 
 
 async def listen(
@@ -71,6 +92,7 @@ async def listen(
     make_stream: Callable[[], Any],
     on_heard: Callable[[Heard], None],
     on_failed: Callable[[str], None],
+    on_request: Callable[[str], None] | None = None,
     gap_seconds: float = UTTERANCE_GAP_SECONDS,
     max_restarts: int = MAX_RESTARTS,
     restart_delay: float = RESTART_DELAY_SECONDS,
@@ -80,6 +102,10 @@ async def listen(
     `make_stream()` returns an object with push_frame(), end_input(), aclose() and
     async iteration over events whose .type is a SpeechEventType (the LiveKit
     SpeechStream). Runs until the audio ends or the task is cancelled.
+
+    `on_request(language)` is called as soon as one final transcript asks for a
+    language out loud ("en français s'il vous plaît"), without waiting for the
+    utterance to end: the switch must reach the voice model before its next reply.
     """
     # Frames are read once and handed to whichever stream is current, so a restart
     # resumes with live audio instead of replaying what was already heard.
@@ -111,7 +137,7 @@ async def listen(
                 return
             current["stream"] = stream
             try:
-                await _read_events(stream, on_heard, gap_seconds)
+                await _read_events(stream, on_heard, gap_seconds, on_request)
                 if done.is_set():
                     return
                 raise RuntimeError("stream ended while the call was still going")
@@ -135,7 +161,10 @@ async def listen(
 
 
 async def _read_events(
-    stream: Any, on_heard: Callable[[Heard], None], gap_seconds: float
+    stream: Any,
+    on_heard: Callable[[Heard], None],
+    gap_seconds: float,
+    on_request: Callable[[str], None] | None = None,
 ) -> None:
     grouper = UtteranceGrouper()
     iterator = stream.__aiter__()
@@ -158,6 +187,7 @@ async def _read_events(
                 return
             if _is_final(event) and event.alternatives:
                 best = event.alternatives[0]
+                _report_request(best.text, on_request)
                 grouper.add(
                     str(best.language) if best.language else None,
                     best.text or "",
@@ -173,6 +203,18 @@ async def _read_events(
 def _is_final(event: Any) -> bool:
     kind = getattr(event, "type", None)
     return getattr(kind, "value", kind) == "final_transcript"
+
+
+def _report_request(text: str | None, on_request: Callable[[str], None] | None) -> None:
+    if on_request is None:
+        return
+    wanted = phrases.language_request(text)
+    if wanted is None:
+        return
+    try:
+        on_request(wanted)
+    except Exception:  # noqa: BLE001 - a bug in the callback must not kill the stream
+        logger.exception("language request handling failed")
 
 
 def _flush(grouper: UtteranceGrouper, on_heard: Callable[[Heard], None]) -> None:
@@ -191,6 +233,7 @@ def start_listener(
     on_heard: Callable[[Heard], None],
     on_failed: Callable[[str], None],
     environ: Any,
+    on_request: Callable[[str], None] | None = None,
     spawn: Callable[[Awaitable[Any]], Any],
 ) -> Any | None:
     """Start listening to a SIP participant's microphone. Returns the task, or None if it cannot start."""
@@ -221,6 +264,7 @@ def start_listener(
                 make_stream=lambda: stt.stream(language=STT_LANGUAGE),
                 on_heard=on_heard,
                 on_failed=on_failed,
+                on_request=on_request,
             )
         finally:
             with contextlib.suppress(Exception):
