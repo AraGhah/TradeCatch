@@ -321,7 +321,7 @@ export function RoiCalculator({
         {FIELD_ORDER.map((field) => renderField(field))}
       </div>
 
-      <fieldset className="mt-7 border-t border-[rgb(var(--ink-rgb)/0.1)] pt-6">
+      <fieldset className="mt-7 min-w-0 border-t border-[rgb(var(--ink-rgb)/0.1)] pt-6">
         <legend className="float-left w-full text-[14.5px] font-semibold text-heading">
           {t("planLegend")}
         </legend>
@@ -460,7 +460,7 @@ export function RoiCalculator({
   return (
     <div data-roi-calculator={variant} data-industry={industryId}>
       <div
-        className={`grid items-start gap-5 ${
+        className={`grid grid-cols-1 items-start gap-5 ${
           compact
             ? "md:grid-cols-2"
             : "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-7"
