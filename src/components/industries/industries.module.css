@@ -26,21 +26,138 @@
   background: var(--color-orange);
 }
 
-/* The TradeCatch node in the workflow: a slow, small pulse. Off for reduced motion. */
+/* The hero's call card (HeroCall.tsx): three faces in one cell, played once. */
+.heroCall {
+  position: absolute;
+  right: clamp(12px, 3vw, 32px);
+  bottom: 0;
+  display: grid;
+  width: min(300px, 82%);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+  padding: 16px 18px;
+  color: var(--color-heading);
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.65);
+}
+.heroFace {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.heroFace:not(:last-child) {
+  opacity: 0;
+}
+.heroKicker {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ember-text);
+}
+.heroTitle {
+  display: block;
+  margin-top: 3px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.heroHandset {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-orange);
+  color: var(--color-navy);
+}
+.heroWave {
+  display: flex;
+  width: 42px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+}
+.heroWave span {
+  width: 3px;
+  border-radius: 3px;
+  background: var(--color-orange);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .pulse {
-    animation: industryPulse 2.4s var(--ease-out) infinite;
+  .heroCall {
+    animation: hero-call-in 0.7s var(--ease-out) 0.5s backwards;
+  }
+  .heroFace:nth-child(1) {
+    animation: hero-face-first 2.6s linear 0.5s both;
+  }
+  .heroFace:nth-child(1) svg {
+    animation: hero-shake 0.8s ease-in-out 0.9s 2;
+  }
+  .heroFace:nth-child(2) {
+    animation: hero-face-middle 2.6s linear 3s both;
+  }
+  .heroFace:nth-child(2) .heroWave span {
+    animation: hero-wave 0.8s ease-in-out 8;
+  }
+  .heroFace:nth-child(3) {
+    animation: hero-face-last 0.5s var(--ease-out) 5.6s both;
   }
 }
-
-@keyframes industryPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgb(228 118 43 / 0.55);
+@keyframes hero-call-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
   }
-  70% {
-    box-shadow: 0 0 0 8px rgb(228 118 43 / 0);
+}
+@keyframes hero-face-first {
+  0%,
+  90% {
+    opacity: 1;
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(228 118 43 / 0);
+    opacity: 0;
+  }
+}
+@keyframes hero-face-middle {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  90% {
+    opacity: 1;
+  }
+}
+@keyframes hero-face-last {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes hero-wave {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes hero-shake {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-11deg);
+  }
+  20%,
+  40% {
+    transform: rotate(11deg);
   }
 }
