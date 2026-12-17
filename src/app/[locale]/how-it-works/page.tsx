@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { Container } from "@/components/Container";
@@ -50,7 +51,8 @@ export default async function HowItWorksPage({
             {heroSteps.map((step, i) => (
               <div
                 key={step}
-                className="border border-white/12 bg-white/[0.04] px-3 py-3"
+                className="tc-relay border border-white/12 bg-white/[0.04] px-3 py-3"
+                style={{ "--n": i } as CSSProperties}
               >
                 <p className="font-mono text-[10px] text-orange">
                   {String(i + 1).padStart(2, "0")}
@@ -70,7 +72,7 @@ export default async function HowItWorksPage({
             <div
               key={stage.title}
               data-reveal
-              className="border-t border-[rgb(var(--ink-rgb)/0.12)] py-[clamp(24px,3vw,36px)]"
+              className="tc-lineitem tc-chips relative border-t border-[rgb(var(--ink-rgb)/0.12)] py-[clamp(24px,3vw,36px)]"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
@@ -86,9 +88,10 @@ export default async function HowItWorksPage({
                 </h2>
               </div>
               <ul className="m-0 flex list-none flex-wrap content-start gap-2 p-0">
-                {stage.items.map((item) => (
+                {stage.items.map((item, n) => (
                   <li
                     key={item}
+                    style={{ "--n": n } as CSSProperties}
                     className="border border-[rgb(var(--ink-rgb)/0.1)] bg-surface px-3.5 py-2 text-[14px] text-secondary"
                   >
                     {item}
