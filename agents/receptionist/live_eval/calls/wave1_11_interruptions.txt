@@ -1,0 +1,14 @@
+# WAVE 1 / skill 04. Interruptions and barge-in: speak OVER the agent on the lines marked BARGE. NOT RUN.
+# EXPECT: the agent stops within about a second and answers the new words; no two voices at once;
+# calendar clicks stop when the caller speaks or the lookup ends; no clicks during ordinary talk.
+# EVIDENCE: per-turn "reply gap" lines; no overlapping agent speech in the LiveKit session
+# recording/observability timeline; calendar sound start/stop log lines only around tool calls.
+Hi, I'd like to book a visit for a leaking toilet.
+# BARGE: say the next line while the agent is still asking for your name
+Sorry, it's Emma Wilson.
+Nine Elm Street, Laval.
+Yes.
+# BARGE: say the next line while the agent is reading the available times
+Actually, do you have anything Friday?
+Friday morning is good.
+Yes, correct.

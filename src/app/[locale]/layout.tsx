@@ -15,6 +15,7 @@ import {
   pickMessages,
 } from "@/i18n/client-messages";
 import { Header } from "@/components/Header";
+import { solutionsNav } from "@/components/solutions-nav";
 import { Footer } from "@/components/Footer";
 import { CookieConsent } from "@/components/CookieConsent";
 import { Analytics } from "@/components/Analytics";
@@ -102,7 +103,7 @@ export default async function LocaleLayout({
             <DemoModeBanner />
             <Analytics nonce={nonce} />
             <ScrollReveal />
-            <MarketingChrome header={<Header />} footer={<Footer />}>
+            <MarketingChrome header={<Header solutions={await solutionsNav(locale)} />} footer={<Footer />}>
               {children}
             </MarketingChrome>
             <CookieConsent />

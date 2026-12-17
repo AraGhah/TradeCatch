@@ -255,7 +255,14 @@ async def refer_transfer(
     Only a SUCCESSFUL status counts. LiveKit reports the transfer's final status even
     when no exception is raised, and the old code ignored it. A voicemail greeting still
     counts as an answer here; the warm transfer is the way to screen for that.
+
+    `AGENT_TRANSFER_MODE=off` is final here too: no caller is ever handed off with a
+    REFER when transfers are switched off, whatever line the business configured
+    (the personal-contacts hand-off reaches this function directly).
     """
+    if settings.mode == "off":
+        logger.warning("SIP REFER skipped: transfers are off (%s)", settings.problem)
+        return TransferOutcome(False, TransferFailure("unavailable"), "blind")
     job = get_job_context()
     request = api.TransferSIPParticipantRequest(
         room_name=job.room.name,

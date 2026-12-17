@@ -11,6 +11,7 @@ import { MobileNav } from "@/components/MobileNav";
 import { BrandLockup } from "@/components/BrandLockup";
 import { EmailContactLink } from "@/components/EmailContactLink";
 import { AccountLink } from "@/components/AccountLink";
+import { SolutionsMenu, type SolutionsNav } from "@/components/SolutionsMenu";
 import { useAccountNav } from "@/components/useAccountNav";
 import { LinkPendingHint } from "@/components/ui/LinkPendingHint";
 
@@ -20,6 +21,13 @@ const FOCUS_RING =
 /** The header's compact take on the shared ink button: flat, 38px, one line. */
 const DEMO_BUTTON =
   "!h-[38px] !min-h-[38px] whitespace-nowrap !rounded-[var(--radius-sm)] !py-0 !leading-none !shadow-none !duration-[240ms] ease-(--ease-out) hover:!translate-y-0";
+
+/**
+ * One item of the desktop nav. Cabinet Grotesk has no 600: a hairline stroke in
+ * the text colour adds a little weight to 500 without the jump to bold.
+ */
+const NAV_LINK =
+  "group relative flex items-center whitespace-nowrap px-3.5 text-[15px] font-medium min-[1280px]:[&:lang(en)]:px-[18px] [-webkit-text-stroke:0.2px_currentColor] transition-colors duration-200 min-[1080px]:max-[1279px]:px-2 min-[1080px]:max-[1279px]:[&:lang(en)]:px-3 min-[1080px]:max-[1279px]:text-[14.5px] focus-visible:outline-2 focus-visible:-outline-offset-[14px] focus-visible:outline-orange";
 
 function Arrow() {
   return (
@@ -48,13 +56,12 @@ function Arrow() {
 type DesktopNavHref =
   | "/services"
   | "/how-it-works"
-  | "/industries"
   | "/pricing"
   | "/referral";
 
 type MobileNavHref = "/how-it-works" | "/receptionist" | "/pricing" | "/faq";
 
-export function Header() {
+export function Header({ solutions }: { solutions: SolutionsNav }) {
   const t = useTranslations("nav");
   const cta = useTranslations("cta");
   const site = useTranslations("site");
@@ -76,7 +83,6 @@ export function Header() {
   const links: { href: DesktopNavHref; label: string }[] = [
     { href: "/services", label: t("services") },
     { href: "/how-it-works", label: t("howItWorks") },
-    { href: "/industries", label: t("industries") },
     { href: "/pricing", label: t("pricing") },
     { href: "/referral", label: t("referral") },
   ];
@@ -109,6 +115,7 @@ export function Header() {
 
           {/* The padding is the smallest gap allowed beside either neighbour. */}
           <nav className="hidden h-full items-stretch px-4 min-[1080px]:flex min-[1080px]:max-[1279px]:px-2">
+            <SolutionsMenu nav={solutions} linkClassName={NAV_LINK} />
             {links.map((link) => {
               const active = pathname === link.href;
               return (
@@ -116,9 +123,7 @@ export function Header() {
                   key={link.href}
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  // Cabinet Grotesk has no 600: a hairline stroke in the text
-                  // colour adds a little weight to 500 without the jump to bold.
-                  className={`group relative flex items-center whitespace-nowrap px-3.5 text-[15px] font-medium min-[1280px]:[&:lang(en)]:px-[18px] [-webkit-text-stroke:0.2px_currentColor] transition-colors duration-200 min-[1080px]:max-[1279px]:px-2 min-[1080px]:max-[1279px]:[&:lang(en)]:px-3 min-[1080px]:max-[1279px]:text-[14.5px] focus-visible:outline-2 focus-visible:-outline-offset-[14px] focus-visible:outline-orange ${
+                  className={`${NAV_LINK} ${
                     active ? "text-heading" : "text-text hover:text-heading"
                   }`}
                 >
@@ -211,6 +216,7 @@ export function Header() {
             <div className="ml-1 max-[430px]:ml-0.5 min-[1080px]:hidden">
               <MobileNav
                 links={mobileLinks}
+                solutions={solutions}
                 account={account}
                 ctaLabel={cta("bookFreeDemo")}
                 email={site("email")}

@@ -1,30 +1,35 @@
 """Which language the call is in, decided from what the caller says (pure, no LiveKit imports).
 
-There is no keypad menu. The agent greets in French and English at once; a
-speech-to-text stream that listens to the caller reports, per utterance, which
-language it heard, and this module turns those reports into one decision:
+There is no keypad menu. The call is answered in the line's start language (Canadian
+French on a bilingual line), and a speech-to-text stream that listens to the caller
+reports, per utterance, which language it heard. This module turns those reports
+into one decision:
 
-  * The first clear sentence decides the language. One or two short words
-    ("allô", "hello", "oui") only count if two of them agree.
-  * Once decided, a different language needs sustained evidence before the call
-    switches: two substantial, confident utterances in a row (three right after
-    the caller asked for a language out loud). One sentence never does, however
-    long: on a phone line the recogniser sometimes labels a whole French sentence
-    as English, and a call that flips on one mislabel then answers in English
-    until the caller has spoken French twice more. A borrowed word, a name or a
-    French sentence with "weekend" in it does not flip the call either.
-  * If nothing is clear after two utterances, the agent asks once, in both
-    languages. The caller's next answer decides. If that does not settle it
-    either, the call stays in the line's starting language and carries on.
-  * If detection stops working, the call keeps the language it has and the agent
-    is told to ask for itself when it is unsure.
+  * Until the caller has said one clear sentence, the call is in the start language
+    only provisionally (`decided` is False): the voice model is told to answer the
+    caller in whichever language they speak. A clear sentence in the start language
+    confirms it. A substantial one in the other language moves the call there.
+  * Each utterance carries two independent opinions: the recogniser's language tag,
+    and the language of the words it wrote down (`text_language`, from frequent
+    function words: "je", "vous", "the", "you"...). On a phone line the tag alone is
+    unreliable on short speech; when the words disagree with the tag, the words win.
+  * Once decided, the call switches on ONE strong utterance (tag and words agree, 3+
+    words, confident) or on two substantial ones in a row (4+ words, confident). A
+    borrowed word, a name or a French sentence with "weekend" in it does not flip it.
+  * After the caller asked for a language out loud, overruling that request needs
+    more: three substantial utterances, or a strong one and another.
+  * If detection stops working, the call keeps the language it has and the voice model
+    is told to follow the caller itself.
 
-An explicit request ("in English, please", the set_language tool) always wins
-and is final until the caller asks again.
+An explicit request ("in English, please", the set_language tool) always wins at once.
 
-The thresholds below are starting points, chosen without recordings of real
-callers. Measure them on real calls (see agents/receptionist/README.md) before
-treating them as tuned.
+History: until 2026-12-16 the opening was bilingual and ended in English, the first
+"clear" utterance (3 words) decided the call from the tag alone, and a decided call
+needed two 4-word sentences in a row to switch. On a real call, the agent's own
+"How can I help you?" came back from the caller's phone (echo, 5 words, tagged
+English 0.83) and decided the call in English; the caller's French (3 words, 0.99)
+was too short to count, and the voice model, told to speak English only, said it
+could only help in English.
 """
 
 from __future__ import annotations
@@ -36,16 +41,15 @@ from typing import Literal, Mapping, Sequence
 # reports one, this much confidence. Shorter speech is too easy to mislabel.
 MIN_WORDS = 3
 MIN_CONFIDENCE = 0.6
-# An utterance only counts towards switching a decided call when it is this
-# substantial: a short or hesitant one is where mislabels happen.
+# An utterance that counts towards moving the call to the other language.
 SWITCH_MIN_WORDS = 4
 SWITCH_MIN_CONFIDENCE = 0.75
-# Such utterances in a row, in the other language, that switch a decided call.
-SWITCH_STREAK = 2
-SWITCH_STREAK_AFTER_REQUEST = 3
-# Utterances heard without a decision before the agent asks which language.
-ASK_AFTER = 2
-# Utterances after the question that may still fail to settle it.
+# A strong utterance (tag and words agree) needs only this many words.
+STRONG_MIN_WORDS = 3
+# Weight needed to switch a decided call: a strong utterance weighs 2, a substantial one 1.
+SWITCH_WEIGHT = 2
+SWITCH_WEIGHT_AFTER_REQUEST = 3
+# Utterances after the question ("Français ou anglais?") that may still fail to settle it.
 ASK_PATIENCE = 2
 
 
@@ -69,11 +73,18 @@ def base_language(code: str | None) -> str | None:
 
 @dataclass(frozen=True)
 class Heard:
-    """One finished utterance, as far as the language logic cares: no words are kept."""
+    """One finished utterance, as far as the language logic cares: no words are kept.
+
+    `language` is the recogniser's tag; `text_language` the language of the words it
+    wrote ("fr", "en" or None when they do not say); `started_at` when its first words
+    came back (time.monotonic()), None when unknown.
+    """
 
     language: str | None
     words: int
     confidence: float | None = None
+    text_language: str | None = None
+    started_at: float | None = None
 
     @property
     def clear(self) -> bool:
@@ -83,13 +94,13 @@ class Heard:
 
     @property
     def counts_for_switch(self) -> bool:
-        """Enough to count towards switching a call whose language is decided."""
+        """Substantial enough to count towards moving the call to its language."""
         return self.words >= SWITCH_MIN_WORDS and (
             self.confidence is None or self.confidence >= SWITCH_MIN_CONFIDENCE
         )
 
 
-Action = Literal["set", "switch", "ask", "fallback"]
+Action = Literal["set", "switch", "fallback"]
 
 
 @dataclass(frozen=True)
@@ -101,6 +112,16 @@ class Verdict:
     reason: str
     # Utterances heard before this verdict, for measuring how quickly calls settle.
     heard: int
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """What one utterance says about the language: which one, and how strongly."""
+
+    language: str | None
+    clear: bool
+    # 2: tag and words agree; 1: substantial; 0: too thin to move the call.
+    weight: int
 
 
 class CallLanguage:
@@ -124,9 +145,12 @@ class CallLanguage:
         self._explicit = False
         self._heard = 0
         self._after_ask = 0
-        self._weak: list[Heard] = []
         self._streak_language: str | None = None
         self._streak = 0
+
+    @property
+    def languages(self) -> tuple[str, ...]:
+        return self._languages
 
     @property
     def detecting(self) -> bool:
@@ -137,38 +161,47 @@ class CallLanguage:
         """The other language, while the caller is part-way to switching to it."""
         return self._streak_language
 
+    def evidence(self, heard: Heard) -> Evidence:
+        """The language this utterance is in, by the recogniser's tag and its words."""
+        tag = base_language(heard.language)
+        tag = tag if tag in self._languages else None
+        text = heard.text_language if heard.text_language in self._languages else None
+        if text is not None and tag == text:
+            confident = heard.confidence is None or heard.confidence >= SWITCH_MIN_CONFIDENCE
+            strong = heard.words >= STRONG_MIN_WORDS and confident
+            return Evidence(text, heard.clear or strong, 2 if strong else int(heard.counts_for_switch))
+        if text is not None:
+            # The words disagree with the tag (or there is none): the words were heard,
+            # the tag was guessed. The tag's confidence says nothing about the words.
+            substantial = heard.words >= SWITCH_MIN_WORDS
+            return Evidence(text, heard.words >= MIN_WORDS, int(substantial))
+        return Evidence(tag, tag is not None and heard.clear, int(tag is not None and heard.counts_for_switch))
+
     def observe(self, heard: Heard) -> Verdict | None:
         """One utterance. A Verdict when the agent has something to do, else None."""
         if not self.detecting:
             return None
         self._heard += 1
-        language = base_language(heard.language)
-        if language not in self._languages:
-            language = None
+        evidence = self.evidence(heard)
         if not self.decided:
-            return self._undecided(heard, language)
-        return self._decided(heard, language)
+            return self._undecided(evidence)
+        return self._decided(evidence)
 
     # -- before the first decision --------------------------------------
 
-    def _undecided(self, heard: Heard, language: str | None) -> Verdict | None:
+    def _undecided(self, evidence: Evidence) -> Verdict | None:
         if self.asked:
-            return self._after_question(language)
-        if language is not None and heard.clear:
+            return self._after_question(evidence.language)
+        language = evidence.language
+        if language is None or not evidence.clear:
+            # Unclear speech leaves the call in its start language, still provisional:
+            # nobody is asked "French or English?", the voice model follows the caller.
+            return None
+        if language == self.start:
             return self._decide(language, "clear_speech")
-        if language is not None:
-            self._weak.append(Heard(language, heard.words, heard.confidence))
-            same = {h.language for h in self._weak[-2:]}
-            if (
-                len(self._weak) >= 2
-                and len(same) == 1
-                and sum(h.words for h in self._weak[-2:]) >= MIN_WORDS
-            ):
-                return self._decide(language, "short_utterances_agree")
-        if self._heard >= ASK_AFTER:
-            self.asked = True
-            return Verdict("ask", None, "unclear", self._heard)
-        return None
+        if evidence.weight >= 1:
+            return self._decide(language, "clear_speech")
+        return None  # a short sentence in the other language: not enough to leave French
 
     def _after_question(self, language: str | None) -> Verdict | None:
         # The caller was asked "French or English?": whichever language the answer
@@ -184,26 +217,27 @@ class CallLanguage:
     def _decide(self, language: str, reason: str) -> Verdict:
         self.decided = True
         self.language = language
-        self._weak.clear()
         return Verdict("set", language, reason, self._heard)
 
     # -- after a decision -----------------------------------------------
 
-    def _decided(self, heard: Heard, language: str | None) -> Verdict | None:
-        if language is None or not heard.clear:
+    def _decided(self, evidence: Evidence) -> Verdict | None:
+        language = evidence.language
+        if language is None or not evidence.clear:
             return None  # too little to count for or against the current language
         if language == self.language:
             self._streak_language, self._streak = None, 0
             return None
-        if not heard.counts_for_switch:
+        if evidence.weight == 0:
             return None  # too thin to move a decided call, too clear to dismiss the streak
         if self._streak_language == language:
-            self._streak += 1
+            self._streak += evidence.weight
         else:
-            self._streak_language, self._streak = language, 1
-        needed = SWITCH_STREAK_AFTER_REQUEST if self._explicit else SWITCH_STREAK
+            self._streak_language, self._streak = language, evidence.weight
+        needed = SWITCH_WEIGHT_AFTER_REQUEST if self._explicit else SWITCH_WEIGHT
         if self._streak >= needed:
             self.language = language
+            self._explicit = False
             self._streak_language, self._streak = None, 0
             return Verdict("switch", language, "sustained_speech", self._heard)
         return None
@@ -218,12 +252,22 @@ class CallLanguage:
         self.language = language
         self.decided = True
         self._explicit = True
-        self._weak.clear()
+        self._streak_language, self._streak = None, 0
+        return changed
+
+    def follow(self, language: str) -> bool:
+        """The caller is plainly speaking `language` (their words and the voice model's
+        reply agree): make it the call's language, without the weight of a request."""
+        if language not in self._languages:
+            return False
+        changed = language != self.language
+        self.language = language
+        self.decided = True
         self._streak_language, self._streak = None, 0
         return changed
 
     def note_asked(self) -> None:
-        """"French or English?" was said aloud (by the agent or the model): the next words answer it."""
+        """"French or English?" was said aloud (by the model): the next words answer it."""
         if self._detect and not self.decided:
             self.asked = True
 

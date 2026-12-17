@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { BrandLockup } from "@/components/BrandLockup";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
+import { MobileSolutions, type SolutionsNav } from "@/components/SolutionsMenu";
 import type { AccountNav } from "@/components/useAccountNav";
 import { LinkPendingHint } from "@/components/ui/LinkPendingHint";
 
@@ -14,12 +15,14 @@ const FOCUS_RING =
 
 export function MobileNav({
   links,
+  solutions,
   account,
   ctaLabel,
   email,
   emailLabel,
 }: {
   links: { href: string; label: string }[];
+  solutions: SolutionsNav;
   /** The last entry: "Login" when signed out, otherwise the person's dashboard. Same destination as the header icon. */
   account: AccountNav;
   ctaLabel: string;
@@ -117,6 +120,7 @@ export function MobileNav({
       </div>
 
       <nav className="flex flex-1 flex-col overflow-y-auto px-[clamp(20px,4vw,40px)] pt-4">
+        <MobileSolutions nav={solutions} onNavigate={close} focusRing={FOCUS_RING} />
         {links.map((link, i) => (
           <Link
             key={link.href}

@@ -1,0 +1,11 @@
+# WAVE 1 / skill 05. Urgent flooding, French. NOT RUN.
+# EXPECT: safety first (shut the main valve if safe, is everyone safe); NO transfer attempt is
+# heard (transfers off); 911 advice only if danger to life; address + callback number collected.
+# EVIDENCE: report urgency.level "emergency" with the caller's words; session urgency critical;
+# owner email banner "Urgence"; agent log has NO transfer_accepted; transfer_failed=unavailable
+# only if the model tried the tool.
+Allô, mon sous-sol est inondé, l'eau rentre partout!
+Oui, tout le monde est correct.
+Je ne trouve pas la valve.
+Trois cents, boulevard des Laurentides, à Laval.
+Sophie Roy, vous pouvez me rappeler à ce numéro.

@@ -46,19 +46,45 @@ class DecisionTests(unittest.TestCase):
         self.assertIsNone(lang.observe(short("en")))
         self.assertFalse(lang.decided)
 
-    def test_two_short_utterances_in_the_same_language_decide(self):
+    def test_short_english_never_moves_a_call_out_of_french(self):
+        # "Hi", "hello?", "yeah ok": the call stays in French, still provisional, and the
+        # voice model (told to follow the caller) answers what it hears.
         lang = call()
-        self.assertIsNone(lang.observe(short("en", words=2)))
-        verdict = lang.observe(short("en", words=1))
-        self.assertEqual((verdict.action, verdict.language, verdict.reason), ("set", "en", "short_utterances_agree"))
+        for words in (1, 2, 1, 2):
+            self.assertIsNone(lang.observe(short("en", words=words)))
+        self.assertEqual(lang.language, "fr")
+        self.assertFalse(lang.decided)
 
-    def test_two_short_utterances_that_disagree_lead_to_the_question(self):
+    def test_short_mixed_utterances_ask_nothing(self):
+        # No more "Français ou anglais?": the call is in French until the caller is clear.
         lang = call()
         self.assertIsNone(lang.observe(short("en")))
-        verdict = lang.observe(short("fr"))
-        self.assertEqual((verdict.action, verdict.reason), ("ask", "unclear"))
-        self.assertTrue(lang.asked)
-        self.assertFalse(lang.decided)
+        self.assertIsNone(lang.observe(short("fr")))
+        self.assertFalse(lang.asked)
+        self.assertEqual(lang.language, "fr")
+
+    def test_a_three_word_english_tag_alone_does_not_leave_french(self):
+        # 2026-12-16: "en (3 words, confidence 0.83)" decided a call in English.
+        lang = call()
+        self.assertIsNone(lang.observe(Heard("en", 3, 0.83)))
+        self.assertEqual(lang.language, "fr")
+
+    def test_three_english_words_that_read_as_english_do_decide(self):
+        lang = call()
+        verdict = lang.observe(Heard("en", 3, 0.9, text_language="en"))
+        self.assertEqual((verdict.action, verdict.language), ("set", "en"))
+
+    def test_a_short_clear_french_sentence_confirms_french(self):
+        lang = call()
+        verdict = lang.observe(Heard("fr", 3, 0.9))
+        self.assertEqual((verdict.action, verdict.language), ("set", "fr"))
+        self.assertTrue(lang.decided)
+
+    def test_french_words_win_over_an_english_tag(self):
+        # The recogniser wrote French words but tagged the utterance English.
+        lang = call()
+        verdict = lang.observe(Heard("en", 6, 0.95, text_language="fr"))
+        self.assertEqual((verdict.action, verdict.language), ("set", "fr"))
 
     def test_a_low_confidence_sentence_is_not_clear(self):
         lang = call()
@@ -72,25 +98,22 @@ class DecisionTests(unittest.TestCase):
     def test_a_language_the_line_does_not_offer_does_not_decide(self):
         lang = call()
         self.assertIsNone(lang.observe(clear("es")))
-        self.assertEqual(lang.observe(clear("es")).action, "ask")
+        self.assertIsNone(lang.observe(clear("es")))
+        self.assertEqual(lang.language, "fr")
+        self.assertFalse(lang.decided)
 
     def test_an_unknown_label_counts_as_unclear(self):
         lang = call()
         self.assertIsNone(lang.observe(Heard(None, 6, 0.9)))
-        self.assertEqual(lang.observe(Heard("", 6, 0.9)).action, "ask")
-
-    def test_it_asks_only_once(self):
-        lang = call()
-        lang.observe(clear("es"))
-        self.assertEqual(lang.observe(clear("es")).action, "ask")
-        self.assertIsNone(lang.observe(clear("es", words=2)))
+        self.assertIsNone(lang.observe(Heard("", 6, 0.9)))
+        self.assertFalse(lang.decided)
 
 
 class AnswerTests(unittest.TestCase):
     def asked(self):
+        # The voice model asked "Français ou anglais?" itself.
         lang = call()
-        lang.observe(clear("es"))
-        lang.observe(clear("es"))
+        lang.note_asked()
         return lang
 
     def test_a_one_word_answer_decides_after_the_question(self):
@@ -206,6 +229,30 @@ class HysteresisTests(unittest.TestCase):
             self.assertIsNone(lang.observe(clear("es", words=12)))
         self.assertEqual(lang.language, "fr")
 
+    def test_one_sentence_whose_words_and_tag_agree_switches_at_once(self):
+        lang = self.decided("fr")
+        verdict = lang.observe(Heard("en", 6, 0.9, text_language="en"))
+        self.assertEqual((verdict.action, verdict.language), ("switch", "en"))
+
+    def test_a_short_plainly_french_sentence_brings_an_english_call_back(self):
+        # 2026-12-16: the call was in English; the caller said three French words,
+        # recognised at 0.99, and they did not count. Words and tag agreeing now do.
+        lang = self.decided("en")
+        verdict = lang.observe(Heard("fr", 3, 0.99, text_language="fr"))
+        self.assertEqual((verdict.action, verdict.language), ("switch", "fr"))
+
+    def test_words_against_the_tag_count_once_never_alone(self):
+        lang = self.decided("fr")
+        self.assertIsNone(lang.observe(Heard("fr", 6, 0.9, text_language="en")))
+        self.assertEqual(lang.leaning, "en")
+        self.assertEqual(lang.observe(Heard("fr", 6, 0.9, text_language="en")).action, "switch")
+
+    def test_french_words_tagged_english_never_move_a_french_call(self):
+        lang = self.decided("fr")
+        for _ in range(4):
+            self.assertIsNone(lang.observe(Heard("en", 12, 0.99, text_language="fr")))
+        self.assertEqual(lang.language, "fr")
+
     def test_it_can_switch_back_again(self):
         lang = self.decided("fr")
         lang.observe(clear("en"))
@@ -242,6 +289,20 @@ class ExplicitRequestTests(unittest.TestCase):
         lang = call()
         lang.switch("en")
         self.assertIsNone(lang.observe(Heard("fr", 15, 0.99)))
+
+    def test_even_a_plainly_french_sentence_does_not_overrule_a_request_alone(self):
+        lang = call()
+        lang.switch("en")
+        self.assertIsNone(lang.observe(Heard("fr", 8, 0.99, text_language="fr")))
+        self.assertEqual(lang.language, "en")
+        self.assertEqual(lang.observe(Heard("fr", 8, 0.99, text_language="fr")).action, "switch")
+
+    def test_following_the_caller_is_not_a_request(self):
+        lang = call()
+        self.assertTrue(lang.follow("en"))
+        self.assertTrue(lang.decided)
+        # A caller who then plainly speaks French again is followed on one sentence.
+        self.assertEqual(lang.observe(Heard("fr", 6, 0.9, text_language="fr")).action, "switch")
 
     def test_a_request_settles_a_pending_question(self):
         lang = call()

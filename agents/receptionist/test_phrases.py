@@ -38,11 +38,32 @@ CFG = {
 
 
 class OpeningTests(unittest.TestCase):
-    def test_the_greeting_is_bilingual_in_one_pass(self):
+    def test_a_bilingual_line_is_answered_in_french_only(self):
+        # The server still sends a bilingual opening that ends in English: a French
+        # caller then answered right after English, and the agent's own English came
+        # back as echo and decided the call (2026-12-16). The pickup is French only.
+        self.assertEqual(
+            phrases.opening_lines(CFG),
+            [("fr", "Bonjour, ici Acme."), ("fr", "Comment puis-je vous aider ?")],
+        )
         text = phrases.opening_instruction(CFG)
-        self.assertLess(text.index("Bonjour, ici Acme."), text.index("How can I help you?"))
-        self.assertIn('[Canadian French (Québec)] "Bonjour, ici Acme."', text)
-        self.assertIn('[North American English] "How can I help you?"', text)
+        self.assertNotIn("How can I help you", text)
+        self.assertNotIn("North American English", text)
+
+    def test_the_owners_own_french_question_is_used(self):
+        cfg = dict(CFG)
+        cfg["languageSelect"] = dict(
+            CFG["languageSelect"],
+            afterChoice={"fr": {"question": "Qu'est-ce que je peux faire pour vous ?"}},
+        )
+        self.assertEqual(phrases.opening_lines(cfg)[-1], ("fr", "Qu'est-ce que je peux faire pour vous ?"))
+
+    def test_a_bilingual_line_that_starts_in_english_opens_in_english(self):
+        cfg = {"businessName": "Acme", "receptionistName": "Sophie", "languageSelect": dict(CFG["languageSelect"], startLanguage="en")}
+        self.assertEqual(
+            phrases.opening_lines(cfg),
+            [("en", "Hello, this is Sophie from Acme."), ("en", "How can I help you?")],
+        )
 
     def test_there_is_no_keypad_menu_in_the_opening(self):
         text = phrases.opening_instruction(CFG)
@@ -54,13 +75,15 @@ class OpeningTests(unittest.TestCase):
         older = {"businessName": "Acme", "languageSelect": {"opening": CFG["languageSelect"]["opening"]}}
         text = phrases.opening_instruction(older)
         self.assertIn('"Bonjour, ici Lucie de Acme."', text)
-        self.assertIn('"How can I help you?"', text)
+        self.assertIn('"Comment puis-je vous aider ?"', text)
+        self.assertNotIn("How can I help you", text)
         self.assertNotIn("press 1", text)
 
-    def test_an_empty_config_still_greets_in_both_languages(self):
-        text = phrases.opening_instruction({})
-        self.assertIn("Bonjour", text)
-        self.assertIn("How can I help you?", text)
+    def test_an_empty_config_greets_in_french(self):
+        self.assertEqual(
+            phrases.opening_lines({}),
+            [("fr", "Bonjour, ici Lucie."), ("fr", "Comment puis-je vous aider ?")],
+        )
 
     def test_a_single_language_line_greets_and_asks_in_that_language(self):
         cfg = {
@@ -187,17 +210,40 @@ class DirectiveTests(unittest.TestCase):
     def test_french_directive_names_quebec_french(self):
         self.assertIn("Québec", phrases.language_directive("fr"))
 
-    def test_an_unknown_language_follows_the_caller_and_asks_when_unsure(self):
-        text = phrases.language_directive(None)
-        self.assertIn("not known yet", text)
-        self.assertIn("Reply in the language the caller speaks", text)
-        self.assertIn("Français ou anglais? French or English?", text)
+    def test_before_the_caller_is_heard_the_call_is_french_and_follows_the_caller(self):
+        for text in (phrases.language_directive("fr", confirmed=False), phrases.language_directive(None)):
+            self.assertIn("The call starts in Canadian French (Québec)", text)
+            self.assertIn("Reply in the language the caller speaks to you", text)
+            self.assertIn("if they answer in English, reply in North American English", text)
+            self.assertNotIn("Français ou anglais", text)
 
-    def test_with_detection_the_model_switches_only_when_asked(self):
+    def test_with_detection_the_model_still_switches_at_once_when_asked(self):
         text = phrases.language_directive("fr", detecting=True)
         self.assertIn("LANGUAGE UPDATE", text)
-        self.assertIn("only when the caller asks, out loud", text)
-        self.assertNotIn("clearly talks to you in full sentences", text)
+        self.assertIn("call set_language and answer in that language right away", text)
+
+    def test_no_rule_ever_limits_the_model_to_one_language(self):
+        # 2026-12-16: told "Speak only North American English", the voice model told a
+        # French caller it could only help in English.
+        texts = [
+            phrases.language_directive(language, detecting=detecting, confirmed=confirmed)
+            for language in ("fr", "en", None)
+            for detecting in (True, False)
+            for confirmed in (True, False)
+        ]
+        texts += [phrases.language_update(lang) for lang in ("fr", "en")]
+        texts += [phrases.language_drift_update(lang) for lang in ("fr", "en")]
+        texts += [phrases.switched_instruction(lang) for lang in ("fr", "en")]
+        for text in texts:
+            self.assertNotIn("speak only", text.lower())
+        for text in texts[:-6]:
+            self.assertIn("never tell a caller that you can only speak one language", text)
+        for lang in ("fr", "en"):
+            self.assertIn("you speak French and English", phrases.switched_instruction(lang))
+
+    def test_every_switch_keeps_the_voice_and_the_conversation(self):
+        for text in (phrases.language_directive("fr"), phrases.language_update("en")):
+            self.assertTrue("same voice" in text or "everything the caller already told you" in text, text)
 
     def test_without_detection_the_model_switches_on_full_sentences(self):
         text = phrases.language_directive("fr", detecting=False)
@@ -250,14 +296,24 @@ class ReplyLanguageTests(unittest.TestCase):
     def test_the_correction_names_only_the_calls_language(self):
         text = phrases.language_drift_update("fr")
         self.assertIn("LANGUAGE CORRECTION", text)
-        self.assertIn("Speak only Canadian French", text)
+        self.assertIn("Reply in Canadian French", text)
         self.assertNotIn("English", text)
 
     def test_the_directive_says_a_misrecognised_sentence_is_not_a_switch(self):
         for language in ("fr", "en"):
             text = phrases.language_directive(language)
             self.assertIn("in the wrong language", text)
-            self.assertIn("in every reply", text)
+            self.assertIn("including after a tool result", text)
+
+    def test_short_caller_speech_is_read_on_two_telltale_words(self):
+        self.assertEqual(phrases.speech_language("oui je veux"), "fr")
+        self.assertEqual(phrases.speech_language("Est-ce que vous parlez français?"), "fr")
+        self.assertEqual(phrases.speech_language("can you speak French"), "en")
+        self.assertEqual(phrases.speech_language("yes it is"), "en")
+        for text in ("Tremblay", "1230 Saint-Denis", "OK", "", None):
+            self.assertIsNone(phrases.speech_language(text), text)
+        # The agent's own replies still need three.
+        self.assertIsNone(phrases.reply_language("oui je"))
 
     def test_a_french_greeting_on_an_english_sentence_is_still_english(self):
         self.assertEqual(phrases.reply_language("Bonjour, how are you today?"), "en")

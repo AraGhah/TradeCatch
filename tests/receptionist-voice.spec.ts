@@ -1,5 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { freshIp } from "./support/admin-session";
+import { waitForElementHydration } from "./support/hydration";
 
 /**
  * Voice mode of the website demo. Headless Chromium has no microphone and no
@@ -15,6 +17,13 @@ declare global {
     __micError: string | null;
   }
 }
+
+const test = base.extend({
+  extraHTTPHeaders: async ({}, provide) => {
+    // The demo endpoint enforces its own per-client limit in browser tests.
+    await provide({ "x-forwarded-for": freshIp() });
+  },
+});
 
 async function stubSpeech(page: Page, options: { supported?: boolean } = {}) {
   await page.addInitScript(
@@ -114,16 +123,10 @@ async function stubSpeech(page: Page, options: { supported?: boolean } = {}) {
 
 async function demoSection(page: Page, path: string) {
   await page.goto(path);
-  await page
-    .waitForFunction(
-      () => Boolean(document.querySelector("#try-it")?.closest('div[style*="transform"]')),
-      undefined,
-      { timeout: 10_000 },
-    )
-    .catch(() => undefined);
   const section = page.locator("#try-it");
   await section.scrollIntoViewIfNeeded();
   await expect(section).toBeVisible();
+  await waitForElementHydration(page, "#try-it [role='group'] button");
   return section;
 }
 
@@ -292,6 +295,10 @@ test.describe("receptionist demo: speak with your voice", () => {
     test(`${path} voice controls have no WCAG A/AA violations`, async ({ page }) => {
       await stubSpeech(page);
       const section = await demoSection(page, path);
+      const french = path.startsWith("/fr/");
+      await expect(
+        section.getByRole("radio", { name: french ? "Parler" : "Speak" }),
+      ).toBeChecked();
       const analyze = async () => {
         const results = await new AxeBuilder({ page })
           .include("#try-it")
@@ -305,10 +312,23 @@ test.describe("receptionist demo: speak with your voice", () => {
         ).toEqual([]);
       };
       await analyze();
+      const startResponse = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/receptionist/demo" &&
+          response.request().method() === "POST" &&
+          response.request().postDataJSON()?.action === "start",
+      );
+      // Exercise keyboard activation after the idle accessibility scan.
       await section
-        .getByRole("button", { name: /^(During business hours|Pendant les heures)/ })
-        .click();
-      await expect(section.getByRole("log")).not.toBeEmpty();
+        .getByRole("button", {
+          name: french ? /^Pendant les heures d.ouverture/ : /^During business hours/,
+        })
+        .press("Enter");
+      const response = await startResponse;
+      expect(response.ok(), `Demo start returned HTTP ${response.status()}`).toBe(true);
+      await expect(section.getByRole("log")).toContainText(
+        french ? "Plomberie Nord (démo)" : "Nord Plumbing (demo)",
+      );
       await analyze();
     });
   }

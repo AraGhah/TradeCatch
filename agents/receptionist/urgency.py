@@ -47,12 +47,15 @@ _EMERGENCY = _any(
         r"(?:odeur|fuite|sent le) (?:de )?gaz",
         r"ca sent le gaz",
         r"carbon monoxide|co (?:alarm|detector)|monoxyde",
-        r"(?:there'?s|there is|a|on) fire|on feu|(?:il y a|y a) (?:le |du )?feu|en feu",
+        # Not equipment named after the danger: "a fire pit", "a fire extinguisher".
+        r"(?:there'?s|there is|a|on) fire(?! (?:pits?|extinguishers?|inspections?|wood)\b)"
+        r"|on feu|(?:il y a|y a) (?:le |du )?feu|en feu",
         r"(?:there'?s|there is|full of|lots of) smoke|(?:de la|plein de) fumee",
-        r"sparks?|sparking|etincelles?",
+        r"sparks?(?! plugs?\b)|sparking|etincelles?",
         r"(?:water|eau) (?:is )?(?:pouring|everywhere|partout)",
         r"(?:eau )?(?:qui )?(?:coule|sort|rentre|entre|gicle) partout",
-        r"flood(?:ing|ed)?|inond(?:e|ee|ation)|degat d'eau majeur",
+        # Not "flood lights" (outdoor lighting).
+        r"flood(?:ing|ed)?(?! lights?\b)|inond(?:e|ee|ation)|degat d'eau majeur",
         r"(?:someone|somebody|quelqu'un) (?:is )?(?:hurt|injured|blesse)",
     ]
 )

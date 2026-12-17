@@ -1320,3 +1320,181 @@ body.demo-video-active {
   outline: none;
   box-shadow: none;
 }
+
+/* Solutions menu (SolutionsMenu.tsx): the panel drops in from the header, its
+   items follow. Open and close never wait for the animation. */
+.tc-menu-panel {
+  animation: tc-menu-in 0.26s var(--ease-out);
+  transform-origin: 30% 0;
+}
+.tc-menu-item {
+  animation: tc-menu-item-in 0.34s var(--ease-out) backwards;
+}
+@keyframes tc-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.985);
+  }
+}
+@keyframes tc-menu-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Page titles rise a short way into place on load. Transform only, so the
+   title counts as painted at once (it is the largest element on the page). */
+.tc-rise {
+  animation: tc-rise 0.8s var(--ease-out) var(--rise-delay, 0ms) backwards;
+}
+@keyframes tc-rise {
+  from {
+    transform: translateY(0.42em);
+  }
+}
+
+/* Line drawings draw themselves: on load in a hero (.tc-art-intro), when they
+   scroll in below it ([data-reveal]), and again when their card is hovered.
+   Every stroke has pathLength="1". Finished state by default. */
+.tc-industry-art [data-art],
+.tc-draw-icon path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.tc-art-intro [data-art] {
+  animation: tc-draw 1.5s cubic-bezier(0.5, 0, 0.2, 1) 0.15s backwards;
+}
+.tc-art-intro [data-art="accent"] {
+  animation-duration: 0.8s;
+  animation-delay: 1.3s;
+}
+[data-reveal] .tc-industry-art [data-art],
+[data-reveal] .tc-draw-icon path {
+  transition: stroke-dashoffset 1.3s cubic-bezier(0.5, 0, 0.2, 1) 0.15s;
+}
+[data-reveal].reveal-pending:not(.is-visible) .tc-industry-art [data-art],
+[data-reveal].reveal-pending:not(.is-visible) .tc-draw-icon path {
+  stroke-dashoffset: 1;
+}
+@keyframes tc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* A card that answers the pointer: it lifts, an ember line draws across its
+   top edge and its drawing is redrawn. Uses `translate`, so it never fights
+   the scroll reveal, which moves `transform`. */
+.tc-lift {
+  position: relative;
+  overflow: hidden;
+}
+[data-reveal].tc-lift,
+.tc-lift {
+  transition:
+    transform 0.7s var(--ease-out),
+    translate 0.35s var(--ease-out),
+    border-color 0.35s var(--ease-out),
+    box-shadow 0.35s var(--ease-out);
+}
+.tc-lift::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--color-orange);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out);
+  pointer-events: none;
+}
+
+/* Ruled rows: an ember line runs along the rule as the row scrolls in. Tied to
+   the scroll position where the browser supports it, otherwise left out. */
+.tc-lineitem::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: var(--color-orange);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tc-lineitem::before {
+      animation: tc-rule linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 46%;
+    }
+  }
+}
+@keyframes tc-rule {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Tabs: the new panel settles in, its check marks draw one after another. */
+.tc-tab-panel {
+  animation: tc-tab-in 0.4s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .tc-lift:hover {
+    translate: 0 -3px;
+    box-shadow: 0 20px 40px -26px rgb(var(--ink-rgb) / 0.4);
+  }
+  .tc-lift:hover::after {
+    transform: scaleX(1);
+  }
+  .group:hover .tc-draw-icon path,
+  .group:hover .tc-industry-art [data-art="accent"],
+  .group:hover .tc-menu-icon path {
+    animation: tc-draw 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+}
+.tc-menu-icon path {
+  stroke-dasharray: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-lift:hover {
+    translate: none;
+  }
+}
+
+/* Lists that arrive with their row: check marks draw, chips slide in, in turn
+   (--n is the position). Same observer as [data-reveal], visible by default. */
+.tc-checks path {
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 0.5s var(--ease-out)
+    calc(250ms + var(--n, 0) * 70ms);
+}
+.tc-checks.reveal-pending:not(.is-visible) path {
+  stroke-dashoffset: 1;
+}
+.tc-chips li {
+  transition: translate 0.6s var(--ease-out) calc(80ms + var(--n, 0) * 70ms);
+}
+.tc-chips.reveal-pending:not(.is-visible) li {
+  translate: 28px 0;
+}
+
+/* How it works, hero: the six steps light up once, like a call being passed on. */
+@media (prefers-reduced-motion: no-preference) {
+  .tc-relay {
+    animation: tc-relay 1.1s ease-out calc(500ms + var(--n, 0) * 420ms);
+  }
+}
+@keyframes tc-relay {
+  25% {
+    border-color: var(--color-orange);
+    background-color: rgb(228 118 43 / 0.16);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-chips.reveal-pending:not(.is-visible) li {
+    translate: none;
+  }
+}
