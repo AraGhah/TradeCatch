@@ -57,14 +57,37 @@ export default async function IndustriesPage({
     <>
       <section className="relative isolate overflow-hidden bg-navy text-white">
         <span aria-hidden="true" className={styles.heroRule} />
-        <Container className="pt-[clamp(40px,6vw,88px)] pb-[clamp(44px,6vw,96px)]">
-          <p className="text-mono-label m-0 text-orange-dark">{t("eyebrow")}</p>
-          <h1 className="mt-5 mb-0 max-w-[18ch] font-heading text-[clamp(2.25rem,5.4vw,4.5rem)] font-extrabold leading-[1.03] tracking-[-0.042em] text-balance">
-            {t("headline")}
-          </h1>
-          <p className="mt-6 mb-0 max-w-[60ch] text-[clamp(16px,1.35vw,19px)] leading-[1.6] text-white/72">
-            {t("intro")}
-          </p>
+        <Container className="grid items-center gap-x-[clamp(32px,5vw,80px)] gap-y-10 pt-[clamp(40px,6vw,88px)] pb-[clamp(44px,6vw,96px)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+          <div className="min-w-0">
+            <p className="text-mono-label m-0 text-orange-dark">{t("eyebrow")}</p>
+            <h1 className="tc-rise mt-5 mb-0 max-w-[18ch] font-heading text-[clamp(2.25rem,5.4vw,4.5rem)] font-extrabold leading-[1.03] tracking-[-0.042em] text-balance">
+              {t("headline")}
+            </h1>
+            <p className="mt-6 mb-0 max-w-[60ch] text-[clamp(16px,1.35vw,19px)] leading-[1.6] text-white/72">
+              {t("intro")}
+            </p>
+          </div>
+          {/* The directory as a small board of lines: pick one to open it. */}
+          <ul className="tc-art-intro m-0 hidden list-none grid-cols-2 gap-3 p-0 lg:grid">
+            {sectors.slice(0, 4).map((entry) => (
+              <li key={entry.id}>
+                <Link
+                  href={{ pathname: "/industries/[slug]", params: { slug: entry.slug } }}
+                  className="group block overflow-hidden rounded-[var(--radius-lg)] border border-white/10 bg-ink-panel transition-colors duration-300 hover:border-white/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+                >
+                  {entry.page?.photos?.[0] ? (
+                    <IndustryPhoto slot={{ ...entry.page.photos[0], id: `hero-${entry.id}` }} locale={lang} captioned={false} className="aspect-[8/5] min-h-0 rounded-none border-0" sizes="18vw" />
+                  ) : null}
+                  <span className="flex items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-[14px] font-semibold text-white">
+                    {entry.title[lang]}
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className="shrink-0 text-orange transition-[translate] duration-200 group-hover:translate-x-1">
+                      <path d="M3 8h10M9 4l4 4-4 4" />
+                    </svg>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Container>
       </section>
 
@@ -109,7 +132,7 @@ export default async function IndustriesPage({
               </div>
             </div>
             {featured.page.photos?.length ? (
-              <div className="grid grid-cols-2 gap-3 [height:clamp(300px,36vw,480px)]">
+              <div data-reveal className="grid grid-cols-2 gap-3 [height:clamp(300px,36vw,480px)]">
                 {featured.page.photos.slice(0, 3).map((slot, i) => (
                   <IndustryPhoto
                     key={slot.id}
@@ -137,17 +160,17 @@ export default async function IndustriesPage({
               </h2>
               <p className="mt-3 mb-0 text-[16px] leading-[1.6] text-muted">{t("gridIntro")}</p>
             </div>
-            <ul className="mt-8 mb-0 grid list-none gap-4 p-0 md:grid-cols-2">
-              {others.map((entry) => {
+            <ul className="mt-8 mb-0 grid list-none gap-4 p-0 md:grid-cols-3">
+              {others.map((entry, i) => {
                 const slot = entry.page?.photos?.[0];
                 return (
-                  <li key={entry.id} data-reveal>
+                  <li key={entry.id} data-reveal data-reveal-index={i}>
                     <Link
                       href={{ pathname: "/industries/[slug]", params: { slug: entry.slug } }}
-                      className="group grid h-full overflow-hidden rounded-[var(--radius-lg)] border border-[rgb(var(--ink-rgb)/0.12)] bg-paper transition-[border-color,translate,box-shadow] duration-300 ease-(--ease-out) hover:-translate-y-0.5 hover:border-navy hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange motion-reduce:hover:translate-y-0 sm:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]"
+                      className="group grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[var(--radius-lg)] border border-[rgb(var(--ink-rgb)/0.12)] bg-paper transition-[border-color,translate,box-shadow] duration-300 ease-(--ease-out) hover:-translate-y-0.5 hover:border-navy hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange motion-reduce:hover:translate-y-0"
                     >
                       {slot ? (
-                        <IndustryPhoto slot={slot} locale={lang} className="min-h-[180px] rounded-none border-0" sizes="(min-width: 768px) 20vw, 100vw" />
+                        <IndustryPhoto slot={slot} locale={lang} captioned={false} className="aspect-[16/10] rounded-none border-0" sizes="(min-width: 768px) 30vw, 100vw" />
                       ) : (
                         <span aria-hidden="true" />
                       )}
