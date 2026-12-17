@@ -15,6 +15,8 @@ export const DEMO_TRADE_OPTION_INDEX: Readonly<Record<string, number>> = {
   exterior: 5,
   "snow-removal": 9,
   "property-management": 9,
+  restaurants: 9,
+  barbershops: 9,
   "real-estate": 9,
   automotive: 9,
   "beauty-wellness": 9,
