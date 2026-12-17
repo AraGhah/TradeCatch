@@ -66,8 +66,11 @@ export type CapabilityId =
   | "renewalCampaigns"
   | "industryIntakeFields";
 
-/** The three outcomes the workflow diagram may show. */
-export type OutcomeKind = "confirmed" | "requested" | "humanFollowUp";
+/**
+ * How a call can end. "handled" is something TradeCatch finishes by itself
+ * (an address texted, an estimate followed up), with nothing to confirm.
+ */
+export type OutcomeKind = "confirmed" | "requested" | "handled" | "humanFollowUp";
 
 /** Hand-drawn, original SVG motif shown in a photo slot until licensed photography is approved. */
 export type ArtMotif =
@@ -81,7 +84,25 @@ export type ArtMotif =
   | "spark"
   | "roof"
   | "leaf"
-  | "snow";
+  | "snow"
+  | "table"
+  | "bell"
+  | "ledger"
+  | "pole"
+  | "scissors";
+
+/** Small drawn icon on a benefit card (src/components/industries/BenefitIcon.tsx). */
+export type BenefitIconId =
+  | "languages"
+  | "address"
+  | "urgent"
+  | "followUp"
+  | "alert"
+  | "calendar"
+  | "same"
+  | "shield"
+  | "note"
+  | "text";
 
 /**
  * A slot for owner-supplied, licensed photography. `src` stays undefined until
@@ -101,7 +122,7 @@ export type PhotoSlot = {
   height?: number;
 };
 
-export type Benefit = { title: Localized; body: Localized };
+export type Benefit = { icon: BenefitIconId; title: Localized; body: Localized };
 export type Problem = { title: Localized; body: Localized };
 export type Faq = { q: Localized; a: Localized };
 
@@ -125,6 +146,8 @@ export type DemoScenario = {
 export type WorkflowOutcome = {
   kind: OutcomeKind;
   capability: CapabilityId;
+  /** One question and one answer: the fictional call that leads to this outcome. */
+  exchange: { caller: Localized; receptionist: Localized };
   title: Localized;
   body: Localized;
 };
@@ -165,7 +188,6 @@ export type IndustryPageContent = {
   tabs?: FeatureTab[];
   trades?: ChildTradeSection[];
   faqs: Faq[];
-  limitations: Localized<string[]>;
   cta: { title: Localized; body: Localized };
 };
 
