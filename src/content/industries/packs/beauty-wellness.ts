@@ -81,6 +81,7 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
     ],
     benefits: [
       {
+        icon: "note",
         title: { en: "Service and time, noted", fr: "Le service et le moment, notés" },
         body: {
           en: "The service the client wants and the day and time they'd like are written into the request for you to confirm.",
@@ -88,6 +89,7 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
         },
       },
       {
+        icon: "text",
         title: { en: "Address and hours by text", fr: "Adresse et heures par texto" },
         body: {
           en: "When a caller asks, your address, phone and hours are texted to them, once a texting number is set up.",
@@ -95,6 +97,7 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
         },
       },
       {
+        icon: "shield",
         title: { en: "No advice, only the request", fr: "Aucun conseil, seulement la demande" },
         body: {
           en: "Questions about skin, allergies or treatments are left for you to answer. The receptionist does not give health advice.",
@@ -102,6 +105,7 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
         },
       },
       {
+        icon: "followUp",
         title: { en: "Missed callers texted back", fr: "Les appels manqués relancés par texto" },
         body: {
           en: "If a call slips through, the client gets a text within minutes so the request isn't lost.",
@@ -196,6 +200,16 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
         {
           kind: "requested",
           capability: "appointmentRequests",
+          exchange: {
+            caller: {
+              en: "Could I get a cut and colour Wednesday evening?",
+              fr: "Je pourrais avoir une coupe et une coloration mercredi soir?",
+            },
+            receptionist: {
+              en: "I've noted a cut and colour, Wednesday evening. The salon will confirm.",
+              fr: "C’est noté : coupe et coloration, mercredi soir. Le salon va confirmer.",
+            },
+          },
           title: { en: "Appointment requested", fr: "Rendez-vous demandé" },
           body: {
             en: "The preferred time waits for your confirmation.",
@@ -205,6 +219,16 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
         {
           kind: "humanFollowUp",
           capability: "ownerAlerts",
+          exchange: {
+            caller: {
+              en: "Is that treatment safe for sensitive skin?",
+              fr: "Ce soin convient-il à une peau sensible?",
+            },
+            receptionist: {
+              en: "I can't advise on that. I'll have the salon call you back.",
+              fr: "Je ne peux pas vous conseiller là-dessus. Je demande au salon de vous rappeler.",
+            },
+          },
           title: { en: "You call or text back", fr: "Vous rappelez ou textez" },
           body: {
             en: "Questions about treatments stay with you.",
@@ -212,8 +236,18 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
           },
         },
         {
-          kind: "requested",
+          kind: "handled",
           capability: "textBusinessInfo",
+          exchange: {
+            caller: {
+              en: "Where are you, and are you open Sunday?",
+              fr: "Vous êtes où, et êtes-vous ouverts dimanche?",
+            },
+            receptionist: {
+              en: "We're open Sunday from ten. I can text you the address.",
+              fr: "On ouvre à 10 h dimanche. Je peux vous texter l’adresse.",
+            },
+          },
           title: { en: "Address and hours sent", fr: "Adresse et heures envoyées" },
           body: {
             en: "Texted to the caller who asks, once texting is set up.",
@@ -271,20 +305,6 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
         },
       },
     ],
-    limitations: {
-      en: [
-        "It does not book into salon booking software: you confirm each appointment.",
-        "It never gives health, skin or treatment advice.",
-        "Cancellations are taken as messages; it does not change existing bookings.",
-        "Live call transfer is not offered today.",
-      ],
-      fr: [
-        "Il ne réserve pas dans un logiciel de rendez-vous : vous confirmez chaque rendez-vous.",
-        "Il ne donne jamais de conseil de santé, de peau ni de soin.",
-        "Les annulations sont prises comme des messages; il ne modifie pas les rendez-vous existants.",
-        "Le transfert d’appel en direct n’est pas offert pour l’instant.",
-      ],
-    },
     cta: {
       title: { en: "Hear a salon call, start to finish", fr: "Écoutez un appel de salon du début à la fin" },
       body: {
