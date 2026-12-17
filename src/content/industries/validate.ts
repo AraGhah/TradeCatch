@@ -121,11 +121,11 @@ export function validateRegistry(entries: readonly IndustryEntry[]): string[] {
       else if (parent.kind !== "sector") errors.push(`${at} parent must be a sector`);
       else if (entry.state === "published" && parent.state !== "published")
         errors.push(`${at} is published but its parent is ${parent.state}`);
-      if (entry.page) errors.push(`${at} trades are sections of their parent, not pages`);
     } else {
       if (entry.parentId) errors.push(`${at} sectors have no parent`);
       if (entry.state !== "draft" && !entry.page) errors.push(`${at} ${entry.state} sector has no page content`);
     }
+    if (entry.menu && !entry.page) errors.push(`${at} is placed in the menu but has no page to open`);
     if (entry.state !== "published" && !entry.stateReason)
       errors.push(`${at} ${entry.state} entry must say why (stateReason)`);
 

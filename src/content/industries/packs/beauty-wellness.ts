@@ -1,23 +1,33 @@
 import type { IndustryEntry } from "../types";
 
+/**
+ * Published at the owner's request (2026-12-17) with request-only claims: the salon
+ * confirms every time. The voice agent still asks every caller for the address
+ * of the work (src/product/receptionist/agent-config.ts), so this industry
+ * needs an on-premises intake before a customer goes live.
+ */
 export const BEAUTY_WELLNESS: IndustryEntry = {
   id: "beauty-wellness",
-  slug: "beauty-wellness",
+  slug: "salons-spas",
   kind: "sector",
-  state: "review",
-  stateReason:
-    "Clients come to the salon or studio, but the intake asks for the street address of the work, describes the request 'for a technician' and booking requires a confirmed service address (agents/receptionist/agent.py, src/product/receptionist/agent-config.ts). There is no service-and-practitioner intake. Publish after industry-specific intake (skill 46) and an on-premises booking path exist and a salon call has been tested.",
+  state: "published",
   intakeModel: "on-premises",
   order: 50,
-  title: { en: "Beauty and wellness", fr: "Beauté et bien-être" },
+  menu: {
+    group: "appointment",
+    order: 3,
+    icon: "salon",
+    line: { en: "Take beauty service requests", fr: "Prenez les demandes de soins" },
+  },
+  title: { en: "Salons and spas", fr: "Salons et spas" },
   summary: {
     en: "Salons, spas and studios: the service and the time the client wants.",
     fr: "Salons, spas et studios : le service et le moment voulus par le client.",
   },
   seo: {
     title: {
-      en: "Beauty and wellness: calls answered without stepping away from a client",
-      fr: "Beauté et bien-être : les appels répondus sans quitter votre client",
+      en: "Salons and spas: calls answered without stepping away from a client",
+      fr: "Salons et spas : les appels répondus sans quitter votre client",
     },
     description: {
       en: "TradeCatch answers salon, spa and studio calls in French or English, notes the service and the preferred time, texts your address and hours on request, and never gives health or treatment advice.",
@@ -35,7 +45,7 @@ export const BEAUTY_WELLNESS: IndustryEntry = {
   },
   page: {
     hero: {
-      eyebrow: { en: "Beauty and wellness", fr: "Beauté et bien-être" },
+      eyebrow: { en: "Salons and spas", fr: "Salons et spas" },
       headline: {
         en: ["Mid-appointment calls,", "answered without stepping away."],
         fr: ["Les appels en plein rendez-vous,", "répondus sans quitter votre poste."],

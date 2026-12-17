@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 import { routing } from "@/i18n/routing";
-import { INDUSTRY_PAGE_PATHNAME, INDUSTRIES, publishedSectors } from "./registry";
+import { INDUSTRY_PAGE_PATHNAME, INDUSTRIES, publishedPages } from "./registry";
 import type { IndustryEntry } from "./types";
 
 /** Bump when industry page copy meaningfully changes. */
-export const INDUSTRY_CONTENT_LAST_MODIFIED = new Date("2026-12-16");
+export const INDUSTRY_CONTENT_LAST_MODIFIED = new Date("2026-12-17");
 
 /** Localized path of an industry page, e.g. "/fr/industries/home-services". */
 export function industryPath(slug: string, locale: string): string {
@@ -22,7 +22,7 @@ export function industrySitemapEntries(
   entries: readonly IndustryEntry[] = INDUSTRIES,
 ): MetadataRoute.Sitemap {
   const base = siteUrl.replace(/\/$/, "");
-  return publishedSectors(entries).flatMap((entry) => {
+  return publishedPages(entries).flatMap((entry) => {
     const languages = {
       "en-CA": `${base}${industryPath(entry.slug, "en")}`,
       "fr-CA": `${base}${industryPath(entry.slug, "fr")}`,

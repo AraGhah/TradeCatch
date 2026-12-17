@@ -1,23 +1,33 @@
 import type { IndustryEntry } from "../types";
 
+/**
+ * Published at the owner's request (2026-12-17) with request-only claims: the service desk
+ * confirms every time. The voice agent still asks every caller for the address
+ * of the work (src/product/receptionist/agent-config.ts), so this industry
+ * needs an on-premises intake before a customer goes live.
+ */
 export const AUTOMOTIVE: IndustryEntry = {
   id: "automotive",
-  slug: "automotive",
+  slug: "auto-repair",
   kind: "sector",
-  state: "review",
-  stateReason:
-    "Customers bring the vehicle to the shop, but the intake asks for the street address of the work and book_appointment refuses to book without a confirmed service address (agents/receptionist/agent.py). There is no vehicle field. Publish after industry-specific intake (skill 46) and an on-premises booking path exist and a shop call has been tested.",
+  state: "published",
   intakeModel: "on-premises",
   order: 40,
-  title: { en: "Automotive", fr: "Automobile" },
+  menu: {
+    group: "appointment",
+    order: 5,
+    icon: "auto",
+    line: { en: "Take vehicle service requests", fr: "Prenez les demandes d’entretien" },
+  },
+  title: { en: "Auto repair", fr: "Garages automobiles" },
   summary: {
     en: "Service requests with the vehicle, the work and a preferred time.",
     fr: "Demandes de service avec le véhicule, le travail et le moment souhaité.",
   },
   seo: {
     title: {
-      en: "Automotive: service calls answered while you're under the hood",
-      fr: "Automobile : les appels de service répondus pendant que vous êtes sous le capot",
+      en: "Auto repair: service calls answered while you're under the hood",
+      fr: "Garages automobiles : les appels de service répondus pendant que vous êtes sous le capot",
     },
     description: {
       en: "TradeCatch answers garage and auto shop calls in French or English, notes the vehicle, the work and when the customer would like to come in, and passes the request to your service desk.",
@@ -36,7 +46,7 @@ export const AUTOMOTIVE: IndustryEntry = {
   },
   page: {
     hero: {
-      eyebrow: { en: "Automotive", fr: "Automobile" },
+      eyebrow: { en: "Auto repair", fr: "Garages automobiles" },
       headline: {
         en: ["Calls answered", "while you're under the hood."],
         fr: ["Les appels répondus", "pendant que vous êtes sous le capot."],

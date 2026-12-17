@@ -18,8 +18,8 @@ import {
   INDUSTRY_PAGE_PATHNAME,
   industryPreviewEnabled,
   industryStaticSlugs,
-  publishedSectors,
-  publishedTrades,
+  publishedPages,
+  relatedIndustries,
   resolveIndustryPage,
 } from "../../src/content/industries/registry";
 import { industrySitemapEntries } from "../../src/content/industries/sitemap";
@@ -87,15 +87,40 @@ describe("industry registry", () => {
     }
   });
 
-  it("restaurants and barbershops never claim a booking made on the call", () => {
-    for (const id of ["restaurants", "barbershops"]) {
-      const entry = INDUSTRIES.find((e) => e.id === id)!;
-      assert.equal(entry.state, "published", id);
-      assert.equal(entry.capabilities.phoneBooking, undefined, id);
-      assert.equal(entry.capabilities.appointmentRequests, "request-only", id);
+  it("businesses the customer visits never claim a booking made on the call", () => {
+    const visited = INDUSTRIES.filter((e) => e.intakeModel === "on-premises");
+    assert.deepEqual(
+      visited.map((e) => e.id).sort(),
+      ["automotive", "barbershops", "beauty-wellness", "fitness", "real-estate", "restaurants"],
+    );
+    for (const entry of visited) {
+      assert.equal(entry.state, "published", entry.id);
+      assert.equal(entry.capabilities.phoneBooking, undefined, entry.id);
+      assert.equal(entry.capabilities.appointmentRequests, "request-only", entry.id);
       const kinds = [entry.page!.demo.outcome, ...entry.page!.workflow.outcomes].map((o) => o.kind);
-      assert.ok(!kinds.includes("confirmed"), id);
+      assert.ok(!kinds.includes("confirmed"), entry.id);
+      // Nor in the few words of the menu.
+      assert.doesNotMatch(`${entry.menu!.line.en} ${entry.menu!.line.fr}`, /\b(book|schedule|fill|réserve[rz]|planifie[rz])\b/i, entry.id);
     }
+  });
+
+  it("refuses a menu entry without a page to open", () => {
+    const entries = clone(INDUSTRIES);
+    delete entries.find((e) => e.id === "plumbing")!.page;
+    assert.ok(validateRegistry(entries).some((e) => e.includes("[plumbing] is placed in the menu but has no page")));
+  });
+
+  it("no two pages share a headline, a demo call or a search title", () => {
+    const pages = publishedPages();
+    for (const locale of ["en", "fr"] as const)
+      for (const read of [
+        (e: IndustryEntry) => e.page!.hero.headline[locale].join(" "),
+        (e: IndustryEntry) => e.page!.hero.subheading[locale],
+        (e: IndustryEntry) => e.page!.demo.lines[0]!.text[locale],
+        (e: IndustryEntry) => e.seo.title[locale],
+        (e: IndustryEntry) => e.seo.description[locale],
+      ])
+        assert.equal(new Set(pages.map(read)).size, pages.length);
   });
 
   it("refuses a published trade under an unpublished parent", () => {
@@ -167,8 +192,8 @@ describe("capability catalogue", () => {
 });
 
 describe("routes, sitemap and preview", () => {
-  it("prerenders and lists published sectors only", () => {
-    const published = publishedSectors().map((e) => e.slug);
+  it("prerenders and lists published pages only", () => {
+    const published = publishedPages().map((e) => e.slug);
     assert.deepEqual(industryStaticSlugs(), published);
     assert.ok(published.includes("home-services"));
     for (const entry of INDUSTRIES.filter((e) => e.state !== "published"))
@@ -177,14 +202,16 @@ describe("routes, sitemap and preview", () => {
 
   it("resolves 404 for unknown, draft and (outside preview) review slugs", () => {
     assert.equal(resolveIndustryPage("does-not-exist"), undefined);
-    assert.equal(resolveIndustryPage("plumbing"), undefined, "trades are not pages");
-    const review = INDUSTRIES.find((e) => e.state === "review" && e.kind === "sector")!;
-    assert.equal(resolveIndustryPage(review.slug), undefined);
-    assert.equal(resolveIndustryPage(review.slug, { preview: true })?.id, review.id);
+    assert.equal(resolveIndustryPage("roofing"), undefined, "a trade without a page is only a section");
+    assert.equal(resolveIndustryPage("plumbing")?.id, "plumbing");
+    assert.equal(resolveIndustryPage("landscaping")?.id, "exterior");
     const entries = clone(INDUSTRIES);
-    const draft = entries.find((e) => e.id === review.id)!;
-    draft.state = "draft";
-    assert.equal(resolveIndustryPage(draft.slug, { preview: true, entries }), undefined);
+    const entry = entries.find((e) => e.id === "real-estate")!;
+    entry.state = "review";
+    assert.equal(resolveIndustryPage(entry.slug, { entries }), undefined);
+    assert.equal(resolveIndustryPage(entry.slug, { preview: true, entries })?.id, entry.id);
+    entry.state = "draft";
+    assert.equal(resolveIndustryPage(entry.slug, { preview: true, entries }), undefined);
     assert.equal(resolveIndustryPage("home-services")?.id, "home-services");
   });
 
@@ -196,7 +223,7 @@ describe("routes, sitemap and preview", () => {
 
   it("the sitemap has every published page in both locales with hreflang pairs", () => {
     const urls = industrySitemapEntries("https://example.test");
-    const published = publishedSectors();
+    const published = publishedPages();
     assert.equal(urls.length, published.length * 2);
     for (const entry of published) {
       const enUrl = `https://example.test/industries/${entry.slug}`;
@@ -213,30 +240,46 @@ describe("routes, sitemap and preview", () => {
 });
 
 describe("Solutions menu", () => {
-  it("lists published sectors, Home Services first, with published trades only", () => {
+  const slugs = (groups: ReturnType<typeof buildSolutionsMenu>) =>
+    Object.fromEntries(groups.map((g) => [g.id, g.items.map((i) => i.slug)]));
+
+  it("has the two categories, in order, each item with a page of its own", () => {
     for (const locale of ["en", "fr"] as const) {
-      const menu = buildSolutionsMenu(locale);
-      assert.equal(menu.industries[0]!.id, "home-services");
-      assert.deepEqual(
-        menu.industries.map((i) => i.id),
-        publishedSectors().map((e) => e.id),
-      );
-      assert.deepEqual(
-        menu.industries[0]!.children.map((c) => c.id),
-        publishedTrades("home-services").map((e) => e.id),
-      );
-      for (const item of menu.industries) assert.ok(item.title.trim() && item.summary.trim());
+      const groups = buildSolutionsMenu(locale);
+      assert.deepEqual(slugs(groups), {
+        field: ["plumbing", "hvac", "electrical", "landscaping", "snow-removal", "construction"],
+        appointment: ["restaurants", "barbershops", "salons-spas", "real-estate", "auto-repair", "fitness-wellness"],
+      });
+      const items = groups.flatMap((g) => g.items);
+      assert.equal(new Set(items.map((i) => i.icon)).size, items.length, "one icon each");
+      for (const item of items) {
+        assert.ok(item.title.trim() && item.line.trim(), item.id);
+        assert.equal(resolveIndustryPage(item.slug)?.id, item.id);
+      }
+      for (const group of groups)
+        assert.ok((locale === "en" ? en : fr).solutionsMenu.groups[group.id].trim(), group.id);
     }
   });
 
-  it("drops drafts and review entries, and trades whose state is not published", () => {
+  it("drops an item whose page is not published", () => {
     const entries = clone(INDUSTRIES);
-    entries.find((e) => e.id === "property-management")!.state = "draft";
     entries.find((e) => e.id === "plumbing")!.state = "review";
-    const menu = buildSolutionsMenu("en", entries);
-    assert.ok(!menu.industries.some((i) => i.id === "property-management"));
-    assert.ok(!menu.industries[0]!.children.some((c) => c.id === "plumbing"));
-    assert.ok(!menu.industries.some((i) => i.id === "real-estate"));
+    entries.find((e) => e.id === "restaurants")!.state = "draft";
+    const menu = slugs(buildSolutionsMenu("en", entries));
+    assert.ok(!menu.field!.includes("plumbing"));
+    assert.ok(!menu.appointment!.includes("restaurants"));
+  });
+
+  it("pages outside the menu keep their address and stay suggested", () => {
+    for (const id of ["home-services", "property-management"]) {
+      assert.equal(resolveIndustryPage(id)?.id, id);
+      assert.ok(publishedPages().some((e) => relatedIndustries(e).some((other) => other.id === id)), id);
+    }
+    for (const entry of publishedPages()) {
+      const related = relatedIndustries(entry);
+      assert.equal(related.length, 6, entry.id);
+      assert.ok(!related.includes(entry), entry.id);
+    }
   });
 });
 

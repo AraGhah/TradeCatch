@@ -5,6 +5,7 @@ import { BARBERSHOPS } from "./packs/barbershops";
 import { REAL_ESTATE } from "./packs/real-estate";
 import { AUTOMOTIVE } from "./packs/automotive";
 import { BEAUTY_WELLNESS } from "./packs/beauty-wellness";
+import { FITNESS } from "./packs/fitness";
 import type { IndustryEntry, IndustryLocale } from "./types";
 
 /**
@@ -21,6 +22,7 @@ export const INDUSTRIES: readonly IndustryEntry[] = [
   REAL_ESTATE,
   AUTOMOTIVE,
   BEAUTY_WELLNESS,
+  FITNESS,
 ];
 
 /** The internal pathname of an industry page (next-intl pathnames key). */
@@ -62,7 +64,16 @@ export function sectorEntries(
   return entries.filter((entry) => entry.kind === "sector").sort(byOrder);
 }
 
-/** Published sectors with a page: the directory grid, the menu and the sitemap. */
+/** Every published entry with a page of its own, sector or trade: routes and sitemap. */
+export function publishedPages(
+  entries: readonly IndustryEntry[] = INDUSTRIES,
+): IndustryEntry[] {
+  return entries
+    .filter((entry) => entry.state === "published" && entry.page)
+    .sort(byOrder);
+}
+
+/** Published sectors with a page: the directory grid. */
 export function publishedSectors(
   entries: readonly IndustryEntry[] = INDUSTRIES,
 ): IndustryEntry[] {
@@ -95,28 +106,35 @@ export function resolveIndustryPage(
   options: { preview?: boolean; entries?: readonly IndustryEntry[] } = {},
 ): IndustryEntry | undefined {
   const entries = options.entries ?? INDUSTRIES;
-  const entry = entries.find(
-    (candidate) => candidate.kind === "sector" && candidate.slug === slug,
-  );
+  const entry = entries.find((candidate) => candidate.slug === slug);
   if (!entry?.page) return undefined;
   if (entry.state === "published") return entry;
   if (entry.state === "review" && options.preview) return entry;
   return undefined;
 }
 
-/** Slugs prerendered at build time: published sectors only. */
+/** Slugs prerendered at build time: published pages only. */
 export function industryStaticSlugs(
   entries: readonly IndustryEntry[] = INDUSTRIES,
 ): string[] {
-  return publishedSectors(entries).map((entry) => entry.slug);
+  return publishedPages(entries).map((entry) => entry.slug);
 }
 
-/** Other published sectors to suggest at the bottom of an industry page. */
+/**
+ * Up to six pages to suggest at the bottom of an industry page: its neighbours
+ * in the Solutions menu, then the sectors that are not in the menu. A sector
+ * outside the menu suggests the other sectors.
+ */
 export function relatedIndustries(
   entry: IndustryEntry,
   entries: readonly IndustryEntry[] = INDUSTRIES,
 ): IndustryEntry[] {
-  return publishedSectors(entries).filter((other) => other.id !== entry.id);
+  const others = publishedPages(entries).filter((other) => other.id !== entry.id);
+  if (!entry.menu) return others.filter((other) => other.kind === "sector").slice(0, 6);
+  const neighbours = others
+    .filter((other) => other.menu?.group === entry.menu!.group)
+    .sort((a, b) => a.menu!.order - b.menu!.order);
+  return [...neighbours, ...others.filter((other) => !other.menu)].slice(0, 6);
 }
 
 /** Anchor id of a trade section on its parent's page. */
