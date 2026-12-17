@@ -80,10 +80,6 @@ export async function HomeMobile({ locale }: { locale: string }) {
     title: string;
     body: string;
   }[];
-  const useCases = t.raw("mobile.useCases.items") as {
-    problem: string;
-    response: string;
-  }[];
   const faqItems = t.raw("faqTeaser.items") as { q: string; a: string }[];
   const previewTiers = t.raw("pricingPreview.tiers") as { name: string }[];
   const addOn = websiteServiceAddOn();
@@ -159,50 +155,13 @@ export async function HomeMobile({ locale }: { locale: string }) {
         </ol>
       </SplitSection>
 
-      {/* 5. Use cases */}
-      <SplitSection
-        className="bg-paper"
-        eyebrow={t("mobile.useCases.eyebrow")}
-        title={t("mobile.useCases.headline")}
-        intro={t("mobile.useCases.intro")}
-        action={
-          <CTAButton href="/industries" variant="link" className="min-h-11">
-            {t("mobile.useCases.cta")} →
-          </CTAButton>
-        }
-      >
-        <div className="flex flex-col gap-2">
-          {useCases.map((item) => (
-            <details
-              key={item.problem}
-              className="group rounded-[14px] border border-[rgb(var(--ink-rgb)/0.1)] bg-surface"
-            >
-              <summary className="cursor-pointer list-none rounded-[14px] px-4 py-3 font-heading text-[15px] font-bold tracking-[-0.02em] text-heading marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange [&::-webkit-details-marker]:hidden">
-                <span className="flex items-start justify-between gap-3">
-                  {item.problem}
-                  <span
-                    className="text-muted transition group-open:rotate-45"
-                    aria-hidden
-                  >
-                    +
-                  </span>
-                </span>
-              </summary>
-              <p className="mx-4 border-t border-[rgb(var(--ink-rgb)/0.08)] pt-2 pb-3 text-[14px] leading-[1.5] text-muted">
-                {item.response}
-              </p>
-            </details>
-          ))}
-        </div>
-      </SplitSection>
-
-      {/* 6. Pricing. page.tsx renders this layout and the desktop one in the
+      {/* 5. Pricing. page.tsx renders this layout and the desktop one in the
           same HTML (CSS hides one), so the id must differ from the desktop
           `plans` section: duplicate ids are invalid and `#plans` would
           resolve to the hidden copy. */}
       <section
         id="plans-mobile"
-        className={`${SECTION} scroll-mt-24 bg-surface`}
+        className={`${SECTION} scroll-mt-24 bg-paper`}
       >
         <Container>
           <p className={EYEBROW}>{t("mobile.pricing.eyebrow")}</p>
@@ -277,9 +236,9 @@ export async function HomeMobile({ locale }: { locale: string }) {
         </Container>
       </section>
 
-      {/* 7. Add-on. WebsiteServiceAddOn is itself a labelled <section>, so this
+      {/* 6. Add-on. WebsiteServiceAddOn is itself a labelled <section>, so this
           wrapper is a div: an outer <section> would have no heading of its own. */}
-      <div className={`${SECTION} bg-paper`}>
+      <div className={`${SECTION} bg-surface`}>
         <Container>
           <WebsiteServiceAddOn copy={websiteServiceCopy} />
           <p className="sr-only">
@@ -288,9 +247,9 @@ export async function HomeMobile({ locale }: { locale: string }) {
         </Container>
       </div>
 
-      {/* 8. FAQ */}
+      {/* 7. FAQ */}
       <SplitSection
-        className="bg-surface"
+        className="bg-paper"
         eyebrow={t("mobile.faq.eyebrow")}
         title={t("mobile.faq.headline")}
         action={
@@ -308,7 +267,7 @@ export async function HomeMobile({ locale }: { locale: string }) {
         </div>
       </SplitSection>
 
-      {/* 9. Final CTA */}
+      {/* 8. Final CTA */}
       <section className="bg-navy px-0 py-8 text-white">
         <Container>
           <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,300px)] md:items-center md:gap-x-10">
