@@ -5,9 +5,11 @@ import { CTAButton } from "@/components/CTAButton";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { Link } from "@/i18n/navigation";
 import { FeatureTabs } from "@/components/industries/FeatureTabs";
+import { BenefitIcon } from "@/components/industries/BenefitIcon";
+import { CallFlow } from "@/components/industries/CallFlow";
+import { HeroCall } from "@/components/industries/HeroCall";
 import { IndustryDemo } from "@/components/industries/IndustryDemo";
 import { IndustryPhoto } from "@/components/industries/IndustryArt";
-import { OutcomeBadge } from "@/components/industries/OutcomeBadge";
 import {
   getIndustryById,
   relatedIndustries,
@@ -23,9 +25,13 @@ import type {
 
 type Labels = Awaited<ReturnType<typeof getTranslations>>;
 
-const OUTCOME_LABEL_KEY: Record<OutcomeKind, "outcomeConfirmed" | "outcomeRequested" | "outcomeHumanFollowUp"> = {
+const OUTCOME_LABEL_KEY: Record<
+  OutcomeKind,
+  "outcomeConfirmed" | "outcomeRequested" | "outcomeHandled" | "outcomeHumanFollowUp"
+> = {
   confirmed: "outcomeConfirmed",
   requested: "outcomeRequested",
+  handled: "outcomeHandled",
   humanFollowUp: "outcomeHumanFollowUp",
 };
 
@@ -61,7 +67,7 @@ export async function IndustryPage({
       <Workflow page={page} locale={locale} t={t} />
       {page.tabs?.length ? <Features page={page} locale={locale} t={t} /> : null}
       {page.trades?.length ? <Trades entry={entry} locale={locale} t={t} /> : null}
-      <AnswersAndLimits page={page} locale={locale} t={t} />
+      <Answers entry={entry} locale={locale} t={t} />
       {related.length ? <Related entries={related} locale={locale} t={t} /> : null}
       <ClosingCta entry={entry} locale={locale} t={t} />
     </article>
@@ -110,7 +116,7 @@ function Hero({
   t: Labels;
   preview: boolean;
 }) {
-  const { hero, photos } = entry.page;
+  const { hero, photos, demo, workflow } = entry.page;
   const [first, second] = hero.headline[locale];
   return (
     <section className="relative isolate overflow-hidden bg-navy text-white">
@@ -130,8 +136,8 @@ function Hero({
           <div className="min-w-0">
             <p className="text-mono-label m-0 text-orange-dark">{hero.eyebrow[locale]}</p>
             <h1 className="mt-5 mb-0 max-w-[16ch] font-heading text-[clamp(2.25rem,5.6vw,4.625rem)] font-extrabold leading-[1.02] tracking-[-0.042em] text-balance [overflow-wrap:anywhere] [hyphens:auto]">
-              <span className="block">{first}</span>
-              <span className="block text-white/55">{second}</span>
+              <span className="tc-rise block">{first}</span>
+              <span className="tc-rise block text-white/55 [--rise-delay:90ms]">{second}</span>
             </h1>
             <p className="mt-7 mb-0 max-w-[58ch] text-[clamp(16px,1.35vw,19px)] leading-[1.6] text-white/72">
               {hero.subheading[locale]}
@@ -145,7 +151,21 @@ function Hero({
               </CTAButton>
             </div>
           </div>
-          {photos?.length ? <Mosaic photos={photos} locale={locale} /> : null}
+          {photos?.length ? (
+            <div className="tc-art-intro relative pb-9">
+              <Mosaic photos={photos} locale={locale} />
+              <HeroCall
+                incoming={t("flowIncoming")}
+                inbound={workflow.inbound[locale]}
+                answered={t("heroAnswered")}
+                outcome={{
+                  kind: demo.outcome.kind,
+                  kindLabel: t(OUTCOME_LABEL_KEY[demo.outcome.kind]),
+                  title: demo.outcome.title[locale],
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       </Container>
     </section>
@@ -180,7 +200,8 @@ function Problems({ page, locale, t }: { page: IndustryPageContent; locale: Indu
             <li
               key={problem.title.en}
               data-reveal
-              className="grid gap-x-6 gap-y-2 border-t border-[rgb(var(--ink-rgb)/0.14)] py-[clamp(22px,3vw,34px)] sm:grid-cols-[72px_minmax(0,1fr)]"
+              data-reveal-index={i}
+              className="tc-lineitem relative grid gap-x-6 gap-y-2 border-t border-[rgb(var(--ink-rgb)/0.14)] py-[clamp(22px,3vw,34px)] sm:grid-cols-[72px_minmax(0,1fr)]"
             >
               <span aria-hidden="true" className="font-mono text-[13px] font-medium tabular-nums text-ember-text">
                 {String(i + 1).padStart(2, "0")}
@@ -272,16 +293,12 @@ function Benefits({ page, locale, t }: { page: IndustryPageContent; locale: Indu
               <li
                 key={benefit.title.en}
                 data-reveal
-                className={`flex min-h-[200px] flex-col justify-between gap-8 rounded-[var(--radius-lg)] border p-[clamp(22px,2.6vw,34px)] ${
+                data-reveal-index={i}
+                className={`tc-lift group flex min-h-[200px] flex-col justify-between gap-8 rounded-[var(--radius-lg)] border p-[clamp(22px,2.6vw,34px)] ${
                   dark ? "border-transparent" : "border-[rgb(var(--ink-rgb)/0.1)]"
                 } ${BENTO[i] ?? "lg:col-span-3 bg-surface"} ${i === 0 || i === 3 ? "md:col-span-2" : ""}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`font-mono text-[12px] tabular-nums ${dark ? "text-orange-dark" : "text-ember-text"}`}
-                >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
+                <BenefitIcon id={benefit.icon} dark={dark} />
                 <div>
                   <h3
                     className={`m-0 font-heading font-bold leading-[1.15] tracking-[-0.03em] ${
@@ -308,59 +325,44 @@ function Workflow({ page, locale, t }: { page: IndustryPageContent; locale: Indu
   return (
     <section className="bg-surface py-[clamp(56px,8vw,112px)]" aria-labelledby="industry-workflow">
       <Container>
-        <div className="mb-[clamp(28px,4vw,52px)] max-w-[44rem]">
+        <div data-reveal className="mb-[clamp(24px,3.4vw,44px)] max-w-[44rem]">
           <p className={EYEBROW}>{t("workflowEyebrow")}</p>
           <h2 id="industry-workflow" className={`${SECTION_TITLE} mt-3`}>
             {t("workflowTitle")}
           </h2>
         </div>
-        <ol className="m-0 grid list-none items-center gap-0 p-0 lg:grid-cols-[minmax(0,0.9fr)_56px_minmax(0,1fr)_56px_minmax(0,1.5fr)]">
-          <li data-reveal className="rounded-[var(--radius-lg)] border border-[rgb(var(--ink-rgb)/0.12)] bg-paper p-5">
-            <span className="text-mono-label text-muted">01</span>
-            <p className="mt-2 mb-0 font-heading text-[19px] font-bold leading-[1.25] tracking-[-0.02em] text-heading">
-              {workflow.inbound[locale]}
-            </p>
-          </li>
-          <Connector />
-          <li data-reveal className="relative rounded-[var(--radius-lg)] bg-navy p-5 text-white shadow-[var(--shadow-ink-panel)]">
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true" className={`${styles.pulse} inline-block h-2 w-2 rounded-full bg-orange`} />
-              <span className="text-mono-label text-white/60">02 · TradeCatch</span>
-            </span>
-            <p className="mt-2 mb-0 font-heading text-[19px] font-bold leading-[1.25] tracking-[-0.02em]">
-              {workflow.middle[locale]}
-            </p>
-          </li>
-          <Connector />
-          <li data-reveal className="min-w-0">
-            <span className="sr-only">03</span>
-            <ul className="m-0 grid list-none gap-3 p-0">
-              {workflow.outcomes.map((outcome) => (
-                <li
-                  key={`${outcome.kind}-${outcome.capability}`}
-                  className="rounded-[var(--radius-md)] border border-[rgb(var(--ink-rgb)/0.12)] bg-surface p-4"
-                >
-                  <OutcomeBadge kind={outcome.kind} label={t(OUTCOME_LABEL_KEY[outcome.kind])} />
-                  <p className="mt-2.5 mb-0 text-[16px] font-semibold leading-[1.3] text-heading">{outcome.title[locale]}</p>
-                  <p className="mt-1 mb-0 text-[14.5px] leading-[1.55] text-muted">{outcome.body[locale]}</p>
-                </li>
-              ))}
-            </ul>
-          </li>
-        </ol>
+        <CallFlow
+          labelledBy="industry-workflow"
+          inbound={workflow.inbound[locale]}
+          middle={workflow.middle[locale]}
+          outcomes={workflow.outcomes.map((outcome) => ({
+            kind: outcome.kind,
+            kindLabel: t(OUTCOME_LABEL_KEY[outcome.kind]),
+            title: outcome.title[locale],
+            body: outcome.body[locale],
+            caller: outcome.exchange.caller[locale],
+            receptionist: outcome.exchange.receptionist[locale],
+          }))}
+          labels={{
+            badge: t("flowBadge"),
+            hint: t("flowHint"),
+            controls: t("flowControls"),
+            outcomes: t("flowOutcomes"),
+            incoming: t("flowIncoming"),
+            ringing: t("flowRinging"),
+            answered: t("flowAnswered"),
+            listening: t("flowListening"),
+            speaking: t("flowSpeaking"),
+            done: t("flowDone"),
+            caller: t("speakerCaller"),
+            receptionist: t("speakerReceptionist"),
+            play: t("demoPlay"),
+            pause: t("demoPause"),
+            replay: t("demoReplay"),
+          }}
+        />
       </Container>
     </section>
-  );
-}
-
-/** Decorative arrow between workflow stages: down on narrow screens, right on wide ones. */
-function Connector() {
-  return (
-    <li aria-hidden="true" className="flex h-10 items-center justify-center lg:h-auto">
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="rotate-90 text-orange lg:rotate-0" focusable="false">
-        <path d="M3 14h20M17 8l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </li>
   );
 }
 
@@ -409,9 +411,9 @@ function Trades({ entry, locale, t }: { entry: IndustryEntry & { page: IndustryP
               key={section.tradeId}
               id={tradeAnchor(section.tradeId)}
               data-reveal
-              className="grid scroll-mt-[calc(var(--header-h)+24px)] gap-x-[clamp(24px,4vw,56px)] gap-y-3 border-b border-[rgb(var(--ink-rgb)/0.12)] py-[clamp(22px,3vw,34px)] lg:grid-cols-[minmax(0,0.26fr)_minmax(0,0.4fr)_minmax(0,0.34fr)]"
+              className="tc-lineitem group relative grid scroll-mt-[calc(var(--header-h)+24px)] gap-x-[clamp(24px,4vw,56px)] gap-y-3 border-b border-[rgb(var(--ink-rgb)/0.12)] py-[clamp(22px,3vw,34px)] lg:grid-cols-[minmax(0,0.26fr)_minmax(0,0.4fr)_minmax(0,0.34fr)]"
             >
-              <h3 className="m-0 font-heading text-[clamp(19px,1.8vw,22px)] font-bold tracking-[-0.025em] text-heading">
+              <h3 className="m-0 font-heading text-[clamp(19px,1.8vw,22px)] font-bold tracking-[-0.025em] text-heading transition-[translate,color] duration-300 ease-(--ease-out) group-hover:translate-x-1.5 group-hover:text-ember-text">
                 {trade!.title[locale]}
               </h3>
               <p className="m-0 text-[17px] leading-[1.45] text-text">{section.headline[locale]}</p>
@@ -433,47 +435,21 @@ function Trades({ entry, locale, t }: { entry: IndustryEntry & { page: IndustryP
   );
 }
 
-function AnswersAndLimits({ page, locale, t }: { page: IndustryPageContent; locale: IndustryLocale; t: Labels }) {
+function Answers({ entry, locale, t }: { entry: IndustryEntry & { page: IndustryPageContent }; locale: IndustryLocale; t: Labels }) {
   return (
     <section className="bg-paper py-[clamp(56px,8vw,112px)]" aria-labelledby="industry-faq">
-      <Container className="grid gap-x-[clamp(32px,5vw,80px)] gap-y-12 lg:grid-cols-[minmax(0,0.38fr)_minmax(0,0.62fr)]">
-        <aside aria-labelledby="industry-limits" className="lg:sticky lg:top-[calc(var(--header-h)+32px)] lg:self-start">
-          <div className="rounded-[var(--radius-lg)] border border-[rgb(var(--ink-rgb)/0.12)] bg-paper-deep p-[clamp(22px,2.6vw,32px)]">
-            <h2 id="industry-limits" className="m-0 font-heading text-[22px] font-bold tracking-[-0.025em] text-heading">
-              {t("limitsTitle")}
-            </h2>
-            <p className="mt-2 mb-0 text-[14.5px] leading-[1.55] text-muted">{t("limitsIntro")}</p>
-            <ul className="mt-5 mb-0 grid list-none gap-3 p-0">
-              {page.limitations[locale].map((item) => (
-                <li key={item} className="flex gap-3 text-[15px] leading-[1.5] text-text">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                    focusable="false"
-                    className="mt-[3px] shrink-0 text-muted"
-                  >
-                    <circle cx="8" cy="8" r="6.2" />
-                    <path d="M5.6 8h4.8" />
-                  </svg>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
-        <div className="min-w-0">
+      <Container className="grid gap-x-[clamp(32px,6vw,96px)] gap-y-8 lg:grid-cols-[minmax(0,0.36fr)_minmax(0,0.64fr)]">
+        <div className="lg:sticky lg:top-[calc(var(--header-h)+32px)] lg:self-start">
           <h2 id="industry-faq" className={SECTION_TITLE}>
             {t("faqTitle")}
           </h2>
-          <div className="mt-6">
-            <FaqAccordion items={page.faqs.map((faq) => ({ q: faq.q[locale], a: faq.a[locale] }))} />
-          </div>
+          <p className="mt-4 mb-0 max-w-[36ch] text-[16px] leading-[1.6] text-muted">{t("faqIntro")}</p>
+          <CTAButton href={demoHref(entry)} variant="link" className="mt-5 min-h-11">
+            {t("heroPrimaryCta")}
+          </CTAButton>
+        </div>
+        <div className="min-w-0 border-y border-[rgb(var(--ink-rgb)/0.14)]">
+          <FaqAccordion items={entry.page.faqs.map((faq) => ({ q: faq.q[locale], a: faq.a[locale] }))} />
         </div>
       </Container>
     </section>
