@@ -47,9 +47,9 @@ class PersonaPolicyTests(unittest.TestCase):
         self.assertIn("never claim to be a person", self.text)
         self.assertIn("answer truthfully", self.text)
 
-    def test_sounds_like_a_calm_professional_receptionist(self):
+    def test_sounds_like_a_warm_professional_receptionist(self):
         lowered = self.text.lower()
-        for word in ("calm", "warm", "professional"):
+        for word in ("warm", "professional"):
             self.assertIn(word, lowered)
 
     def test_speaks_quebec_french_and_north_american_english(self):

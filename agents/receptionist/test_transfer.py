@@ -6,6 +6,7 @@ from routing import plan_transfer
 from transfer import (
     TransferFailure,
     classify_sip_status,
+    sip_failure_hint,
     classify_tool_error,
     clean_fact,
     consult_instructions,
@@ -103,6 +104,13 @@ class ClassificationTests(unittest.TestCase):
         for code, kind in expected.items():
             with self.subTest(code=code):
                 self.assertEqual(classify_sip_status(code).kind, kind)
+
+    def test_a_refusal_by_the_carrier_names_what_to_check(self):
+        # 2026-12-16/17: every transfer failed with "sip 403" and nothing said why.
+        self.assertIn("geographic permissions", sip_failure_hint(403))
+        self.assertIn("username and password", sip_failure_hint(407))
+        for code in (486, 408, 503, None):
+            self.assertEqual(sip_failure_hint(code), "")
 
     def test_only_number_specific_failures_try_the_next_line(self):
         self.assertTrue(TransferFailure("busy").try_next)

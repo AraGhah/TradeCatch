@@ -1,0 +1,11 @@
+# Scenario 6 (2026-12-17 report): the caller picks English, then says French names,
+# streets and whole French sentences. The call must stay in English until they ask.
+Bonjour, j'ai besoin d'un plombier pour mon chauffe-eau.
+Can we continue in English please?
+It is leaking from the bottom since this morning.
+My name is Benoît Lachapelle.
+It's 1230 rue de la Montagne, in Longueuil.
+Attends une minute chérie, je suis au téléphone avec le plombier. Sorry, my wife was talking to me.
+What times do you have this week?
+The first one works for me.
+En français s'il vous plaît.

@@ -36,6 +36,7 @@ from transfer import (
     TransferOutcome,
     TransferSettings,
     classify_sip_status,
+    sip_failure_hint,
     classify_tool_error,
     consult_instructions,
 )
@@ -143,9 +144,11 @@ class ScreenedTransfer(WarmTransferTask):
         except api.SipCallError as err:
             self.failure = classify_sip_status(err.sip_status_code)
             logger.warning(
-                "transfer leg failed: sip %s after %.0fs",
+                "transfer leg failed: sip %s %s after %.0fs %s",
                 err.sip_status_code,
+                err.sip_status,
                 time.monotonic() - started,
+                sip_failure_hint(err.sip_status_code),
             )
             raise
         except Exception:
@@ -324,6 +327,12 @@ async def bridge_without_screening(
             timeout=settings.ring_seconds + REPORT_GRACE_SECONDS,
         )
     except api.SipCallError as err:
+        logger.warning(
+            "bridge failed: sip %s %s %s",
+            err.sip_status_code,
+            err.sip_status,
+            sip_failure_hint(err.sip_status_code),
+        )
         return TransferOutcome(False, classify_sip_status(err.sip_status_code), "bridge")
     except asyncio.TimeoutError:
         return TransferOutcome(False, TransferFailure("no_answer"), "bridge")

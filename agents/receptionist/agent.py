@@ -64,6 +64,7 @@ from delivery import (
     MAX_BOOKING_CORRECTIONS,
     UNBOOKABLE_RULE,
     UNBOOKED_RULE,
+    VOICE_BRIEF,
     WAITING_POLICY,
     claims_booking,
     progress_instruction,
@@ -190,11 +191,10 @@ for a spelling at most once, and if it is still unclear, keep the most likely sp
 once and move on. Never ask about the same detail more than twice; after that, save it as \
 heard (say so in message) and let the team confirm it.
 * Before booking, sum up once, briefly: the name, the work and the day and time, and get a \
-yes. Say the weekday and time ("jeudi à 13 h", "Thursday at 1 PM"), even for tomorrow. The \
+yes. Say the weekday and time ("jeudi à une heure", "Thursday at one"), even for tomorrow. The \
 address was already read back. Confirm it again only if the caller corrects it.
-* Sound engaged and human: vary your acknowledgements ("Parfait", "D'accord", "Très bien", \
-"Got it"), keep replies short, no robotic lists, no reading of field names. Adapt to what the \
-caller says instead of following a fixed questionnaire.
+* Never read out lists or field names. Adapt to what the caller says instead of following a \
+fixed questionnaire.
 * If a tool fails, say so in a few words ("Le système ne répond pas, je note tout et \
 l'équipe vous confirme"), carry on, and never end the call because of it."""
 
@@ -213,6 +213,8 @@ CONNECTED_JOB_MAX_SECONDS = 4 * 3600.0
 # A reply in the wrong language is corrected at most this often: the correction is a
 # standing rule, and repeating it every sentence would only clutter the model's context.
 DRIFT_CORRECTION_SECONDS = 15.0
+# Telltale words needed to call a reply still being spoken "in the wrong language".
+DRIFT_MIN_HITS = 5
 # One spoken request reaches the agent up to three times (the language listener, the
 # voice model's final transcript, the conversation item).
 LANGUAGE_REQUEST_DEDUPE_SECONDS = 8.0
@@ -306,6 +308,8 @@ class ReceptionistAgent(Agent):
         self._agent_speaking_since: float | None = None
         # A requested language, and when, until a reply in it (or not) has been heard.
         self._switch_watch: tuple[str, float] | None = None
+        # The language whose "stay in it" rule the voice model has been given.
+        self._settled_rule: str | None = None
         # A language rule held back while the voice model was mid-reply (see _apply_verdict).
         self._held_rule: str | None = None
         configured_wait, max_check_ins = phrases.silence_settings(cfg)
@@ -408,7 +412,7 @@ class ReceptionistAgent(Agent):
         self._ctx = ctx
 
     def _instructions_for(self, language: str | None) -> str:
-        parts = [self._base_instructions]
+        parts = [VOICE_BRIEF, self._base_instructions]
         if self._has_config:
             parts.append(TRANSFER_POLICY)
             parts.append(CONVERSATION_POLICY)
@@ -622,6 +626,11 @@ class ReceptionistAgent(Agent):
         )
         if verdict is not None:
             self._spawn(self._apply_verdict(verdict))
+        elif self._lang.detecting and self._lang.settled and self._settled_rule != self._lang.language:
+            # Settled without a change (a French call that stays French): the voice model
+            # still has its opening rule, "reply in the language the caller speaks".
+            if not self._hold_rule(self._lang.language):
+                self._spawn(self._set_language(self._lang.language))
         elif (
             self._lang.detecting
             and self._lang.decided
@@ -713,12 +722,19 @@ class ReceptionistAgent(Agent):
         if (
             not self._instructions_are_fixed()
             or self._agent_state not in ("speaking", "thinking")
-            or language == self._model_language
+            or self._rule_in_place(language)
         ):
             return False
         self._held_rule = language
         logger.info("language rule for %s held until the current reply ends", language)
         return True
+
+    def _rule_in_place(self, language: str) -> bool:
+        """The voice model already has the rule it needs for this language. A call still
+        in its start language needs no update until that language is settled."""
+        if language != self._model_language:
+            return False
+        return not self._lang.settled or self._settled_rule == language
 
     def _instructions_are_fixed(self) -> bool:
         """gpt-live refuses new instructions once the session has started."""
@@ -774,12 +790,13 @@ class ReceptionistAgent(Agent):
                 return
             self._call.language = language
             self._pin_voice(language)
-            if language == self._model_language:
+            if self._rule_in_place(language):
                 return
             if await self._tell_model(
                 phrases.language_update(language), self._instructions_for(language)
             ):
                 self._model_language = language
+                self._settled_rule = language
                 logger.info("language rule sent to the voice model: %s", language)
 
     # -- session events -------------------------------------------------
@@ -904,15 +921,26 @@ class ReceptionistAgent(Agent):
         self._spawn(self._redo_in(wanted))
 
     async def _watch_reply_language(self, text: Any) -> Any:
-        """Pass the reply's text through unchanged, judging its language while a switch
-        is pending, as early as three telltale words allow."""
+        """Pass the reply's text through unchanged, judging its language: while a switch is
+        pending, as early as three telltale words allow; otherwise for drift."""
         heard: list[str] = []
+        drift_checked = False
         async for chunk in text:
+            heard.append(str(chunk))
             if self._switch_watch is not None:
-                heard.append(str(chunk))
                 spoken = phrases.reply_language("".join(heard))
                 if spoken is not None:
+                    drift_checked = True  # one verdict per reply: it is redone or kept
                     self._judge_reply(spoken)
+            elif not drift_checked and self._lang.settled:
+                # Sliding into the other language: correct it while it is being said. More
+                # words are needed than for a whole reply, because an English sentence
+                # reading back "rue de la Gauchetière à Montréal" is not French.
+                said = "".join(heard)
+                spoken = phrases.reply_language(said, min_hits=DRIFT_MIN_HITS)
+                if spoken is not None:
+                    drift_checked = True
+                    self._check_reply_language(said)
             yield chunk
 
     async def _redo_in(self, language: str) -> None:
@@ -1179,12 +1207,10 @@ class ReceptionistAgent(Agent):
     def _check_reply_language(self, text: str | None) -> None:
         """The voice model answered in the other language than the call's. Two cases:
 
-        * The caller is speaking that language too (they asked for it, or the listener
-          just heard them speak it): the model followed the caller. Make it the call's
-          language instead of fighting it.
-        * The caller is still speaking the call's language: the model drifted (realtime
-          voice models are known to slide into English mid-call). Tell it at once,
-          before the caller has to ask for French again.
+        * The caller asked for it, or no language is settled yet and the listener just
+          heard them speak it: the model followed the caller. Make it the call's language.
+        * Anything else is drift (realtime voice models slide into the other language
+          mid-call). Tell it at once, before the caller has to ask again.
 
         While the call is still in its start language only provisionally, nothing is
         corrected: the caller has not been heard clearly yet, and the model hears them."""
@@ -1196,12 +1222,12 @@ class ReceptionistAgent(Agent):
             return
         if spoken not in phrases.enabled_languages(self._cfg or None):
             return
-        if spoken in self._caller_named_languages():
+        if self._caller_chose(spoken):
             logger.info("reply language follows a spoken request: %s", spoken)
             self._lang.switch(spoken)
             self._spawn(self._set_language(spoken))
             return
-        if self._recent_caller_language() == spoken:
+        if not self._lang.settled and self._recent_caller_language() == spoken:
             logger.info("reply language follows the caller's own language: %s", spoken)
             self._lang.follow(spoken)
             self._spawn(self._set_language(spoken))
@@ -1228,13 +1254,24 @@ class ReceptionistAgent(Agent):
         except Exception:
             logger.exception("could not correct the voice model's language")
 
-    def _caller_named_languages(self, turns: int = 2) -> set[str]:
-        """Languages the caller named in their last few turns ("in English, please")."""
+    def _caller_chose(self, language: str, turns: int = 2) -> bool:
+        """The caller asked for `language`, as far as their own words tell: the newest
+        request wins ("my French is not great, English please" is not about French).
+        A yes to "would you like to continue in English?" counts too."""
+        asked = self._language_asked
+        if asked is not None and time.monotonic() - asked[1] < HEARD_FRESH_SECONDS:
+            return asked[0] == language
         said = [t["text"] for t in self._call.transcript if t.get("speaker") == "caller"]
-        named: set[str] = set()
-        for text in said[-turns:]:
-            named |= phrases.languages_named(text)
-        return named
+        for text in reversed(said[-turns:]):
+            wanted = phrases.language_request(text)
+            if wanted is not None:
+                return wanted == language
+            if phrases.languages_named(text) == {language}:
+                return True
+        question = self._last_line("agent") or ""
+        if "?" not in question or language not in phrases.languages_named(question):
+            return False
+        return not phrases.is_refusal(said[-1] if said else None)
 
     def _stop_language_detection(self) -> None:
         listener, self._listener = self._listener, None
@@ -1660,32 +1697,29 @@ class ReceptionistAgent(Agent):
         )
 
     def _unrequested_switch(self, language: str) -> bool:
-        """The model wants to change the call's language although the caller neither
-        named that language nor started speaking it. Only judged while the caller's
+        """The model wants to change the call's language although the caller did not ask
+        for it (nor, before the language is settled, started speaking it). Only judged while the caller's
         speech is being listened to, and only once there is something they said: a
         misheard sentence must not move the whole call to English."""
         if not self._lang.detecting or not self._lang.decided:
             return False
-        if language == self._lang.language or self._lang.leaning == language:
+        if language == self._lang.language:
             return False
-        # The listener heard the caller speak or ask for it moments ago: the voice model's
-        # own transcript of those words, which the check below reads, often comes later.
-        if self._recent_caller_language() == language:
-            return False
-        asked = self._language_asked
-        if asked is not None and asked[0] == language and time.monotonic() - asked[1] < HEARD_FRESH_SECONDS:
+        if not self._lang.settled and (
+            self._lang.leaning == language or self._recent_caller_language() == language
+        ):
             return False
         if not any(t.get("speaker") == "caller" for t in self._call.transcript):
             return False
-        return language not in self._caller_named_languages()
+        return not self._caller_chose(language)
 
     @function_tool()
     async def set_language(
         self, context: RunContext, language: Literal["fr", "en"]
     ) -> str:
-        """Switch the call's language: when the caller asks for the other language, or
-        clearly talks to you in full sentences of it. Never because of an accent, a
-        borrowed word or a name."""
+        """Switch the call's language, only when the caller asks for the other language or
+        says yes to continuing in it. Never because of an accent, a borrowed word, a
+        name, an address, spelled letters or one sentence in the other language."""
         if language not in phrases.enabled_languages(self._cfg or None):
             return (
                 "This line answers in French and in English only. Tell the caller, in French "

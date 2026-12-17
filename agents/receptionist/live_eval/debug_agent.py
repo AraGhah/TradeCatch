@@ -83,7 +83,7 @@ def _transcript_listener(agent: Any) -> Any:
             agent._on_listener_request(wanted)
         words = phrases.speech_language(text)
         tag = str(getattr(ev, "language", "") or "") or words
-        agent._on_heard(Heard(tag, len(text.split()), None, text_language=words))
+        agent._on_heard(Heard(tag, phrases.count_words(text), None, text_language=words))
 
     return on_transcribed
 

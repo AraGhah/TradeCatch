@@ -245,17 +245,26 @@ class DirectiveTests(unittest.TestCase):
         for text in (phrases.language_directive("fr"), phrases.language_update("en")):
             self.assertTrue("same voice" in text or "everything the caller already told you" in text, text)
 
-    def test_without_detection_the_model_switches_on_full_sentences(self):
+    def test_without_detection_the_model_switches_on_request(self):
         text = phrases.language_directive("fr", detecting=False)
-        self.assertIn("clearly talks to you in full sentences", text)
+        self.assertIn("by calling set_language, when the caller asks", text)
+        self.assertNotIn("TradeCatch also listens", text)
 
     def test_never_switches_for_an_accent_a_borrowed_word_or_a_name(self):
         for detecting in (True, False):
             for language in ("fr", "en", None):
-                self.assertIn(
-                    "Do not switch because of an accent, a borrowed word or a name",
-                    phrases.language_directive(language, detecting=detecting),
-                )
+                text = phrases.language_directive(language, detecting=detecting)
+                for cause in ("an accent", "a borrowed word", "a name"):
+                    self.assertIn(cause, text)
+        self.assertIn("Only the caller ASKING", phrases.language_directive("en"))
+
+    def test_spelled_letters_and_digits_are_not_words(self):
+        # 2026-12-17: a spelled family name was counted as a six-word English sentence.
+        self.assertLessEqual(phrases.count_words("G H A H R A M A N Y A N"), 1)
+        self.assertIsNone(phrases.speech_language("G H A H R A M A N Y A N"))
+        self.assertIsNone(phrases.speech_language("A. I. A. I. A. I."))
+        self.assertEqual(phrases.count_words("H2X 1Y4"), 0)
+        self.assertEqual(phrases.count_words("I need a plumber today"), 5)
 
     def test_offers_french_or_english_for_any_other_language(self):
         self.assertIn("can help in either, and ask which they prefer", phrases.language_directive("en"))
@@ -296,14 +305,14 @@ class ReplyLanguageTests(unittest.TestCase):
     def test_the_correction_names_only_the_calls_language(self):
         text = phrases.language_drift_update("fr")
         self.assertIn("LANGUAGE CORRECTION", text)
-        self.assertIn("Reply in Canadian French", text)
+        self.assertIn("Speak Canadian French", text)
         self.assertNotIn("English", text)
 
     def test_the_directive_says_a_misrecognised_sentence_is_not_a_switch(self):
         for language in ("fr", "en"):
             text = phrases.language_directive(language)
-            self.assertIn("in the wrong language", text)
-            self.assertIn("including after a tool result", text)
+            self.assertIn("without asking, ask them once", text)
+            self.assertIn("after a tool result", text)
 
     def test_short_caller_speech_is_read_on_two_telltale_words(self):
         self.assertEqual(phrases.speech_language("oui je veux"), "fr")
