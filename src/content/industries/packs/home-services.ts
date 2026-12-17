@@ -117,6 +117,7 @@ export const HOME_SERVICES: IndustryEntry = {
     ],
     benefits: [
       {
+        icon: "languages",
         title: {
           en: "Answered in the caller's language",
           fr: "Répondu dans la langue du client",
@@ -127,6 +128,7 @@ export const HOME_SERVICES: IndustryEntry = {
         },
       },
       {
+        icon: "address",
         title: {
           en: "The address, read back",
           fr: "L’adresse, relue au client",
@@ -137,6 +139,7 @@ export const HOME_SERVICES: IndustryEntry = {
         },
       },
       {
+        icon: "urgent",
         title: { en: "Urgent comes first", fr: "L’urgent passe en premier" },
         body: {
           en: "A flooded basement or no heat in January is marked urgent in your alert, with the reason, instead of sitting in a list with everything else.",
@@ -144,6 +147,7 @@ export const HOME_SERVICES: IndustryEntry = {
         },
       },
       {
+        icon: "followUp",
         title: { en: "Quotes followed up", fr: "Soumissions relancées" },
         body: {
           en: "An unanswered estimate gets a text after one day and another after five, and the follow-up stops once the quote is accepted or declined.",
@@ -244,6 +248,16 @@ export const HOME_SERVICES: IndustryEntry = {
         {
           kind: "confirmed",
           capability: "phoneBooking",
+          exchange: {
+            caller: {
+              en: "My water heater is leaking. Can someone come Thursday?",
+              fr: "Mon chauffe-eau coule. Quelqu’un peut venir jeudi?",
+            },
+            receptionist: {
+              en: "Thursday at 10 is open. I have 1230 Saint-Denis Street, is that right?",
+              fr: "Jeudi à 10 h, c’est libre. J’ai le 1230, rue Saint-Denis, c’est bien ça?",
+            },
+          },
           title: { en: "Visit booked", fr: "Visite réservée" },
           body: {
             en: "Professional: with your calendar connected and tested, the caller picks an open time during the call.",
@@ -253,6 +267,16 @@ export const HOME_SERVICES: IndustryEntry = {
         {
           kind: "requested",
           capability: "appointmentRequests",
+          exchange: {
+            caller: {
+              en: "I'd like a quote for a new furnace, maybe Friday morning.",
+              fr: "J’aimerais une soumission pour une fournaise, vendredi matin peut-être.",
+            },
+            receptionist: {
+              en: "I've noted Friday morning. The team will call you to confirm the time.",
+              fr: "Je note vendredi matin. L’équipe vous appelle pour confirmer l’heure.",
+            },
+          },
           title: { en: "Preferred time noted", fr: "Moment souhaité noté" },
           body: {
             en: "Essential: the day and time the caller would like go into the request, and your team confirms.",
@@ -262,6 +286,16 @@ export const HOME_SERVICES: IndustryEntry = {
         {
           kind: "humanFollowUp",
           capability: "urgencyFlag",
+          exchange: {
+            caller: {
+              en: "There's water all over my basement floor!",
+              fr: "Il y a de l’eau partout dans mon sous-sol!",
+            },
+            receptionist: {
+              en: "I'm marking this as urgent. What's the address, and the best number to reach you?",
+              fr: "Je note que c’est urgent. Quelle est l’adresse, et le meilleur numéro pour vous joindre?",
+            },
+          },
           title: { en: "Urgent call flagged", fr: "Appel urgent signalé" },
           body: {
             en: "Anything urgent reaches you with the reason, so you decide who goes and when.",
@@ -530,20 +564,6 @@ export const HOME_SERVICES: IndustryEntry = {
         },
       },
     ],
-    limitations: {
-      en: [
-        "Live call transfer is not offered today.",
-        "Review requests and renewal campaigns are not part of either plan.",
-        "Booking during the call needs Professional and a calendar tested during setup.",
-        "It never gives an arrival time: there is no live technician tracking.",
-      ],
-      fr: [
-        "Le transfert d’appel en direct n’est pas offert pour l’instant.",
-        "Les demandes d’avis et les campagnes de renouvellement ne font partie d’aucun forfait.",
-        "La réservation pendant l’appel demande Professional et un agenda testé pendant l’installation.",
-        "Il ne donne jamais d’heure d’arrivée : il n’y a pas de suivi des techniciens en direct.",
-      ],
-    },
     cta: {
       title: {
         en: "Hear it take a call for your trade",
