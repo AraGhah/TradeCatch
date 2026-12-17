@@ -1,5 +1,5 @@
 import { CAPABILITY_CATALOGUE, maxStatusFor, statusAtMost } from "./capabilities";
-import type { CapabilityId, IndustryEntry, IndustryLocale } from "./types";
+import type { CapabilityId, IndustryEntry, IndustryLocale, OutcomeKind } from "./types";
 import { INDUSTRY_LOCALES } from "./types";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -74,17 +74,22 @@ function localeShapeErrors(value: unknown, path: string, errors: string[]) {
     for (const [key, child] of Object.entries(value)) localeShapeErrors(child, `${path}.${key}`, errors);
 }
 
-function usedCapabilities(entry: IndustryEntry): { path: string; id: CapabilityId; needsConfirmed: boolean }[] {
+/** Outcomes shown as finished by TradeCatch itself need a fully supported capability. */
+function mustBeSupported(kind: OutcomeKind) {
+  return kind === "confirmed" || kind === "handled";
+}
+
+function usedCapabilities(entry: IndustryEntry): { path: string; id: CapabilityId; needsSupported: boolean }[] {
   const page = entry.page;
   if (!page) return [];
   return [
-    { path: "page.demo.outcome", id: page.demo.outcome.capability, needsConfirmed: page.demo.outcome.kind === "confirmed" },
+    { path: "page.demo.outcome", id: page.demo.outcome.capability, needsSupported: mustBeSupported(page.demo.outcome.kind) },
     ...page.workflow.outcomes.map((o, i) => ({
       path: `page.workflow.outcomes[${i}]`,
       id: o.capability,
-      needsConfirmed: o.kind === "confirmed",
+      needsSupported: mustBeSupported(o.kind),
     })),
-    ...(page.tabs ?? []).map((t, i) => ({ path: `page.tabs[${i}]`, id: t.capability, needsConfirmed: false })),
+    ...(page.tabs ?? []).map((t, i) => ({ path: `page.tabs[${i}]`, id: t.capability, needsSupported: false })),
   ];
 }
 
@@ -151,8 +156,8 @@ export function validateRegistry(entries: readonly IndustryEntry[]): string[] {
       if (!(use.id in CAPABILITY_CATALOGUE)) errors.push(`${at} ${use.path} uses unknown capability "${use.id}"`);
       else if (!claimed || claimed === "unavailable")
         errors.push(`${at} ${use.path} relies on ${use.id}, which the entry does not claim`);
-      else if (use.needsConfirmed && claimed !== "supported")
-        errors.push(`${at} ${use.path} shows a confirmed outcome but ${use.id} is ${claimed}`);
+      else if (use.needsSupported && claimed !== "supported")
+        errors.push(`${at} ${use.path} shows a finished outcome but ${use.id} is ${claimed}`);
     }
 
     // Page shape: the template's sections expect these counts.
