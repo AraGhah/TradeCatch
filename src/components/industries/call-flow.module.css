@@ -1,0 +1,599 @@
+/* The animated call on every industry page (CallFlow.tsx). Phones get one
+   column with the line running down; from 1024px the line runs across and fans
+   out to the three outcomes. Looping motion needs data-running, which the
+   component sets only while it plays on screen. */
+
+.flow {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--color-navy);
+  color: #fff;
+  box-shadow: var(--shadow-ink-panel);
+}
+
+/* ---- Top bar ---- */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.09);
+  padding: 12px clamp(16px, 2.4vw, 28px);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.badgeDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-orange);
+}
+.hint {
+  order: 3;
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.66);
+}
+.controls {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.control {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.85);
+  transition:
+    background-color 0.2s var(--ease-out),
+    scale 0.2s var(--ease-out);
+}
+.control:active {
+  scale: 0.97;
+}
+.control:focus-visible,
+.outcome:focus-visible {
+  outline: 2px solid var(--color-orange);
+  outline-offset: 2px;
+}
+
+/* ---- Stage ---- */
+.stage {
+  display: grid;
+  padding: clamp(16px, 3vw, 36px);
+}
+
+/* The phone */
+.phone {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 6px 4px;
+}
+.handset {
+  position: relative;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  place-items: center;
+}
+.handsetIcon {
+  position: relative;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-orange);
+  color: var(--color-navy);
+}
+.ring {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--color-orange);
+  border-radius: 50%;
+  opacity: 0;
+}
+.phoneText {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.kicker {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-orange-dark);
+}
+.phoneTitle {
+  font-family: var(--font-heading);
+  font-size: clamp(19px, 1.7vw, 23px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* Phone to TradeCatch: pulses run along the line while somebody talks. */
+.wire {
+  position: relative;
+  width: 2px;
+  height: 30px;
+  margin-left: 35px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.16);
+}
+.pulse {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.pulse::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 12px;
+  background: var(--color-orange);
+}
+
+/* TradeCatch on the line */
+.console {
+  display: grid;
+  gap: 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+  padding: clamp(16px, 2vw, 24px);
+  color: var(--color-text);
+}
+.consoleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.consoleName {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--color-heading);
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-secondary);
+}
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(var(--ink-rgb) / 0.3);
+  transition: background-color 0.3s;
+}
+.flow[data-step="1"] .statusDot,
+.flow[data-step="2"] .statusDot {
+  background: var(--color-signal-text);
+}
+.flow[data-step="0"] .statusDot {
+  background: var(--color-orange);
+}
+
+.wave {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  justify-content: space-between;
+}
+.wave span {
+  width: 3px;
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(var(--ink-rgb) / 0.22);
+  transform: scaleY(calc(var(--h) * 0.22));
+  transition:
+    transform 0.4s var(--ease-out),
+    background-color 0.3s;
+}
+.wave[data-voice="caller"] span {
+  background: var(--color-navy);
+  transform: scaleY(calc(var(--h) * 0.8));
+}
+.wave[data-voice="receptionist"] span {
+  background: var(--color-orange);
+  transform: scaleY(calc(var(--h) * 0.8));
+}
+
+.talk {
+  display: grid;
+}
+/* While it rings: the same handset, picked up by TradeCatch just before the
+   caller speaks. */
+.pickup {
+  grid-area: 1 / 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+.pickupIcon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-signal-text);
+  color: #fff;
+}
+.exchange {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  visibility: hidden;
+}
+.exchange[data-shown] {
+  visibility: visible;
+}
+.line {
+  max-width: 92%;
+  margin: 0;
+  border-radius: var(--radius-md);
+  padding: 9px 13px 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+}
+.line[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.4s var(--ease-out),
+    transform 0.5s var(--ease-out);
+}
+.line[data-speaker="caller"] {
+  background: rgb(var(--ink-rgb) / 0.07);
+  border-bottom-left-radius: 3px;
+}
+.line[data-speaker="receptionist"] {
+  justify-self: end;
+  background: var(--color-navy);
+  border-bottom-right-radius: 3px;
+  color: #fff;
+}
+.speaker {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.72;
+}
+.middle {
+  margin: 0;
+  border-top: 1px solid rgb(var(--ink-rgb) / 0.12);
+  padding-top: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-heading);
+}
+
+/* TradeCatch to the outcomes */
+.fan {
+  position: relative;
+  width: 2px;
+  height: 30px;
+  margin-left: 35px;
+  background: rgb(255 255 255 / 0.16);
+}
+.fan svg {
+  display: none;
+}
+.drop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-orange);
+  transform: scaleY(0);
+  transform-origin: top;
+}
+.drop[data-lit] {
+  transform: scaleY(1);
+  transition: transform 0.6s var(--ease-out);
+}
+
+.outcomes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outcome {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.035);
+  padding: 14px 16px;
+  text-align: left;
+  transition:
+    border-color 0.35s var(--ease-out),
+    background-color 0.35s var(--ease-out),
+    translate 0.35s var(--ease-out);
+}
+/* The line arrives: an ember edge on the side it comes from. */
+.outcome::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-orange);
+  transform: scaleY(0);
+  transition: transform 0.45s var(--ease-out);
+}
+.outcome[data-landed] {
+  border-color: rgb(228 118 43 / 0.7);
+  background: rgb(228 118 43 / 0.1);
+}
+.outcome[data-landed]::before {
+  transform: scaleY(1);
+}
+.outcomeTitle {
+  margin-top: 9px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.outcomeBody {
+  margin-top: 4px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.72);
+}
+
+@media (hover: hover) {
+  .control:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .outcome:hover {
+    border-color: rgb(255 255 255 / 0.4);
+    translate: 3px 0;
+  }
+  .outcome[data-landed]:hover {
+    border-color: var(--color-orange);
+  }
+}
+
+@media (min-width: 640px) {
+  .hint {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    grid-template-columns:
+      88px clamp(84px, 9vw, 136px) minmax(0, 1.25fr) clamp(48px, 7vw, 104px)
+      minmax(0, 1.1fr);
+    align-items: center;
+  }
+  /* The handset sits on the line; its words hang below, under the wire. */
+  .phone {
+    position: relative;
+    padding: 0;
+  }
+  .phoneText {
+    position: absolute;
+    top: calc(100% + 24px);
+    left: 0;
+    width: clamp(150px, 15vw, 200px);
+  }
+  .handset,
+  .handsetIcon {
+    width: 88px;
+    height: 88px;
+  }
+  .handsetIcon svg {
+    width: 34px;
+    height: 34px;
+  }
+  .wire {
+    width: auto;
+    height: 2px;
+    margin: 0;
+  }
+  .pulse::before {
+    width: 18px;
+    height: 2px;
+  }
+  .fan {
+    width: auto;
+    height: auto;
+    align-self: stretch;
+    margin: 0;
+    background: none;
+  }
+  .fan svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .fan path {
+    fill: none;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .fanBase {
+    stroke: rgb(255 255 255 / 0.16);
+  }
+  .fanLit {
+    stroke: var(--color-orange);
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  .fanLit[data-lit] {
+    clip-path: inset(-4px -4px -4px 0);
+    transition: clip-path 0.75s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+  .drop {
+    display: none;
+  }
+  .outcomes {
+    align-self: stretch;
+    grid-auto-rows: 1fr;
+    gap: 10px;
+  }
+}
+
+/* ---- Motion: only while it plays, on screen, with motion allowed ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .flow[data-running][data-step="0"] .ring {
+    animation: flow-ring 1.4s ease-out infinite;
+  }
+  .flow[data-running][data-step="0"] .ring:nth-child(2) {
+    animation-delay: 0.28s;
+  }
+  .flow[data-running][data-step="0"] .ring:nth-child(3) {
+    animation-delay: 0.56s;
+  }
+  .flow[data-running][data-step="0"] .handsetIcon svg {
+    animation: flow-shake 0.7s ease-in-out infinite;
+  }
+  .flow[data-running]:is([data-step="0"], [data-step="1"], [data-step="2"]) .pulse {
+    animation: flow-down 1.1s linear infinite;
+  }
+  .flow[data-running] .wire .pulse:nth-child(2) {
+    animation-delay: 0.37s !important;
+  }
+  .flow[data-running] .wire .pulse:nth-child(3) {
+    animation-delay: 0.74s !important;
+  }
+  .flow[data-running] .wire[data-dir="back"] .pulse {
+    animation-direction: reverse !important;
+  }
+  .flow[data-running] .wave:is([data-voice="caller"], [data-voice="receptionist"]) span {
+    animation-name: flow-voice;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .flow[data-running]:is([data-step="0"], [data-step="1"], [data-step="2"]) .pulse {
+    animation-name: flow-across;
+  }
+}
+
+/* Without JavaScript the buttons would do nothing. */
+@media (scripting: none) {
+  .controls,
+  .hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pickup {
+    animation: flow-pickup 0.45s var(--ease-out) 0.75s backwards;
+  }
+}
+@keyframes flow-pickup {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+@keyframes flow-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+@keyframes flow-shake {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-11deg);
+  }
+  20%,
+  40% {
+    transform: rotate(11deg);
+  }
+}
+@keyframes flow-across {
+  0% {
+    transform: translateX(-20%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 1;
+  }
+}
+@keyframes flow-down {
+  0% {
+    transform: translateY(-40%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+}
+@keyframes flow-voice {
+  0%,
+  100% {
+    transform: scaleY(calc(var(--h) * 0.3));
+  }
+  30% {
+    transform: scaleY(var(--h));
+  }
+  55% {
+    transform: scaleY(calc(var(--h) * 0.5));
+  }
+  78% {
+    transform: scaleY(calc(var(--h) * 0.88));
+  }
+}
