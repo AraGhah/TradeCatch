@@ -86,18 +86,17 @@ const MOTIFS: Record<ArtMotif, { lines: string; accent: string }> = {
       "M62 106a13 13 0 1 0 0.1 0 M138 106a13 13 0 1 0 0.1 0 M69 108l57-78 M131 108L74 30 M20 142h160",
     accent: "M100 62a4 4 0 1 0 0.1 0",
   },
+  frame: {
+    lines:
+      "M36 134V72l64-40 64 40v62 M36 72h128 M62 72v62 M88 72v62 M112 72v62 M138 72v62 M100 32v40 M20 134h160",
+    accent: "M62 104h76",
+  },
+  dumbbell: {
+    lines:
+      "M46 50h16v60H46z M138 50h16v60h-16z M32 64h14v32H32z M154 64h14v32h-14z M20 134h160",
+    accent: "M62 80h76",
+  },
 };
-
-/** A motif on its own, for small spots such as the Solutions menu. */
-export function MotifIcon({ motif, width = 40 }: { motif: ArtMotif; width?: number }) {
-  const art = MOTIFS[motif];
-  return (
-    <svg viewBox="0 0 200 160" width={width} height={width * 0.8} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path pathLength={1} d={art.lines} stroke="#f4f1ec" strokeOpacity="0.85" strokeWidth="5" />
-      <path pathLength={1} d={art.accent} stroke="var(--color-orange)" strokeWidth="6" />
-    </svg>
-  );
-}
 
 export function IndustryArt({
   id,
