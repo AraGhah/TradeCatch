@@ -14,12 +14,14 @@ export const DEMO_TRADE_OPTION_INDEX: Readonly<Record<string, number>> = {
   roofing: 3,
   exterior: 5,
   "snow-removal": 9,
+  construction: 9,
   "property-management": 9,
   restaurants: 9,
   barbershops: 9,
   "real-estate": 9,
   automotive: 9,
   "beauty-wellness": 9,
+  fitness: 9,
 };
 
 /** The option label to preselect for `industry`, or undefined to leave the question blank. */

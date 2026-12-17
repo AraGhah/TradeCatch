@@ -49,6 +49,39 @@ export type IntakeModel =
 
 export type IndustryKind = "sector" | "trade";
 
+/** The two columns of the Solutions menu. */
+export const MENU_GROUPS = ["field", "appointment"] as const;
+export type MenuGroup = (typeof MENU_GROUPS)[number];
+
+/** Icons of the Solutions menu (src/components/solutions-nav.tsx). */
+export type MenuIconId =
+  | "plumbing"
+  | "hvac"
+  | "electrical"
+  | "landscaping"
+  | "snow"
+  | "construction"
+  | "restaurant"
+  | "barber"
+  | "salon"
+  | "realEstate"
+  | "auto"
+  | "fitness";
+
+/**
+ * An industry's place in the Solutions menu. Entries without one (Home
+ * services, Property management) keep their page and stay in the directory.
+ */
+export type MenuPlacement = {
+  group: MenuGroup;
+  order: number;
+  icon: MenuIconId;
+  /** Shorter name for the menu, when the page title is too long for it. */
+  title?: Localized;
+  /** A few words, shown under the name. Same copy rules as the page. */
+  line: Localized;
+};
+
 export type CapabilityId =
   | "bilingualAnswering"
   | "requestIntake"
@@ -89,7 +122,9 @@ export type ArtMotif =
   | "bell"
   | "ledger"
   | "pole"
-  | "scissors";
+  | "scissors"
+  | "frame"
+  | "dumbbell";
 
 /** Small drawn icon on a benefit card (src/components/industries/BenefitIcon.tsx). */
 export type BenefitIconId =
@@ -208,8 +243,13 @@ export type IndustryEntry = {
   seo: { title: Localized; description: Localized };
   /** What this industry's copy relies on, with the status the copy assumes. */
   capabilities: Partial<Record<CapabilityId, CapabilityStatus>>;
-  /** Sector entries have a page. Trade entries are sections of their parent's page. */
+  /**
+   * Every published sector has a page. A trade is always a section of its
+   * parent's page and may have a page of its own as well.
+   */
   page?: IndustryPageContent;
-  /** Order in the directory and the menu (lower first). */
+  /** Where it sits in the Solutions menu. Needs a page to be listed. */
+  menu?: MenuPlacement;
+  /** Order in the directory (lower first). */
   order: number;
 };
