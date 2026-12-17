@@ -110,7 +110,7 @@ export default async function AboutPage({
                 {body.map((line, i) => (
                   <li
                     key={line}
-                    className="flex items-start gap-3 border-t border-[rgb(var(--ink-rgb)/0.1)] py-3.5 text-[15.5px] leading-[1.55] text-secondary"
+                    className="tc-lineitem relative flex items-start gap-3 border-t border-[rgb(var(--ink-rgb)/0.1)] py-3.5 text-[15.5px] leading-[1.55] text-secondary"
                   >
                     <span className="pt-0.5 font-mono text-[11px] text-ember-text">
                       {String(i + 1).padStart(2, "0")}
