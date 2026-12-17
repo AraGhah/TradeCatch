@@ -1,11 +1,13 @@
 import { INDUSTRIES, industryLocale, publishedSectors, publishedTrades, tradeAnchor } from "./registry";
-import type { IndustryEntry } from "./types";
+import type { ArtMotif, IndustryEntry } from "./types";
 
 export type SolutionsMenuIndustry = {
   id: string;
   slug: string;
   title: string;
   summary: string;
+  /** The line drawing shown beside it: the industry's first photo slot. */
+  motif: ArtMotif;
   children: { id: string; title: string; anchor: string }[];
 };
 
@@ -27,6 +29,7 @@ export function buildSolutionsMenu(
       slug: entry.slug,
       title: entry.title[lang],
       summary: entry.summary[lang],
+      motif: entry.page?.photos?.[0]?.motif ?? "toolbelt",
       children: publishedTrades(entry.id, entries).map((child) => ({
         id: child.id,
         title: child.title[lang],
