@@ -32,11 +32,11 @@ export function InternalHero({
                 {eyebrow}
               </p>
             ) : null}
-            <h1 className="text-page-hero mt-3 max-w-[820px] text-white">
+            <h1 className="tc-rise text-page-hero mt-3 max-w-[820px] text-white">
               {title}
             </h1>
             {intro ? (
-              <p className="mt-4 max-w-[620px] text-[clamp(15.5px,1.3vw,17.5px)] leading-[1.6] text-white/68">
+              <p className="tc-rise mt-4 max-w-[620px] [--rise-delay:80ms] text-[clamp(15.5px,1.3vw,17.5px)] leading-[1.6] text-white/68">
                 {intro}
               </p>
             ) : null}
