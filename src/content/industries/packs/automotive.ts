@@ -82,6 +82,7 @@ export const AUTOMOTIVE: IndustryEntry = {
     ],
     benefits: [
       {
+        icon: "note",
         title: { en: "Vehicle and work, written down", fr: "Le véhicule et le travail, notés" },
         body: {
           en: "Year, model and what the customer needs are captured in their words in the request, ready for the service desk.",
@@ -89,6 +90,7 @@ export const AUTOMOTIVE: IndustryEntry = {
         },
       },
       {
+        icon: "calendar",
         title: { en: "When they can come in", fr: "Quand il peut passer" },
         body: {
           en: "The preferred day and time go into the request, and your desk confirms the slot.",
@@ -96,6 +98,7 @@ export const AUTOMOTIVE: IndustryEntry = {
         },
       },
       {
+        icon: "shield",
         title: { en: "No diagnosis over the phone", fr: "Aucun diagnostic au téléphone" },
         body: {
           en: "The receptionist describes the symptom as the customer said it and leaves the diagnosis and the price to your technicians.",
@@ -103,6 +106,7 @@ export const AUTOMOTIVE: IndustryEntry = {
         },
       },
       {
+        icon: "followUp",
         title: { en: "Estimates followed up", fr: "Estimations relancées" },
         body: {
           en: "A repair estimate with no answer gets a text after one day and another after five, then the follow-up stops.",
@@ -194,6 +198,16 @@ export const AUTOMOTIVE: IndustryEntry = {
         {
           kind: "requested",
           capability: "appointmentRequests",
+          exchange: {
+            caller: {
+              en: "I need winter tires put on my 2019 Corolla, maybe Tuesday.",
+              fr: "Je dois faire poser mes pneus d’hiver sur ma Corolla 2019, mardi peut-être.",
+            },
+            receptionist: {
+              en: "I've noted the 2019 Corolla, winter tires, Tuesday. The shop will confirm the time.",
+              fr: "C’est noté : Corolla 2019, pneus d’hiver, mardi. Le garage va confirmer l’heure.",
+            },
+          },
           title: { en: "Appointment requested", fr: "Rendez-vous demandé" },
           body: {
             en: "The preferred time waits for your desk to confirm.",
@@ -203,6 +217,16 @@ export const AUTOMOTIVE: IndustryEntry = {
         {
           kind: "humanFollowUp",
           capability: "ownerAlerts",
+          exchange: {
+            caller: {
+              en: "My brakes are squealing. How much will it cost?",
+              fr: "Mes freins grincent. Ça va coûter combien?",
+            },
+            receptionist: {
+              en: "The shop needs to look at it first. I'll have them call you back.",
+              fr: "Le garage doit d’abord regarder. Je leur demande de vous rappeler.",
+            },
+          },
           title: { en: "Desk calls back", fr: "Le comptoir rappelle" },
           body: {
             en: "Prices and diagnosis stay with your team.",
@@ -210,8 +234,18 @@ export const AUTOMOTIVE: IndustryEntry = {
           },
         },
         {
-          kind: "requested",
+          kind: "handled",
           capability: "quoteFollowUp",
+          exchange: {
+            caller: {
+              en: "I got your estimate. I'm still thinking about it.",
+              fr: "J’ai reçu votre estimation. J’y réfléchis encore.",
+            },
+            receptionist: {
+              en: "No problem, I'll let the shop know you called.",
+              fr: "Aucun problème, je dis au garage que vous avez appelé.",
+            },
+          },
           title: { en: "Estimate followed up", fr: "Estimation relancée" },
           body: {
             en: "An estimate you sent gets two reminders if the customer goes quiet.",
@@ -257,20 +291,6 @@ export const AUTOMOTIVE: IndustryEntry = {
         },
       },
     ],
-    limitations: {
-      en: [
-        "It does not book into your shop's calendar: your desk confirms each appointment.",
-        "It never diagnoses or prices a repair on its own.",
-        "It is not connected to shop management software.",
-        "Live call transfer is not offered today.",
-      ],
-      fr: [
-        "Il ne réserve pas dans l’agenda du garage : votre comptoir confirme chaque rendez-vous.",
-        "Il ne diagnostique ni n’évalue jamais une réparation de lui-même.",
-        "Il n’est relié à aucun logiciel de gestion d’atelier.",
-        "Le transfert d’appel en direct n’est pas offert pour l’instant.",
-      ],
-    },
     cta: {
       title: { en: "See what a busy Monday sounds like", fr: "Voyez à quoi ressemble un lundi chargé" },
       body: {
