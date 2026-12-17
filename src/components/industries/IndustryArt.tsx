@@ -62,7 +62,42 @@ const MOTIFS: Record<ArtMotif, { lines: string; accent: string }> = {
       "M30 130c40-6 70-40 76-96 30 30 30 84-20 104 M106 34 58 122 M18 138h164",
     accent: "M150 70a12 12 0 1 0 0.1 0",
   },
+  table: {
+    lines:
+      "M66 76a34 34 0 1 0 68 0a34 34 0 1 0-68 0 M78 76a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M40 40v16a7 7 0 0 0 14 0V40 M47 40v72 M152 112V40c9 8 10 24 7 34h-7 M20 134h160",
+    accent: "M90 84c1-12 10-17 21-15c0 11-8 19-21 15z M90 84l12-9",
+  },
+  bell: {
+    lines: "M52 108a48 48 0 0 1 96 0z M40 108h120v11H40z M100 60v-8 M92 48h16 M20 134h160",
+    accent: "M56 52l-9-9 M144 52l9-9 M100 36V24",
+  },
+  ledger: {
+    lines:
+      "M100 44c-14-8-34-8-54-4v76c20-4 40-4 54 4c14-8 34-8 54-4V40c-20-4-40-4-54 4z M100 44v76 M58 58h28 M58 72h28 M58 86h18 M114 58h28",
+    accent: "M114 74h28 M114 90l6 6 12-12",
+  },
+  pole: {
+    lines:
+      "M82 34h36 M82 124h36 M87 34v90 M113 34v90 M90 34a10 10 0 0 1 20 0 M90 124a10 10 0 0 0 20 0 M20 142h160",
+    accent: "M87 58l26-18 M87 80l26-18 M87 102l26-18 M87 122l26-16",
+  },
+  scissors: {
+    lines:
+      "M62 106a13 13 0 1 0 0.1 0 M138 106a13 13 0 1 0 0.1 0 M69 108l57-78 M131 108L74 30 M20 142h160",
+    accent: "M100 62a4 4 0 1 0 0.1 0",
+  },
 };
+
+/** A motif on its own, for small spots such as the Solutions menu. */
+export function MotifIcon({ motif, width = 40 }: { motif: ArtMotif; width?: number }) {
+  const art = MOTIFS[motif];
+  return (
+    <svg viewBox="0 0 200 160" width={width} height={width * 0.8} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path pathLength={1} d={art.lines} stroke="#f4f1ec" strokeOpacity="0.85" strokeWidth="5" />
+      <path pathLength={1} d={art.accent} stroke="var(--color-orange)" strokeWidth="6" />
+    </svg>
+  );
+}
 
 export function IndustryArt({
   id,
@@ -73,13 +108,14 @@ export function IndustryArt({
   /** Unique on the page: names the SVG pattern. */
   id: string;
   motif: ArtMotif;
-  caption: string;
+  /** Left out where the drawing sits next to its own title. */
+  caption?: string;
   className?: string;
 }) {
   const art = MOTIFS[motif];
   return (
     <figure
-      className={`tc-industry-art relative m-0 flex h-full min-h-[160px] flex-col justify-between overflow-hidden rounded-[var(--radius-lg)] border border-white/10 bg-ink-panel ${className}`}
+      className={`tc-industry-art relative m-0 flex h-full flex-col justify-between overflow-hidden rounded-[var(--radius-lg)] border border-white/10 bg-ink-panel ${className || "min-h-[160px]"}`}
     >
       <svg
         viewBox="0 0 200 160"
@@ -95,6 +131,8 @@ export function IndustryArt({
         </defs>
         <rect width="200" height="160" fill={`url(#grid-${id})`} />
         <path
+          pathLength={1}
+          data-art="lines"
           d={art.lines}
           fill="none"
           stroke="rgba(244,241,236,0.78)"
@@ -103,6 +141,8 @@ export function IndustryArt({
           strokeLinejoin="round"
         />
         <path
+          pathLength={1}
+          data-art="accent"
           d={art.accent}
           fill="none"
           stroke="var(--color-orange)"
@@ -111,9 +151,11 @@ export function IndustryArt({
           strokeLinejoin="round"
         />
       </svg>
-      <figcaption className="relative mt-auto p-4 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-white/70">
-        {caption}
-      </figcaption>
+      {caption ? (
+        <figcaption className="relative mt-auto p-4 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-white/70">
+          {caption}
+        </figcaption>
+      ) : null}
     </figure>
   );
 }
@@ -129,12 +171,14 @@ export function IndustryPhoto({
   className = "",
   sizes = "(min-width: 1024px) 40vw, 100vw",
   priority = false,
+  captioned = true,
 }: {
   slot: PhotoSlot;
   locale: IndustryLocale;
   className?: string;
   sizes?: string;
   priority?: boolean;
+  captioned?: boolean;
 }) {
   if (slot.src && slot.width && slot.height) {
     return (
@@ -151,5 +195,5 @@ export function IndustryPhoto({
       </figure>
     );
   }
-  return <IndustryArt id={slot.id} motif={slot.motif} caption={slot.caption[locale]} className={className} />;
+  return <IndustryArt id={slot.id} motif={slot.motif} caption={captioned ? slot.caption[locale] : undefined} className={className} />;
 }
