@@ -159,6 +159,20 @@ def classify_sip_status(code: int | None) -> TransferFailure:
     return TransferFailure("provider_error", code)
 
 
+def sip_failure_hint(code: int | None) -> str:
+    """For the log: what to check when the phone carrier itself refuses the call. From
+    December 16 2026 every transfer died here with a bare "sip 403": Twilio had no country
+    enabled under Voice geographic permissions (alert 32205)."""
+    if code == 403:
+        return (
+            "the carrier refused to place the call: check Twilio Voice geographic permissions "
+            "for the destination country (error 32205), then that the caller ID belongs to the account"
+        )
+    if code in (401, 407):
+        return "the outbound trunk was refused: check its username and password"
+    return ""
+
+
 def classify_tool_error(message: str) -> TransferFailure:
     """Map the reason LiveKit's warm-transfer task gave for ending without a connection."""
     text = (message or "").lower()

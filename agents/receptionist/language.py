@@ -13,17 +13,21 @@ into one decision:
     and the language of the words it wrote down (`text_language`, from frequent
     function words: "je", "vous", "the", "you"...). On a phone line the tag alone is
     unreliable on short speech; when the words disagree with the tag, the words win.
-  * Once decided, the call switches on ONE strong utterance (tag and words agree, 3+
-    words, confident) or on two substantial ones in a row (4+ words, confident). A
-    borrowed word, a name or a French sentence with "weekend" in it does not flip it.
-  * After the caller asked for a language out loud, overruling that request needs
-    more: three substantial utterances, or a strong one and another.
+  * The first clear sentence may mislead ("Bonjour, ça va bien?" from an English
+    caller), so it can be corrected, once: by ONE strong utterance in the other
+    language (tag and words agree, 3+ words, confident) or two substantial ones in a row.
+  * The language is then SETTLED: by a second clear sentence in it, by that correction,
+    or by a request. A settled language lasts for the rest of the call. Nothing the
+    caller merely says changes it, only their asking for the other one does.
   * If detection stops working, the call keeps the language it has and the voice model
     is told to follow the caller itself.
 
 An explicit request ("in English, please", the set_language tool) always wins at once.
 
-History: until 2026-12-16 the opening was bilingual and ended in English, the first
+History: until 2026-12-17 one sentence in the other language moved the call at any
+time. On a real French call the caller spelled their name; the letters were tagged
+English, the call went to English and the caller had to ask for French back. Before
+that, until 2026-12-16 the opening was bilingual and ended in English, the first
 "clear" utterance (3 words) decided the call from the tag alone, and a decided call
 needed two 4-word sentences in a row to switch. On a real call, the agent's own
 "How can I help you?" came back from the caller's phone (echo, 5 words, tagged
@@ -46,9 +50,9 @@ SWITCH_MIN_WORDS = 4
 SWITCH_MIN_CONFIDENCE = 0.75
 # A strong utterance (tag and words agree) needs only this many words.
 STRONG_MIN_WORDS = 3
-# Weight needed to switch a decided call: a strong utterance weighs 2, a substantial one 1.
+# Weight needed to correct a first decision, before the language is settled: a strong
+# utterance weighs 2, a substantial one 1.
 SWITCH_WEIGHT = 2
-SWITCH_WEIGHT_AFTER_REQUEST = 3
 # Utterances after the question ("Français ou anglais?") that may still fail to settle it.
 ASK_PATIENCE = 2
 
@@ -142,7 +146,8 @@ class CallLanguage:
         self._detect = detect and len(self._languages) > 1
         self.detection_failed = False
         self.asked = False
-        self._explicit = False
+        # Settled: only an explicit request changes the language from here on.
+        self.settled = self.decided
         self._heard = 0
         self._after_ask = 0
         self._streak_language: str | None = None
@@ -207,6 +212,7 @@ class CallLanguage:
         # The caller was asked "French or English?": whichever language the answer
         # is spoken in, however short, settles it.
         if language is not None:
+            self.settled = True
             return self._decide(language, "answered_question")
         self._after_ask += 1
         if self._after_ask >= ASK_PATIENCE:
@@ -227,6 +233,9 @@ class CallLanguage:
             return None  # too little to count for or against the current language
         if language == self.language:
             self._streak_language, self._streak = None, 0
+            self.settled = True  # a second clear sentence in the call's language
+            return None
+        if self.settled:
             return None
         if evidence.weight == 0:
             return None  # too thin to move a decided call, too clear to dismiss the streak
@@ -234,10 +243,9 @@ class CallLanguage:
             self._streak += evidence.weight
         else:
             self._streak_language, self._streak = language, evidence.weight
-        needed = SWITCH_WEIGHT_AFTER_REQUEST if self._explicit else SWITCH_WEIGHT
-        if self._streak >= needed:
+        if self._streak >= SWITCH_WEIGHT:
             self.language = language
-            self._explicit = False
+            self.settled = True
             self._streak_language, self._streak = None, 0
             return Verdict("switch", language, "sustained_speech", self._heard)
         return None
@@ -251,14 +259,14 @@ class CallLanguage:
         changed = language != self.language
         self.language = language
         self.decided = True
-        self._explicit = True
+        self.settled = True
         self._streak_language, self._streak = None, 0
         return changed
 
     def follow(self, language: str) -> bool:
         """The caller is plainly speaking `language` (their words and the voice model's
-        reply agree): make it the call's language, without the weight of a request."""
-        if language not in self._languages:
+        reply agree): make it the call's language, unless one is settled already."""
+        if language not in self._languages or (self.settled and language != self.language):
             return False
         changed = language != self.language
         self.language = language

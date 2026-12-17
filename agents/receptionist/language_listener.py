@@ -50,7 +50,8 @@ class UtteranceGrouper:
     def add(
         self, language: str | None, text: str, confidence: float | None, at: float | None = None
     ) -> None:
-        words = len(text.split())
+        # Spelled letters and digits say nothing about the language ("G H A H R A").
+        words = phrases.count_words(text)
         if words:
             if not self._parts:
                 self._started_at = time.monotonic() if at is None else at
