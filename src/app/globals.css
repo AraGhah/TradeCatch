@@ -1321,25 +1321,115 @@ body.demo-video-active {
   box-shadow: none;
 }
 
-/* Solutions menu (SolutionsMenu.tsx): the panel drops in from the header, its
-   items follow. Open and close never wait for the animation. */
-.tc-menu-panel {
-  animation: tc-menu-in 0.26s var(--ease-out);
+/* Solutions menu (SolutionsMenu.tsx). The panel itself uses transitions, so
+   leaving and coming back reverses it from where it is; its rows follow one
+   after another when it opens, and leave with the panel when it closes. */
+.tc-mega {
   transform-origin: 30% 0;
+  transition:
+    opacity 0.24s var(--ease-out),
+    transform 0.32s var(--ease-out);
 }
-.tc-menu-item {
-  animation: tc-menu-item-in 0.34s var(--ease-out) backwards;
-}
-@keyframes tc-menu-in {
-  from {
+@starting-style {
+  .tc-mega {
     opacity: 0;
-    transform: translateY(-8px) scale(0.985);
+    transform: translateY(-10px) scale(0.985);
   }
 }
-@keyframes tc-menu-item-in {
+.tc-mega[data-closing] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.992);
+  transition-duration: 0.17s;
+  transition-timing-function: ease-in;
+}
+.tc-mega-item {
+  animation: tc-mega-item-in 0.36s var(--ease-out) backwards;
+}
+@keyframes tc-mega-item-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
+  }
+}
+.tc-mega-link,
+.tc-mega-icon,
+.tc-mega-cta {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    scale 0.3s var(--ease-out);
+}
+.tc-mega-arrow {
+  opacity: 0;
+  translate: -6px 0;
+  transition:
+    opacity 0.2s ease,
+    translate 0.28s var(--ease-out);
+}
+.tc-mega-cta svg {
+  transition: translate 0.28s var(--ease-out);
+}
+.tc-mega-link[aria-current] {
+  background-color: rgb(255 255 255 / 0.07);
+}
+.tc-mega-link:focus-visible .tc-mega-arrow {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (hover: hover) {
+  .tc-mega-link:hover {
+    background-color: rgb(255 255 255 / 0.07);
+  }
+  .tc-mega-link:hover .tc-mega-icon {
+    background-color: var(--color-orange);
+    color: var(--color-navy);
+    scale: 1.05;
+  }
+  .tc-mega-link:hover .tc-mega-arrow {
+    opacity: 1;
+    translate: 0 0;
+  }
+  .tc-mega-cta:hover {
+    background-color: var(--color-orange-dark);
+  }
+  .tc-mega-cta:hover svg {
+    translate: 3px 0;
+  }
+}
+
+/* The phone drawer's categories: the row unfolds, its industries follow. */
+.tc-mega-fold {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.34s var(--ease-out),
+    visibility 0s 0.34s;
+}
+.tc-mega-fold[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.tc-mega-fold-item {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.26s ease,
+    transform 0.34s var(--ease-out);
+}
+.tc-mega-fold[data-open] .tc-mega-fold-item {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-mega-item {
+    animation: none;
+  }
+  .tc-mega-fold-item {
+    transition-delay: 0s !important;
+  }
+  .tc-mega-link:hover .tc-mega-icon {
+    scale: none;
   }
 }
 
@@ -1450,13 +1540,9 @@ body.demo-video-active {
     transform: scaleX(1);
   }
   .group:hover .tc-draw-icon path,
-  .group:hover .tc-industry-art [data-art="accent"],
-  .group:hover .tc-menu-icon path {
+  .group:hover .tc-industry-art [data-art="accent"] {
     animation: tc-draw 0.9s cubic-bezier(0.5, 0, 0.2, 1);
   }
-}
-.tc-menu-icon path {
-  stroke-dasharray: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .tc-lift:hover {
