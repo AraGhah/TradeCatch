@@ -7,12 +7,14 @@ import type { OutcomeKind } from "@/content/industries/types";
 const STYLES: Record<OutcomeKind, string> = {
   confirmed: "border-signal-text/30 bg-[rgb(47_158_104/0.1)] text-signal-text",
   requested: "border-ember-text/30 bg-[rgb(228_118_43/0.1)] text-ember-text",
+  handled: "border-signal-text/30 bg-[rgb(47_158_104/0.1)] text-signal-text",
   humanFollowUp: "border-[rgb(var(--ink-rgb)/0.2)] bg-[rgb(var(--ink-rgb)/0.05)] text-secondary",
 };
 
 const ON_DARK: Record<OutcomeKind, string> = {
   confirmed: "border-[#7fd6a8]/40 bg-[#7fd6a8]/10 text-[#9fe3bf]",
   requested: "border-orange/40 bg-orange/10 text-orange-dark",
+  handled: "border-[#7fd6a8]/40 bg-[#7fd6a8]/10 text-[#9fe3bf]",
   humanFollowUp: "border-white/25 bg-white/[0.06] text-white/80",
 };
 
@@ -33,6 +35,12 @@ function Glyph({ kind }: { kind: OutcomeKind }) {
     return (
       <svg {...common}>
         <path d="m3 8.5 3.2 3L13 4.5" />
+      </svg>
+    );
+  if (kind === "handled")
+    return (
+      <svg {...common}>
+        <path d="M2.5 3.500h11v7.500H7l-3 2.500V11H2.500z M5.500 7.200l1.700 1.600 3.300-3.200" />
       </svg>
     );
   if (kind === "requested")
