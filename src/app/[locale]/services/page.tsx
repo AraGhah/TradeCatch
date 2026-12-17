@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { Container } from "@/components/Container";
@@ -66,7 +67,7 @@ export default async function ServicesPage({
             <div
               key={group.title}
               data-reveal
-              className="border border-[rgb(var(--ink-rgb)/0.1)] bg-surface p-[clamp(24px,3vw,36px)] transition-[box-shadow,border-color] duration-300 hover:border-[rgb(var(--ink-rgb)/0.2)] hover:shadow-[0_24px_48px_-34px_rgb(var(--ink-rgb)/0.28)]"
+              className="tc-lift tc-checks border border-[rgb(var(--ink-rgb)/0.1)] bg-surface p-[clamp(24px,3vw,36px)] hover:border-[rgb(var(--ink-rgb)/0.2)]"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
@@ -93,14 +94,27 @@ export default async function ServicesPage({
                   alignContent: "start",
                 }}
               >
-                {group.items.map((item) => (
+                {group.items.map((item, n) => (
                   <li
                     key={item}
+                    style={{ "--n": n } as CSSProperties}
                     className="flex items-start gap-2.5 py-2 text-[14.5px] leading-[1.5] text-secondary"
                   >
-                    <span aria-hidden className="text-green">
-                      ✓
-                    </span>
+                    <svg
+                      viewBox="0 0 16 16"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                      className="mt-[3px] shrink-0 text-signal-text"
+                    >
+                      <path pathLength={1} d="m3 8.5 3.2 3L13 4.5" />
+                    </svg>
                     {item}
                   </li>
                 ))}
