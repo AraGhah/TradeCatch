@@ -81,6 +81,7 @@ export const REAL_ESTATE: IndustryEntry = {
     ],
     benefits: [
       {
+        icon: "address",
         title: { en: "The property they called about", fr: "La propriété qui les intéresse" },
         body: {
           en: "The address or the sign the caller mentions is written into the request in their words, so you know which listing they mean.",
@@ -88,6 +89,7 @@ export const REAL_ESTATE: IndustryEntry = {
         },
       },
       {
+        icon: "calendar",
         title: { en: "When they'd like to visit", fr: "Quand il aimerait visiter" },
         body: {
           en: "The caller's preferred day and time go into the request. You confirm the showing yourself.",
@@ -95,6 +97,7 @@ export const REAL_ESTATE: IndustryEntry = {
         },
       },
       {
+        icon: "same",
         title: { en: "The same questions for everyone", fr: "Les mêmes questions pour tous" },
         body: {
           en: "Name, number, property and availability. The receptionist does not ask about financing, family or background, and does not screen callers.",
@@ -102,6 +105,7 @@ export const REAL_ESTATE: IndustryEntry = {
         },
       },
       {
+        icon: "shield",
         title: { en: "No guessing about listings", fr: "Aucune supposition sur les inscriptions" },
         body: {
           en: "It is not connected to any listing service, so it never states a price or says a property is available. Those answers come from you.",
@@ -196,6 +200,16 @@ export const REAL_ESTATE: IndustryEntry = {
         {
           kind: "requested",
           capability: "appointmentRequests",
+          exchange: {
+            caller: {
+              en: "I saw your sign on Laurier Street. Could I visit Saturday?",
+              fr: "J’ai vu votre pancarte rue Laurier. Je pourrais visiter samedi?",
+            },
+            receptionist: {
+              en: "I've noted Laurier Street, Saturday. The broker will confirm the visit with you.",
+              fr: "C’est noté : rue Laurier, samedi. Le courtier va confirmer la visite avec vous.",
+            },
+          },
           title: { en: "Visit requested", fr: "Visite demandée" },
           body: {
             en: "The preferred day and time wait for your confirmation.",
@@ -205,6 +219,16 @@ export const REAL_ESTATE: IndustryEntry = {
         {
           kind: "humanFollowUp",
           capability: "ownerAlerts",
+          exchange: {
+            caller: {
+              en: "Is the price negotiable?",
+              fr: "Est-ce que le prix est négociable?",
+            },
+            receptionist: {
+              en: "That's a question for the broker. What's the best number to reach you?",
+              fr: "C’est une question pour le courtier. Quel est le meilleur numéro pour vous joindre?",
+            },
+          },
           title: { en: "Broker calls back", fr: "Le courtier rappelle" },
           body: {
             en: "Price and availability questions come to you, never answered by guesswork.",
@@ -212,8 +236,18 @@ export const REAL_ESTATE: IndustryEntry = {
           },
         },
         {
-          kind: "requested",
+          kind: "handled",
           capability: "missedCallTextBack",
+          exchange: {
+            caller: {
+              en: "I called earlier and nobody picked up.",
+              fr: "J’ai appelé plus tôt et personne n’a répondu.",
+            },
+            receptionist: {
+              en: "Thanks for trying again. Which property are you calling about?",
+              fr: "Merci d’avoir réessayé. Vous appelez pour quelle propriété?",
+            },
+          },
           title: { en: "Missed caller texted", fr: "Appel manqué relancé par texto" },
           body: {
             en: "If a call is missed, the caller gets a text inviting them to leave their request.",
@@ -259,20 +293,6 @@ export const REAL_ESTATE: IndustryEntry = {
         },
       },
     ],
-    limitations: {
-      en: [
-        "Not connected to any listing service: it never states prices or availability.",
-        "It does not book showings: you confirm each visit.",
-        "It does not screen or qualify callers.",
-        "Live call transfer is not offered today.",
-      ],
-      fr: [
-        "Aucun lien avec un service d’inscriptions : il n’annonce jamais de prix ni de disponibilité.",
-        "Il ne réserve pas les visites : vous confirmez chacune.",
-        "Il ne filtre ni ne qualifie les appelants.",
-        "Le transfert d’appel en direct n’est pas offert pour l’instant.",
-      ],
-    },
     cta: {
       title: { en: "Talk through your listing calls with us", fr: "Parlons de vos appels d’inscriptions" },
       body: {
