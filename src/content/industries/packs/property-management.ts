@@ -96,6 +96,7 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
     ],
     benefits: [
       {
+        icon: "address",
         title: { en: "Building and unit on every request", fr: "L’immeuble et le logement à chaque demande" },
         body: {
           en: "Street, civic number and unit are saved part by part and read back to the tenant, so the request points to one door.",
@@ -103,6 +104,7 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         },
       },
       {
+        icon: "urgent",
         title: { en: "Urgent separated from routine", fr: "L’urgent séparé du courant" },
         body: {
           en: "Water coming through a ceiling is marked urgent with the reason. A loose cabinet door is not.",
@@ -110,6 +112,7 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         },
       },
       {
+        icon: "alert",
         title: { en: "Your team alerted with the summary", fr: "Votre équipe alertée avec le résumé" },
         body: {
           en: "The person on duty gets the problem, the address and the callback number in one alert, ready to act on.",
@@ -117,6 +120,7 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         },
       },
       {
+        icon: "languages",
         title: { en: "Tenants answered in their language", fr: "Les locataires servis dans leur langue" },
         body: {
           en: "French or English from the first word, so every tenant can explain the problem clearly.",
@@ -220,6 +224,16 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         {
           kind: "confirmed",
           capability: "phoneBooking",
+          exchange: {
+            caller: {
+              en: "My closet door came off its track. Any day works.",
+              fr: "Ma porte de garde-robe est sortie du rail. N’importe quel jour me va.",
+            },
+            receptionist: {
+              en: "Tuesday at 2 is open for unit 304. Does that suit you?",
+              fr: "Mardi à 14 h, c’est libre pour le logement 304. Ça vous convient?",
+            },
+          },
           title: { en: "Routine visit booked", fr: "Visite courante réservée" },
           body: {
             en: "Professional: for non-urgent repairs, the tenant can pick an open time in your maintenance calendar.",
@@ -229,6 +243,16 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         {
           kind: "requested",
           capability: "appointmentRequests",
+          exchange: {
+            caller: {
+              en: "The kitchen tap drips. I'm home after five.",
+              fr: "Le robinet de la cuisine coule. Je suis là après 17 h.",
+            },
+            receptionist: {
+              en: "Noted: the kitchen tap, unit 304, after five. Your manager will confirm.",
+              fr: "C’est noté : le robinet de la cuisine, logement 304, après 17 h. Votre gestionnaire va confirmer.",
+            },
+          },
           title: { en: "Access time noted", fr: "Disponibilité notée" },
           body: {
             en: "Essential: when the tenant will be home goes into the request, and your team confirms.",
@@ -238,6 +262,16 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         {
           kind: "humanFollowUp",
           capability: "urgencyFlag",
+          exchange: {
+            caller: {
+              en: "Water is coming through my ceiling!",
+              fr: "Il y a de l’eau qui coule de mon plafond!",
+            },
+            receptionist: {
+              en: "I'm marking this as urgent for the person on duty. Which unit are you in?",
+              fr: "Je note que c’est urgent pour la personne de garde. Vous êtes dans quel logement?",
+            },
+          },
           title: { en: "Urgent issue flagged", fr: "Problème urgent signalé" },
           body: {
             en: "Leaks, no heat and lockouts reach the person on duty with the reason. A person decides what happens next.",
@@ -372,20 +406,6 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
         },
       },
     ],
-    limitations: {
-      en: [
-        "It never promises a dispatch or an arrival time.",
-        "It does not verify that a caller is a tenant.",
-        "It is not connected to a work-order or lease system.",
-        "Live call transfer is not offered today.",
-      ],
-      fr: [
-        "Il ne promet jamais d’envoyer quelqu’un ni d’heure d’arrivée.",
-        "Il ne vérifie pas qu’un appelant est locataire.",
-        "Il n’est relié à aucun système de bons de travail ni de baux.",
-        "Le transfert d’appel en direct n’est pas offert pour l’instant.",
-      ],
-    },
     cta: {
       title: {
         en: "See how a maintenance call comes through",
