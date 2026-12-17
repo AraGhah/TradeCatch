@@ -55,8 +55,8 @@ describe("industry registry", () => {
 
   it("rejects mismatched list lengths between locales", () => {
     const entries = clone(INDUSTRIES);
-    entries[0]!.page!.limitations.fr.pop();
-    assert.ok(validateRegistry(entries).some((e) => e.includes("limitations")));
+    entries[0]!.page!.tabs![0]!.points.fr.pop();
+    assert.ok(validateRegistry(entries).some((e) => e.includes("points")));
   });
 
   it("rejects unknown capability ids", () => {
@@ -77,6 +77,25 @@ describe("industry registry", () => {
     const home = entries.find((e) => e.id === "home-services")!;
     delete home.capabilities.phoneBooking;
     assert.ok(validateRegistry(entries).some((e) => e.includes("relies on phoneBooking")));
+  });
+
+  it("refuses to show an outcome as finished when it is only a request", () => {
+    for (const kind of ["confirmed", "handled"] as const) {
+      const entries = clone(INDUSTRIES);
+      entries.find((e) => e.id === "restaurants")!.page!.workflow.outcomes[0]!.kind = kind;
+      assert.ok(validateRegistry(entries).some((e) => e.includes("shows a finished outcome")), kind);
+    }
+  });
+
+  it("restaurants and barbershops never claim a booking made on the call", () => {
+    for (const id of ["restaurants", "barbershops"]) {
+      const entry = INDUSTRIES.find((e) => e.id === id)!;
+      assert.equal(entry.state, "published", id);
+      assert.equal(entry.capabilities.phoneBooking, undefined, id);
+      assert.equal(entry.capabilities.appointmentRequests, "request-only", id);
+      const kinds = [entry.page!.demo.outcome, ...entry.page!.workflow.outcomes].map((o) => o.kind);
+      assert.ok(!kinds.includes("confirmed"), id);
+    }
   });
 
   it("refuses a published trade under an unpublished parent", () => {
