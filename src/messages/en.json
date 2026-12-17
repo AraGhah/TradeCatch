@@ -336,30 +336,6 @@
         ],
         "cta": "See how it works"
       },
-      "useCases": {
-        "eyebrow": "On the job",
-        "headline": "Built for the way contractors actually work.",
-        "intro": "Real situations. Clear responses.",
-        "items": [
-          {
-            "problem": "You are mid-job and cannot answer.",
-            "response": "TradeCatch answers, takes the details and alerts you."
-          },
-          {
-            "problem": "A customer calls after hours.",
-            "response": "They still get a clear next step, not a dead line."
-          },
-          {
-            "problem": "Someone wants to book an appointment.",
-            "response": "Essential records the request. Professional can schedule it, once scheduling is switched on for you."
-          },
-          {
-            "problem": "They ask about your services or pricing.",
-            "response": "Approved answers only, then a callback."
-          }
-        ],
-        "cta": "See trades we serve"
-      },
       "pricing": {
         "eyebrow": "Pricing",
         "headline": "Choose the plan your business needs.",
@@ -623,7 +599,7 @@
     "headline": "Answering built around how your business works.",
     "intro": "TradeCatch answers in French or English, takes the details your team needs and follows up. Pick your industry to see a call like the ones you get.",
     "metaTitle": "Industries: call answering for your kind of business",
-    "metaDescription": "See how TradeCatch answers calls for home services, property management, restaurants and barbershops in French or English: what it records, what it flags and what stays with your team.",
+    "metaDescription": "See how TradeCatch answers calls in French or English for trades, restaurants, barbershops, salons, real estate, garages and gyms: what it records, what it flags and what stays with your team.",
     "featuredEyebrow": "Built first for the trades",
     "featuredCta": "Explore home services",
     "tradesLabel": "Trades covered",
@@ -687,12 +663,14 @@
   "solutionsMenu": {
     "trigger": "Solutions",
     "toggle": "Show solutions by industry",
-    "industriesHeading": "Industries",
-    "tradesHeading": "Trades",
-    "exploreAll": "Explore all industries",
-    "asideTitle": "Not sure where you fit?",
-    "asideBody": "Tell us how your calls come in and we'll show you a call like yours.",
-    "asideCta": "Book a free demo"
+    "groups": {
+      "field": "Field services",
+      "appointment": "Appointment-based businesses"
+    },
+    "exploreAll": "All industries",
+    "roiTitle": "Discover what missed calls cost your business.",
+    "roiBody": "Estimate your potential recovered revenue.",
+    "roiCta": "ROI calculator"
   },
   "pricing": {
     "eyebrow": "Pricing",

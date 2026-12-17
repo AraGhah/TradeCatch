@@ -336,30 +336,6 @@
         ],
         "cta": "Voir comment ça marche"
       },
-      "useCases": {
-        "eyebrow": "Sur le terrain",
-        "headline": "Conçu pour la vraie journée d'un entrepreneur.",
-        "intro": "Situations concrètes. Réponses claires.",
-        "items": [
-          {
-            "problem": "Vous êtes en plein travail et ne pouvez pas répondre.",
-            "response": "TradeCatch répond, prend les détails et vous alerte."
-          },
-          {
-            "problem": "Un client appelle en dehors des heures d’ouverture.",
-            "response": "Il reçoit tout de même une prochaine étape claire, pas une ligne morte."
-          },
-          {
-            "problem": "Quelqu’un veut prendre un rendez-vous.",
-            "response": "Essential note la demande. Professional peut la planifier, une fois la prise de rendez-vous activée pour vous."
-          },
-          {
-            "problem": "Il pose des questions sur vos services ou vos prix.",
-            "response": "Des réponses approuvées seulement, puis un rappel."
-          }
-        ],
-        "cta": "Voir les métiers desservis"
-      },
       "pricing": {
         "eyebrow": "Tarifs",
         "headline": "Choisissez le forfait qu’il vous faut.",
@@ -623,7 +599,7 @@
     "headline": "Une réception pensée pour votre façon de travailler.",
     "intro": "TradeCatch répond en français ou en anglais, prend les détails dont votre équipe a besoin et fait le suivi. Choisissez votre secteur pour voir un appel comme les vôtres.",
     "metaTitle": "Secteurs : la prise d’appels adaptée à votre entreprise",
-    "metaDescription": "Voyez comment TradeCatch répond aux appels des services résidentiels, des gestionnaires immobiliers, des restaurants et des barbiers, en français ou en anglais : ce qu’il note, ce qu’il signale et ce qui reste à votre équipe.",
+    "metaDescription": "Voyez comment TradeCatch répond aux appels des métiers, des restaurants, des barbiers, des salons, des courtiers, des garages et des gyms, en français ou en anglais : ce qu’il note, ce qu’il signale et ce qui reste à votre équipe.",
     "featuredEyebrow": "Conçu d’abord pour les métiers",
     "featuredCta": "Explorer les services résidentiels",
     "tradesLabel": "Métiers couverts",
@@ -687,12 +663,14 @@
   "solutionsMenu": {
     "trigger": "Solutions",
     "toggle": "Afficher les solutions par secteur",
-    "industriesHeading": "Secteurs",
-    "tradesHeading": "Métiers",
-    "exploreAll": "Explorer tous les secteurs",
-    "asideTitle": "Vous ne savez pas où vous situer?",
-    "asideBody": "Dites-nous comment vos appels arrivent et on vous montre un appel comme les vôtres.",
-    "asideCta": "Réserver une démo gratuite"
+    "groups": {
+      "field": "Services sur le terrain",
+      "appointment": "Entreprises sur rendez-vous"
+    },
+    "exploreAll": "Tous les secteurs",
+    "roiTitle": "Découvrez ce que vos appels manqués vous coûtent.",
+    "roiBody": "Estimez les revenus que vous pourriez récupérer.",
+    "roiCta": "Calculateur de rentabilité"
   },
   "pricing": {
     "eyebrow": "Tarifs",
