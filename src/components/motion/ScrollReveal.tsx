@@ -39,6 +39,11 @@ export function ScrollReveal() {
             el.classList.add("is-visible");
             el.classList.remove("reveal-pending");
             revealObserver.unobserve(el);
+            // The stagger is for the entrance only: left in place it would
+            // also delay every hover transition on the element.
+            window.setTimeout(() => {
+              el.style.transitionDelay = "";
+            }, 1200);
           } else if (!el.classList.contains("is-visible")) {
             // Only hide once we've confirmed it's off-screen
             el.classList.add("reveal-pending");
