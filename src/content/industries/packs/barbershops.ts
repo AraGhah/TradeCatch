@@ -13,6 +13,12 @@ export const BARBERSHOPS: IndustryEntry = {
   state: "published",
   intakeModel: "on-premises",
   order: 26,
+  menu: {
+    group: "appointment",
+    order: 2,
+    icon: "barber",
+    line: { en: "Capture appointment requests", fr: "Captez les demandes de rendez-vous" },
+  },
   title: { en: "Barbershops", fr: "Barbiers" },
   summary: {
     en: "The cut, the barber and the time the client wants, noted while you work.",

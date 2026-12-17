@@ -1,40 +1,40 @@
-import { INDUSTRIES, industryLocale, publishedSectors, publishedTrades, tradeAnchor } from "./registry";
-import type { ArtMotif, IndustryEntry } from "./types";
+import { INDUSTRIES, industryLocale, publishedPages } from "./registry";
+import { MENU_GROUPS, type IndustryEntry, type MenuGroup, type MenuIconId } from "./types";
 
-export type SolutionsMenuIndustry = {
+export type SolutionsMenuItem = {
   id: string;
   slug: string;
   title: string;
-  summary: string;
-  /** The line drawing shown beside it: the industry's first photo slot. */
-  motif: ArtMotif;
-  children: { id: string; title: string; anchor: string }[];
+  line: string;
+  icon: MenuIconId;
 };
 
-export type SolutionsMenuData = { industries: SolutionsMenuIndustry[] };
+export type SolutionsMenuGroup = { id: MenuGroup; items: SolutionsMenuItem[] };
 
 /**
  * Plain, serializable menu data for one locale, built on the server and passed
  * to the header as props (the header is a client component; this keeps the
- * page content out of the client bundle). Published entries only.
+ * page content out of the client bundle). Published pages only.
  */
 export function buildSolutionsMenu(
   locale: string,
   entries: readonly IndustryEntry[] = INDUSTRIES,
-): SolutionsMenuData {
+): SolutionsMenuGroup[] {
   const lang = industryLocale(locale);
-  return {
-    industries: publishedSectors(entries).map((entry) => ({
-      id: entry.id,
-      slug: entry.slug,
-      title: entry.title[lang],
-      summary: entry.summary[lang],
-      motif: entry.page?.photos?.[0]?.motif ?? "toolbelt",
-      children: publishedTrades(entry.id, entries).map((child) => ({
-        id: child.id,
-        title: child.title[lang],
-        anchor: tradeAnchor(child.id),
+  const placed = publishedPages(entries).flatMap(({ id, slug, title, menu }) =>
+    menu ? [{ id, slug, title, menu }] : [],
+  );
+  return MENU_GROUPS.map((group) => ({
+    id: group,
+    items: placed
+      .filter(({ menu }) => menu.group === group)
+      .sort((a, b) => a.menu.order - b.menu.order)
+      .map(({ id, slug, title, menu }) => ({
+        id,
+        slug,
+        title: (menu.title ?? title)[lang],
+        line: menu.line[lang],
+        icon: menu.icon,
       })),
-    })),
-  };
+  })).filter((group) => group.items.length);
 }

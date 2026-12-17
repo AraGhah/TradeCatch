@@ -112,7 +112,11 @@ export default async function IndustriesPage({
                     {trades.map((trade) => (
                       <li key={trade.id} className="border-b border-[rgb(var(--ink-rgb)/0.12)]">
                         <Link
-                          href={{ ...featuredHref, hash: tradeAnchor(trade.id) }}
+                          href={
+                            trade.page
+                              ? { pathname: "/industries/[slug]", params: { slug: trade.slug } }
+                              : { ...featuredHref, hash: tradeAnchor(trade.id) }
+                          }
                           className="group flex min-h-12 items-center justify-between gap-3 py-2.5 text-[16px] font-semibold text-heading transition-colors hover:text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
                         >
                           {trade.title[lang]}
@@ -160,17 +164,18 @@ export default async function IndustriesPage({
               </h2>
               <p className="mt-3 mb-0 text-[16px] leading-[1.6] text-muted">{t("gridIntro")}</p>
             </div>
-            <ul className="mt-8 mb-0 grid list-none gap-4 p-0 md:grid-cols-3">
+            <ul className="mt-8 mb-0 grid list-none gap-4 p-0 md:grid-cols-2 lg:grid-cols-4">
               {others.map((entry, i) => {
                 const slot = entry.page?.photos?.[0];
                 return (
-                  <li key={entry.id} data-reveal data-reveal-index={i}>
+                  // The first card is wide, so seven cards fill the grid at two and at four columns.
+                  <li key={entry.id} data-reveal data-reveal-index={i} className={i === 0 && others.length % 2 ? "md:col-span-2" : ""}>
                     <Link
                       href={{ pathname: "/industries/[slug]", params: { slug: entry.slug } }}
                       className="group grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[var(--radius-lg)] border border-[rgb(var(--ink-rgb)/0.12)] bg-paper transition-[border-color,translate,box-shadow] duration-300 ease-(--ease-out) hover:-translate-y-0.5 hover:border-navy hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange motion-reduce:hover:translate-y-0"
                     >
                       {slot ? (
-                        <IndustryPhoto slot={slot} locale={lang} captioned={false} className="aspect-[16/10] rounded-none border-0" sizes="(min-width: 768px) 30vw, 100vw" />
+                        <IndustryPhoto slot={slot} locale={lang} captioned={false} className={`rounded-none border-0 ${i === 0 && others.length % 2 ? "aspect-[16/10] md:aspect-[16/5]" : "aspect-[16/10]"}`} sizes="(min-width: 768px) 30vw, 100vw" />
                       ) : (
                         <span aria-hidden="true" />
                       )}

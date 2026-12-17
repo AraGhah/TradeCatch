@@ -1,14 +1,24 @@
 import type { IndustryEntry } from "../types";
 
+/**
+ * Published at the owner's request (2026-12-17) with request-only claims: the broker
+ * confirms every time. The voice agent still asks every caller for the address
+ * of the work (src/product/receptionist/agent-config.ts), so this industry
+ * needs an on-premises intake before a customer goes live.
+ */
 export const REAL_ESTATE: IndustryEntry = {
   id: "real-estate",
   slug: "real-estate",
   kind: "sector",
-  state: "review",
-  stateReason:
-    "The receptionist's intake asks every caller for 'the street address of the work' and describes the problem for a technician (src/product/receptionist/agent-config.ts), and record_details has no listing reference field (agents/receptionist/agent.py). Booking a showing needs a confirmed service address. Publish after industry-specific intake (skill 46) exists and a real-estate call has been tested.",
+  state: "published",
   intakeModel: "on-premises",
   order: 30,
+  menu: {
+    group: "appointment",
+    order: 4,
+    icon: "realEstate",
+    line: { en: "Capture leads and visit requests", fr: "Captez les demandes de visite" },
+  },
   title: { en: "Real estate", fr: "Immobilier" },
   summary: {
     en: "Showing requests with the property and the caller's availability.",

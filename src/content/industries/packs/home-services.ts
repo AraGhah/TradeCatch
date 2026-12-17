@@ -1,4 +1,5 @@
 import type { IndustryEntry } from "../types";
+import { TRADE_PAGES } from "./trade-pages";
 
 /**
  * Home Services: the parent of every trade TradeCatch was built for. The trade
@@ -516,6 +517,17 @@ export const HOME_SERVICES: IndustryEntry = {
           ],
         },
       },
+      {
+        tradeId: "construction",
+        headline: {
+          en: "Turn a project idea into a request you can price",
+          fr: "Transformez une idée de projet en demande prête à chiffrer",
+        },
+        focus: {
+          en: ["Extensions and basements", "Size and timing noted", "Site visits", "Quote follow-up"],
+          fr: ["Agrandissements et sous-sols", "Grandeur et échéancier notés", "Visites", "Relance des soumissions"],
+        },
+      },
     ],
     faqs: [
       {
@@ -595,12 +607,15 @@ function trade(
     order,
     title,
     summary,
-    seo: { title, description: summary },
     capabilities: tradeCapabilities,
+    ...(TRADE_PAGES[id] ?? { seo: { title, description: summary } }),
   };
 }
 
-/** Child trades. They are sections of the Home Services page (#trade-<id>), not pages of their own. */
+/**
+ * Child trades. Each is a section of the Home Services page (#trade-<id>);
+ * those in trade-pages.ts also have a page of their own.
+ */
 export const HOME_SERVICE_TRADES: IndustryEntry[] = [
   trade(
     "plumbing",
@@ -637,5 +652,11 @@ export const HOME_SERVICE_TRADES: IndustryEntry[] = [
     16,
     { en: "Snow removal", fr: "Déneigement" },
     { en: "Storm mornings and seasonal contracts.", fr: "Matins de tempête et contrats saisonniers." },
+  ),
+  trade(
+    "construction",
+    17,
+    { en: "Construction", fr: "Construction" },
+    { en: "Extensions, basements, new builds.", fr: "Agrandissements, sous-sols, constructions neuves." },
   ),
 ];

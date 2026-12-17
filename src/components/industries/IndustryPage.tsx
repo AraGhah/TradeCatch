@@ -175,8 +175,9 @@ function Hero({
 /** One, two or three slots, composed as an asymmetric mosaic. */
 function Mosaic({ photos, locale }: { photos: PhotoSlot[]; locale: IndustryLocale }) {
   const [a, b, c] = photos;
+  // One drawing: the call card covers its lower edge, so it goes without a caption.
   if (!b)
-    return <IndustryPhoto slot={a!} locale={locale} priority className="aspect-[5/4] w-full" />;
+    return <IndustryPhoto slot={a!} locale={locale} priority captioned={false} className="aspect-[5/4] w-full" />;
   return (
     <div className="grid grid-cols-[1.15fr_0.85fr] grid-rows-2 gap-3 [height:clamp(280px,34vw,440px)]">
       <IndustryPhoto slot={a!} locale={locale} priority className="row-span-2" sizes="(min-width: 1024px) 24vw, 55vw" />
@@ -416,7 +417,21 @@ function Trades({ entry, locale, t }: { entry: IndustryEntry & { page: IndustryP
               <h3 className="m-0 font-heading text-[clamp(19px,1.8vw,22px)] font-bold tracking-[-0.025em] text-heading transition-[translate,color] duration-300 ease-(--ease-out) group-hover:translate-x-1.5 group-hover:text-ember-text">
                 {trade!.title[locale]}
               </h3>
-              <p className="m-0 text-[17px] leading-[1.45] text-text">{section.headline[locale]}</p>
+              <div>
+                <p className="m-0 text-[17px] leading-[1.45] text-text">{section.headline[locale]}</p>
+                {trade!.page ? (
+                  <Link
+                    href={{ pathname: "/industries/[slug]", params: { slug: trade!.slug } }}
+                    aria-label={`${t("exploreLink")}: ${trade!.title[locale]}`}
+                    className="mt-2 inline-flex min-h-8 items-center gap-2 text-[14.5px] font-semibold text-ember-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+                  >
+                    {t("exploreLink")}
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M3 8h10M9 4l4 4-4 4" />
+                    </svg>
+                  </Link>
+                ) : null}
+              </div>
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {section.focus[locale].map((item) => (
                   <li

@@ -15,6 +15,12 @@ export const RESTAURANTS: IndustryEntry = {
   state: "published",
   intakeModel: "on-premises",
   order: 24,
+  menu: {
+    group: "appointment",
+    order: 1,
+    icon: "restaurant",
+    line: { en: "Manage reservation requests", fr: "Gérez les demandes de réservation" },
+  },
   title: { en: "Restaurants", fr: "Restaurants" },
   summary: {
     en: "Reservation requests and everyday questions, answered during the rush.",
