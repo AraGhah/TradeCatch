@@ -1,5 +1,7 @@
 import { HOME_SERVICES, HOME_SERVICE_TRADES } from "./packs/home-services";
 import { PROPERTY_MANAGEMENT } from "./packs/property-management";
+import { RESTAURANTS } from "./packs/restaurants";
+import { BARBERSHOPS } from "./packs/barbershops";
 import { REAL_ESTATE } from "./packs/real-estate";
 import { AUTOMOTIVE } from "./packs/automotive";
 import { BEAUTY_WELLNESS } from "./packs/beauty-wellness";
@@ -14,6 +16,8 @@ export const INDUSTRIES: readonly IndustryEntry[] = [
   HOME_SERVICES,
   ...HOME_SERVICE_TRADES,
   PROPERTY_MANAGEMENT,
+  RESTAURANTS,
+  BARBERSHOPS,
   REAL_ESTATE,
   AUTOMOTIVE,
   BEAUTY_WELLNESS,
