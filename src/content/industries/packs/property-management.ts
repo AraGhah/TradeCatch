@@ -384,6 +384,10 @@ export const PROPERTY_MANAGEMENT: IndustryEntry = {
           en: "The request is marked as an emergency, the receptionist asks for the address and a callback number first, and your team is alerted. It does not dispatch anyone and does not transfer the call, so keep your own emergency procedure in your tenants' hands.",
           fr: "La demande est marquée comme une urgence, la réceptionniste demande d’abord l’adresse et un numéro de rappel, et votre équipe est alertée. Elle n’envoie personne et ne transfère pas l’appel : vos locataires doivent donc garder votre procédure d’urgence sous la main.",
         },
+        aWhenTransfer: {
+          en: "The request is marked as an emergency, the receptionist asks for the address and a callback number first, and your team is alerted. It does not dispatch anyone. On Professional, it can also put the call through to your emergency line, but a transfer can go unanswered, so keep your own emergency procedure in your tenants' hands.",
+          fr: "La demande est marquée comme une urgence, la réceptionniste demande d’abord l’adresse et un numéro de rappel, et votre équipe est alertée. Elle n’envoie personne. Avec Professional, elle peut aussi transférer l’appel à votre ligne d’urgence, mais un transfert peut rester sans réponse : vos locataires doivent donc garder votre procédure d’urgence sous la main.",
+        },
       },
       {
         q: {
