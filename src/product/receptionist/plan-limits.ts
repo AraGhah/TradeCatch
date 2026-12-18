@@ -74,6 +74,7 @@ export function applyVoicePlanLimits(
       routing: [],
       fallbackTransferE164: undefined,
       backupTransferE164: undefined,
+      additionalTransferE164s: undefined,
       // Ringing the contractor's own phone before the AI answers
       // (missed-calls-only) is not an AI transfer, so it survives; a legacy
       // human-first setup that relied on the transfer line does not.
@@ -110,6 +111,7 @@ function transferNumbers(s: Partial<LockedSettings>): Set<string> {
   const numbers = [
     s.transferSettings?.primaryTransferE164,
     s.transferSettings?.secondaryTransferE164,
+    ...(s.transferSettings?.additionalTransferE164s ?? []),
     s.fallbackTransferE164,
     s.phoneSettings?.humanTransferE164,
     s.phoneSettings?.backupTransferE164,

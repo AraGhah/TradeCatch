@@ -114,6 +114,9 @@ export const receptionistConfigSchema = z.object({
   emergencyTransferE164: e164.optional(),
   fallbackTransferE164: e164.optional(),
   backupTransferE164: e164.optional(),
+  additionalTransferE164s: z.array(e164).max(2).optional(),
+  transferMode: z.enum(["warm", "cold"]).optional(),
+  transferConfirmSeconds: z.number().int().min(15).max(120).optional(),
   /** Env/demo default keeps after-hours transfers off; profiles override. */
   transferHours: z.enum(["always", "business_hours"]).default("business_hours"),
   transferTimeoutSeconds: z.number().int().min(10).max(120).default(30),
@@ -234,6 +237,9 @@ export function validateReceptionistConfig(config: ReceptionistConfig): {
     ["emergencyTransferE164", config.emergencyTransferE164],
     ["fallbackTransferE164", config.fallbackTransferE164],
     ["backupTransferE164", config.backupTransferE164],
+    ...(config.additionalTransferE164s ?? []).map(
+      (n) => ["additionalTransferE164s", n] as [string, string],
+    ),
     ["smsFromE164", config.smsFromE164],
     ...config.routing.map(
       (r) => [`routing.${r.id}`, r.phoneE164] as [string, string],
