@@ -14,6 +14,10 @@ import { LoadingRegion, SkeletonRows } from "@/components/ui/Skeleton";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { timedFetch } from "@/lib/client/timed-fetch";
 import { APP_LIST_CARD } from "@/components/app/card-classes";
+import {
+  TransferAttemptList,
+  type TransferAttemptRow,
+} from "@/components/app/TransferAttemptList";
 type CallRow = {
   id: string;
   callSid: string;
@@ -48,7 +52,8 @@ type CallRow = {
   appointment?: { status?: string; label?: string };
   durationSeconds?: number;
   startedAt: string;
-  transfers?: unknown[];
+  transfers?: TransferAttemptRow[];
+  callbackRequest?: { preferredTime?: string; reason?: string };
 };
 
 type TurnRow = { speaker: "agent" | "caller"; text: string };
@@ -289,6 +294,15 @@ export function ReceptionistCallHistory({
                       {notes}
                     </p>
                   ) : null}
+                  {c.callbackRequest ? (
+                    <p className="m-0">
+                      <span className="font-semibold">{t("callback")}: </span>
+                      {[c.callbackRequest.preferredTime, c.callbackRequest.reason]
+                        .filter(Boolean)
+                        .join(" · ") || t("yes")}
+                    </p>
+                  ) : null}
+                  <TransferAttemptList attempts={c.transfers ?? []} />
                   <Conversation organizationId={organizationId} callId={c.id} />
                 </>
               }
