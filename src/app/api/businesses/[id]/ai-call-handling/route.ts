@@ -44,6 +44,7 @@ function transferTargets(settings: ProfileSettings): (string | undefined)[] {
     settings.fallbackTransferE164,
     settings.transferSettings?.primaryTransferE164,
     settings.transferSettings?.secondaryTransferE164,
+    ...(settings.transferSettings?.additionalTransferE164s ?? []),
     settings.phoneSettings?.humanTransferE164,
     settings.phoneSettings?.backupTransferE164,
     ...settings.routing.map((r) => r.phoneE164),
