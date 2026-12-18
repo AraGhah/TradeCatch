@@ -101,7 +101,7 @@ class StandardVoiceTest(unittest.TestCase):
 
     def test_on_with_a_key_and_a_voice_id(self):
         got = voice.standard_voice(STANDARD)
-        self.assertEqual((got.voice_id, got.model, got.source), ("j9RedbMRSNQ74PyikQwD", voice.DEFAULT_MODEL, "standard"))
+        self.assertEqual((got.voice_id, got.model, got.source), ("j9RedbMRSNQ74PyikQwD", "eleven_v4_turbo", "standard"))
         self.assertIn("j9RedbMRSNQ74PyikQwD", got.describe())
 
     def test_needs_the_key_a_valid_id_and_no_kill_switch(self):
@@ -113,11 +113,20 @@ class StandardVoiceTest(unittest.TestCase):
         ):
             self.assertIsNone(voice.standard_voice({**STANDARD, **broken}), broken)
 
-    def test_an_unknown_model_falls_back_to_the_fast_default(self):
+    def test_an_unknown_model_falls_back_to_the_standard_default(self):
         got = voice.standard_voice({**STANDARD, "AGENT_ELEVENLABS_MODEL": "eleven_imaginary"})
-        self.assertEqual(got.model, voice.DEFAULT_MODEL)
+        self.assertEqual(got.model, voice.STANDARD_MODEL)
         got = voice.standard_voice({**STANDARD, "AGENT_ELEVENLABS_MODEL": "eleven_v3_conversational"})
         self.assertEqual(got.model, "eleven_v3_conversational")
+
+    def test_the_previous_voice_is_one_secret_away(self):
+        got = voice.standard_voice({**STANDARD, "AGENT_ELEVENLABS_MODEL": "eleven_flash_v2_5"})
+        self.assertEqual(got.model, "eleven_flash_v2_5")
+
+    def test_a_clone_without_a_model_keeps_the_flash_default(self):
+        c = cfg()
+        del c["voice"]["model"]
+        self.assertEqual(voice.parse_custom_voice(c, KEY).model, "eleven_flash_v2_5")
 
     def test_a_business_clone_wins_over_the_standard_voice(self):
         got = voice.call_voice(cfg(), STANDARD)

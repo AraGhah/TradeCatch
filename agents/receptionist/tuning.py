@@ -7,7 +7,7 @@ Values are clamped to sane ranges: a typo must not make the line cut callers off
 or wait half a minute before answering.
 
   AGENT_VOICE                       realtime voice name (default "marin")
-  AGENT_REALTIME_MODEL              realtime model (default "openai/gpt-live-1")
+  AGENT_REALTIME_MODEL              realtime model (default "openai/gpt-live-1.1")
   AGENT_ENDPOINTING_MODE            "fixed" or "dynamic"
   AGENT_MIN_ENDPOINTING_DELAY       seconds of quiet before the agent answers (0.1-3)
   AGENT_MAX_ENDPOINTING_DELAY       longest it waits for a caller still thinking (0.5-8)
@@ -40,7 +40,10 @@ from delivery import BACKEND_INSTRUCTIONS
 from persona import name_gender
 
 DEFAULT_VOICE = "marin"
-DEFAULT_MODEL = "openai/gpt-live-1"
+# 1.1 keeps "a more consistent accent and voice across languages" than 1 (OpenAI), which is
+# what a bilingual line needs, and costs the same through LiveKit Inference. To go back:
+# AGENT_REALTIME_MODEL=openai/gpt-live-1.
+DEFAULT_MODEL = "openai/gpt-live-1.1"
 
 
 def _number(env: Mapping[str, str], name: str, low: float, high: float) -> float | None:

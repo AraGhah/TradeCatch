@@ -3666,10 +3666,34 @@
       "promptSafety": "Safety limits are enforced by the phone system whatever is written here: emergencies, no invented prices or times, and no booking confirmation before a time is really reserved. These instructions apply when the receptionist uses an AI model; without one it follows its built-in script.",
       "faqQuestion": "Question",
       "transferTitle": "Call transfers & human escalation",
-      "transferIntro": "Authorized numbers and what happens if nobody answers.",
+      "transferIntro": "When a caller asks for a person, in French or in English, the receptionist rings these numbers and no others. The caller hears hold music in the meantime.",
+      "transfer": {
+        "modeTitle": "How calls are handed over",
+        "mode": {
+          "warm": "With an introduction (recommended)",
+          "cold": "Directly"
+        },
+        "modeHelp": {
+          "warm": "Your employee hears who is calling and why, then accepts by saying yes or pressing 1. If they decline or voicemail picks up, the receptionist takes the caller back.",
+          "cold": "Your employee's phone rings and the caller is on the line as soon as it is picked up. There is no summary, and a voicemail that answers counts as picked up."
+        },
+        "backupsTitle": "Backup numbers",
+        "backupsHelp": "Rung in this order when the first number does not take the call. Long ring times can leave no time for the last ones.",
+        "backupNumber": "Backup number {n}",
+        "removeBackup": "Remove backup number {n}",
+        "addBackup": "Add a backup number",
+        "hoursTitle": "When transfers may ring",
+        "hours": {
+          "always": "At any time",
+          "business_hours": "During business hours only"
+        },
+        "confirmSeconds": "Time to accept after picking up (seconds)",
+        "loopHelp": "Do not use a phone that forwards its calls to your TradeCatch number. The call would come back to the receptionist.",
+        "departmentsIntro": "When a caller asks for one of these, its number rings first."
+      },
       "primaryTransfer": "Primary transfer number",
       "secondaryTransfer": "Secondary transfer number",
-      "transferTimeout": "Transfer timeout (seconds)",
+      "transferTimeout": "Ring time for each number (seconds)",
       "failedTransfer": "If transfer fails",
       "appointmentTitle": "Appointment management",
       "appointmentIntro": "Whether the receptionist books during the call. It only offers times your calendar has open.",
@@ -3762,7 +3786,30 @@
         "outcome": "Outcome",
         "urgency": "Urgency",
         "transfer": "Transfer",
-        "yes": "Yes"
+        "yes": "Yes",
+        "callback": "Callback requested",
+        "transfers": "Transfer attempts",
+        "transferWait": "{time} to reach",
+        "transferTalk": "{time} of conversation",
+        "transferLine": {
+          "general": "Primary number",
+          "backup": "Backup number {n}",
+          "emergency": "Emergency line",
+          "other": "Transfer number"
+        },
+        "transferResult": {
+          "accepted": "someone took the call",
+          "connected": "the line picked up",
+          "no_answer": "no answer",
+          "busy": "busy",
+          "declined": "declined",
+          "voicemail": "reached voicemail",
+          "hung_up": "hung up before accepting",
+          "no_confirmation": "nobody accepted",
+          "invalid_number": "the number does not work",
+          "caller_left": "the caller hung up first",
+          "failed": "could not connect"
+        }
       },
       "plusOnlyTransfer": "Calls are not transferred. The receptionist takes the details and sends them to your team.",
       "plusOnlyBooking": "Booking a time during the call comes with Professional. On Essential, the receptionist captures the preferred times and your team confirms them.",
@@ -5845,7 +5892,7 @@
               "No, nobody’s hurt. But it won’t stop!",
               "Got it. What’s your name and address, so the plumber knows where to go?",
               "Julie Gagnon, 118 Lakeview Avenue.",
-              "I understand this is urgent. I’ll connect you with our emergency contact now.",
+              "I understand, this is urgent. I’m transferring you to our emergency contact now. Please give me a second.",
               "Julie, it’s Éric from Nord Plomberie. I have your address, and I’m heading over now.",
               "Oh, thank you so much!"
             ],
@@ -5919,7 +5966,7 @@
               "David Roy, 57 Oak Street.",
               "Thanks, David. What’s your question?",
               "It’s about the price, actually. Could I speak with Marc directly?",
-              "Of course. I’ll connect you with someone from our team.",
+              "Of course, I’m transferring you now. Please give me a second.",
               "Hi David, it’s Marc. You had a question about the quote?",
               "Yes, hi Marc! Thanks for taking my call."
             ],

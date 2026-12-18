@@ -136,6 +136,8 @@ export function validateRegistry(entries: readonly IndustryEntry[]): string[] {
         if (rule.locales && !rule.locales.includes(locale)) continue;
         if (/\b(does not|do not|never|not offered|ne transfère pas|pas offert|n\u2019est pas offert)\b/i.test(text) && rule.name === "call transfer claim")
           continue;
+        // Shown only once live transfer is switched on.
+        if (rule.name === "call transfer claim" && path.includes(".aWhenTransfer.")) continue;
         if (rule.pattern.test(text)) errors.push(`${at} ${path}: ${rule.name}: "${text.slice(0, 70)}"`);
       }
     }

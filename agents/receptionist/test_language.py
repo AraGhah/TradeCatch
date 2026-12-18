@@ -253,12 +253,41 @@ class HysteresisTests(unittest.TestCase):
             self.assertIsNone(lang.observe(Heard("en", 12, 0.99, text_language="fr")))
         self.assertEqual(lang.language, "fr")
 
-    def test_it_can_switch_back_again(self):
+    def test_a_correction_is_final_until_the_caller_asks(self):
         lang = self.decided("fr")
         lang.observe(clear("en"))
-        lang.observe(clear("en"))
-        lang.observe(clear("fr"))
-        self.assertEqual(lang.observe(clear("fr")).language, "fr")
+        self.assertEqual(lang.observe(clear("en")).language, "en")
+        self.assertTrue(lang.settled)
+        for _ in range(5):
+            self.assertIsNone(lang.observe(Heard("fr", 12, 0.99, text_language="fr")))
+        self.assertEqual(lang.language, "en")
+        self.assertTrue(lang.switch("fr"))
+
+
+class SettledLanguageTests(unittest.TestCase):
+    """2026-12-17: "switches to English, then reverts to French by itself"."""
+
+    def settled(self, language):
+        lang = call()
+        lang.observe(clear(language))
+        lang.observe(clear(language))
+        self.assertTrue(lang.settled)
+        return lang
+
+    def test_nothing_the_caller_merely_says_moves_a_settled_call(self):
+        for mine, other in (("en", "fr"), ("fr", "en")):
+            lang = self.settled(mine)
+            for _ in range(6):
+                self.assertIsNone(lang.observe(Heard(other, 14, 0.99, text_language=other)), mine)
+            self.assertFalse(lang.follow(other), "the model's own drift does not move it either")
+            self.assertEqual(lang.language, mine)
+
+    def test_asking_still_changes_it_at_once_both_ways_any_number_of_times(self):
+        lang = self.settled("fr")
+        for wanted in ("en", "fr", "en"):
+            self.assertTrue(lang.switch(wanted))
+            self.assertEqual(lang.language, wanted)
+            self.assertTrue(lang.settled)
 
 
 class ExplicitRequestTests(unittest.TestCase):
@@ -278,24 +307,24 @@ class ExplicitRequestTests(unittest.TestCase):
         self.assertFalse(lang.switch("es"))
         self.assertFalse(lang.decided)
 
-    def test_after_a_request_it_takes_three_clear_sentences_to_overrule_it(self):
+    def test_sentences_never_overrule_a_request(self):
         lang = call()
         lang.switch("en")
-        self.assertIsNone(lang.observe(clear("fr")))
-        self.assertIsNone(lang.observe(clear("fr")))
-        self.assertEqual(lang.observe(clear("fr")).action, "switch")
+        for _ in range(6):
+            self.assertIsNone(lang.observe(clear("fr")))
+        self.assertEqual(lang.language, "en")
 
     def test_a_long_confident_sentence_does_not_overrule_a_request(self):
         lang = call()
         lang.switch("en")
         self.assertIsNone(lang.observe(Heard("fr", 15, 0.99)))
 
-    def test_even_a_plainly_french_sentence_does_not_overrule_a_request_alone(self):
+    def test_even_plainly_french_sentences_do_not_overrule_a_request(self):
         lang = call()
         lang.switch("en")
-        self.assertIsNone(lang.observe(Heard("fr", 8, 0.99, text_language="fr")))
+        for _ in range(4):
+            self.assertIsNone(lang.observe(Heard("fr", 8, 0.99, text_language="fr")))
         self.assertEqual(lang.language, "en")
-        self.assertEqual(lang.observe(Heard("fr", 8, 0.99, text_language="fr")).action, "switch")
 
     def test_following_the_caller_is_not_a_request(self):
         lang = call()

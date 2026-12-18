@@ -151,6 +151,15 @@ export type ReceptionistConfig = {
    * declines (owner's "secondary transfer number"). Never dialed first.
    */
   backupTransferE164?: string;
+  /** Further backup numbers, in order, after `backupTransferE164`. */
+  additionalTransferE164s?: string[];
+  /**
+   * How the voice agent hands a caller over. `warm` (default): the person hears
+   * a summary and accepts first. `cold`: their phone rings straight into the call.
+   */
+  transferMode?: "warm" | "cold";
+  /** Warm only: how long the person has to accept after picking up (15–120). */
+  transferConfirmSeconds?: number;
   /**
    * When normal transfers may ring. `business_hours` (default for env configs)
    * refuses after hours; `always` keeps transferring when a number exists.
@@ -337,7 +346,17 @@ export type TransferAttempt = {
   answerConfirmed?: boolean;
   /** Voice agent only: how the call was handed over. */
   mechanism?: "warm" | "blind" | "bridge";
+  /** Voice agent only: why it did not connect ("voicemail", "declined"…). */
+  failure?: string;
+  sipStatus?: number;
+  /** From the first ring to the person accepting, or to the failure. */
+  connectSeconds?: number;
+  /** How long the caller and the person then talked. */
+  talkSeconds?: number;
 };
+
+/** The caller asked to be called back: when it suits them and why, in their words. */
+export type CallbackRequest = { preferredTime?: string; reason?: string };
 
 /**
  * Routing facts for one call. `quiet` means another part of the system
@@ -438,6 +457,9 @@ export type CallSummary = {
   };
   message?: string;
   transferredTo?: string;
+  /** A person was heard accepting the call, so nobody has to call back. */
+  answeredByTeam?: boolean;
+  callbackRequest?: CallbackRequest;
   afterHours: boolean;
   durationSeconds?: number;
   nextStep: string;
@@ -540,6 +562,7 @@ export type CallSession = {
   /** Conversation bookkeeping that keeps the receptionist from repeating itself. */
   flags?: CallFlags;
   transfers: TransferAttempt[];
+  callbackRequest?: CallbackRequest;
   /** How this call was routed (ring-first, hand-off, personal-contact policy). */
   routing?: CallRouting;
   /** Provider, direction and the provider's last reported status. */

@@ -2,18 +2,86 @@
 
 import unittest
 
-from routing import plan_transfer
+from routing import env_transfer_lines, plan_transfer, with_env_lines
 from transfer import (
     TransferFailure,
     classify_sip_status,
+    sip_failure_hint,
     classify_tool_error,
     clean_fact,
     consult_instructions,
     failure_message,
     hold_line,
+    is_recording,
+    log_safe,
+    recipient_answer,
+    screening_lines,
+    transfer_announcement,
     transfer_settings,
     with_business_ring_time,
 )
+from transfer_request import accepts_offer, offers_transfer
+
+
+class TransferOfferTests(unittest.TestCase):
+    """The receptionist offered a transfer and the caller said yes: that is a request."""
+
+    def test_offers_are_questions_about_putting_the_caller_through(self):
+        for text in (
+            "Voulez-vous que je vous transfère à quelqu'un de l'équipe ?",
+            "Souhaitez-vous parler à un membre de l'équipe ?",
+            "Would you like me to transfer you to someone?",
+            "Do you want to speak with someone from the team?",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(offers_transfer(text))
+        for text in (
+            "Je vous transfère maintenant.",  # not a question
+            "Quelle est votre adresse ?",
+            "Can I have your name?",
+            None,
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(offers_transfer(text))
+
+    def test_a_short_yes_accepts_and_anything_else_does_not(self):
+        for text in ("Oui", "Oui, s'il vous plaît", "Yes please", "OK merci", "Volontiers"):
+            with self.subTest(text=text):
+                self.assertTrue(accepts_offer(text))
+        for text in ("Non merci", "Oui mais d'abord j'ai une question", "", "Pas tout de suite"):
+            with self.subTest(text=text):
+                self.assertFalse(accepts_offer(text))
+
+    def test_an_announcement_is_a_promise_to_transfer_now(self):
+        from transfer_request import announces_transfer
+
+        for text in (
+            "Bien sûr, je vous transfère à quelqu’un de l’équipe.",
+            "Je vais vous transférer à un technicien.",
+            "D'accord, je vous mets en contact avec Marc.",
+            "Of course, I'm transferring you now. Please give me a second.",
+            "Sure, I'll connect you with someone from the team.",
+            "Je vous transfère maintenant, ne quittez pas.",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(announces_transfer(text))
+        for text in (
+            "Voulez-vous que je vous transfère à quelqu'un ?",
+            "Je ne peux pas vous transférer pour le moment.",
+            "Si vous voulez, je vous transfère à Marc.",
+            "I can't transfer you right now, but I can take a message.",
+            "If you'd like, I'll connect you with Marc.",
+            "Je n'ai pas pu vous transférer.",
+            "Quelle est votre adresse?",
+            None,
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(announces_transfer(text))
+
+    def test_after_its_own_announcement_the_hold_line_only_asks_for_a_second(self):
+        self.assertEqual(transfer_announcement("fr", False, already_announced=True), "Donnez-moi une petite seconde.")
+        self.assertEqual(transfer_announcement("en", True, already_announced=True), "Please give me a second.")
+
 
 TRUNK = {"LIVEKIT_SIP_OUTBOUND_TRUNK": "ST_abc123XYZ"}
 
@@ -104,6 +172,13 @@ class ClassificationTests(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(classify_sip_status(code).kind, kind)
 
+    def test_a_refusal_by_the_carrier_names_what_to_check(self):
+        # 2026-12-16/17: every transfer failed with "sip 403" and nothing said why.
+        self.assertIn("geographic permissions", sip_failure_hint(403))
+        self.assertIn("username and password", sip_failure_hint(407))
+        for code in (486, 408, 503, None):
+            self.assertEqual(sip_failure_hint(code), "")
+
     def test_only_number_specific_failures_try_the_next_line(self):
         self.assertTrue(TransferFailure("busy").try_next)
         self.assertTrue(TransferFailure("no_answer").try_next)
@@ -185,6 +260,30 @@ class WordingTests(unittest.TestCase):
         )
         self.assertIn("the caller has not given details yet", text)
         self.assertIn("normal transfer request", text)
+
+    def test_the_caller_hears_the_requested_announcement(self):
+        self.assertEqual(
+            transfer_announcement("en", False),
+            "Of course, I'm transferring you now. Please give me a second.",
+        )
+        self.assertEqual(
+            transfer_announcement("fr", False),
+            "Bien sûr, je vous transfère maintenant. Donnez-moi une petite seconde.",
+        )
+
+    def test_the_screening_introduction_is_short_fixed_and_in_the_calls_language(self):
+        fr = screening_lines(
+            language="fr", emergency=False, facts={"issue": "fuite d'eau au 514 555 0123"},
+            business_name="Nord Plomberie", agent_name="Sophie",
+        )
+        self.assertIn("ici Sophie, la réceptionniste de Nord Plomberie", fr.intro)
+        self.assertIn("au sujet de : fuite d'eau", fr.intro)
+        self.assertNotIn("5145550123", fr.intro.replace(" ", ""))
+        self.assertIn("Dites oui, ou appuyez sur 1.", fr.intro)
+        en = screening_lines(language="en", emergency=True, facts={}, business_name="", agent_name="")
+        self.assertIn("It's an emergency.", en.intro)
+        self.assertIn("Say yes, or press 1.", en.ask_again)
+        self.assertNotIn("about:", en.intro)
 
     def test_the_hold_line_does_not_claim_a_connection(self):
         line = hold_line("Canadian French (Québec)", emergency=True)
@@ -308,6 +407,118 @@ class PlanTests(unittest.TestCase):
         cfg = {k: v for k, v in CFG.items()}
         cfg.pop("backupTransferE164", None)
         self.assertEqual(numbers(plan_transfer(cfg, "caller_request")), ["+14389957350"])
+
+
+class EnvTransferLinesTests(unittest.TestCase):
+    LINE = "+14382314700"
+
+    def lines(self, value, line=LINE):
+        return env_transfer_lines({"AGENT_TRANSFER_NUMBERS": value}, line)
+
+    def test_numbers_are_read_for_the_dialed_line_only(self):
+        value = "+14382314700=+14389957350|+15145550199, +15145550000=+14185550123"
+        self.assertEqual(self.lines(value), ["+14389957350", "+15145550199"])
+        self.assertEqual(self.lines(value, "+15145550000"), ["+14185550123"])
+        self.assertEqual(self.lines(value, "+16135550000"), [])
+        self.assertEqual(self.lines(value, None), [])
+        self.assertEqual(env_transfer_lines({}, self.LINE), [])
+
+    def test_malformed_numbers_and_entries_are_ignored(self):
+        self.assertEqual(self.lines("+14382314700=4389957350|+14389957350|abc"), ["+14389957350"])
+        self.assertEqual(self.lines("+14382314700"), [])
+        self.assertEqual(self.lines("=+14389957350"), [])
+        self.assertEqual(self.lines("+14382314700=+14389957350|+14389957350"), ["+14389957350"])
+
+    def test_without_a_profile_the_environment_is_the_whole_plan(self):
+        cfg = with_env_lines(None, ["+14389957350", "+15145550199"])
+        plan = plan_transfer(cfg, "caller_request", business_number=self.LINE)
+        self.assertEqual([t.number for t in plan.targets], ["+14389957350", "+15145550199"])
+        # Business hours are unknown without the profile: the operator's line rings.
+        self.assertEqual(cfg["transferHours"], "always")
+
+    def test_profile_lines_ring_first_and_environment_ones_follow(self):
+        cfg = with_env_lines(
+            {"transferE164": "+14185550123", "backupTransferE164": "+14389957350"},
+            ["+14389957350", "+15145550199"],
+        )
+        plan = plan_transfer(cfg, "caller_request", business_number=self.LINE)
+        self.assertEqual(
+            [t.number for t in plan.targets], ["+14185550123", "+14389957350", "+15145550199"]
+        )
+
+    def test_the_usual_safety_checks_still_apply(self):
+        cfg = with_env_lines(None, [self.LINE, "+15145550142"])
+        plan = plan_transfer(cfg, "caller_request", business_number=self.LINE, caller="+15145550142")
+        self.assertEqual(plan.targets, ())
+        self.assertIn("business_line", plan.rejected)
+
+    def test_no_environment_numbers_change_nothing(self):
+        self.assertIsNone(with_env_lines(None, []))
+        self.assertEqual(with_env_lines({"transferE164": "+14185550123"}, []), {"transferE164": "+14185550123"})
+
+
+class RecipientAnswerTests(unittest.TestCase):
+    """What the person who picked up the transfer said, as STT writes it."""
+
+    def test_plain_acceptances_in_french_and_english_are_yes(self):
+        for text in (
+            "Oui.", "oui", "Ouais", "Oui oui", "OK", "Okay.", "D'accord", "Ouais, passe-le-moi",
+            "Oui, vas-y", "C'est correct", "Pas de problème", "Oui, pas de souci, transfère-le",
+            "Yes", "Yeah sure", "Yes, put them through", "I'll take it", "Bien sûr",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(recipient_answer(text), "yes")
+
+    def test_refusals_are_no(self):
+        for text in (
+            "Non.", "Non, je peux pas", "Je suis occupé", "Dis-lui que je vais le rappeler",
+            "Pas maintenant", "No", "I'm busy, call them back later", "Wrong number",
+            "Oui, non, je peux pas là",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(recipient_answer(text), "no")
+
+    def test_greetings_questions_and_recordings_are_left_to_the_assistant(self):
+        for text in (
+            "", None, "Allô ?", "Bonjour", "Hello?", "Oui, c'est qui ?", "Yes, who is it?",
+            "Oui bonjour, vous êtes bien sur la boîte vocale de Jean, laissez-moi un message",
+            "Please leave a message after the tone", "Hum",
+            "oui alors écoute je suis en train de finir un truc chez un client ici",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(recipient_answer(text))
+
+    def test_pas_alone_is_not_a_refusal(self):
+        for text in ("Ça me dérange pas, vas-y", "Oui, c'est pas grave, passe-le-moi"):
+            with self.subTest(text=text):
+                self.assertEqual(recipient_answer(text), "yes")
+        self.assertEqual(recipient_answer("Pas maintenant"), "no")
+
+    def test_answering_the_phone_is_not_accepting(self):
+        for text in ("Oui ?", "Oui, allô ?", "Oui allô", "Oui bonjour", "Yes?", "Yeah, hello"):
+            with self.subTest(text=text):
+                self.assertIsNone(recipient_answer(text))
+
+    def test_recordings_are_recognized_by_their_phrases_not_single_words(self):
+        for text in (
+            "Vous êtes bien sur la boîte vocale de Jean, laissez un message après le bip",
+            "Please leave a message after the tone",
+            "Le numéro que vous avez composé n'est pas en service",
+            "The person you are calling is not available right now",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(is_recording(text))
+        for text in ("Oui, laissez-moi deux secondes", "Non", "Je peux pas le joindre", ""):
+            with self.subTest(text=text):
+                self.assertFalse(is_recording(text))
+
+    def test_log_lines_never_carry_a_phone_number(self):
+        self.assertEqual(log_safe("rappelle au 5145550123\nmerci"), "rappelle au # merci")
+
+    def test_the_screening_prompt_says_a_yes_over_the_assistant_counts(self):
+        text = consult_instructions(language_name="French", emergency=False, facts={}, target_name="Ara")
+        self.assertIn("oui", text)
+        self.assertIn("while you were still speaking", text)
 
 
 if __name__ == "__main__":

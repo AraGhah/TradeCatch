@@ -18,6 +18,8 @@ import { useGuarded } from "@/lib/client/use-single-flight";
 import { RequestTimeoutError, timedFetch } from "@/lib/client/timed-fetch";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { APP_CARD } from "@/components/app/card-classes";
+import { TransferSettingsSection } from "@/components/app/TransferSettingsSection";
+import { transferDraft, transferPatch } from "@/components/app/transfer-draft";
 
 type Hours = { start: string; end: string; days: number[] };
 
@@ -66,6 +68,8 @@ export function ReceptionistSettingsForm({
   const tFeedback = useTranslations("feedback");
   const router = useRouter();
   const canPhoneBook = voiceCapabilities?.phoneBooking !== false;
+  const canTransfer = voiceCapabilities?.transfer !== false;
+  const canEmergencyRoute = voiceCapabilities?.emergencyRouting !== false;
 
   const [receptionistName, setReceptionistName] = useState(
     initial.receptionistName ?? "",
@@ -131,6 +135,7 @@ export function ReceptionistSettingsForm({
       answerEn: f.answerEn,
     })),
   );
+  const [transfer, setTransfer] = useState(() => transferDraft(initial));
   const [phoneBooking, setPhoneBooking] = useState(
     initial.appointmentSettings.phoneBooking ?? false,
   );
@@ -206,9 +211,12 @@ export function ReceptionistSettingsForm({
         businessAddress: address,
         additionalInstructions: extraRules,
       },
-      // Departments and the phone-line settings below are not edited on this
-      // page; they are sent back exactly as saved so the API sees no change.
-      routing: initial.routing,
+      // Departments and transfer lines. What the plan does not include goes back
+      // exactly as saved, so the API sees no change.
+      ...transferPatch(transfer, initial, {
+        transfer: canTransfer,
+        emergencyRouting: canEmergencyRoute,
+      }),
       faqs: faqs
         .filter(
           (f) =>
@@ -223,16 +231,6 @@ export function ReceptionistSettingsForm({
           answerFr: f.answerFr.trim(),
           answerEn: f.answerEn.trim(),
         })),
-      emergencyTransferE164: initial.emergencyTransferE164 ?? "",
-      fallbackTransferE164: initial.fallbackTransferE164 ?? "",
-      transferSettings: {
-        primaryTransferE164: initial.transferSettings.primaryTransferE164 ?? "",
-        secondaryTransferE164: initial.transferSettings.secondaryTransferE164 ?? "",
-        timeoutSeconds: initial.transferSettings.timeoutSeconds,
-        failedAction: initial.transferSettings.failedAction,
-        conditions: initial.transferSettings.conditions,
-        transferHours: initial.transferSettings.transferHours,
-      },
       // Durations, buffers, notice and services live in the calendar
       // availability (the only rules booking reads); the rest is kept as saved.
       appointmentSettings: { ...initial.appointmentSettings, phoneBooking },
@@ -296,7 +294,7 @@ export function ReceptionistSettingsForm({
       return t("issue.duplicateDepartment");
     if (field === "notifySmsE164") return t("issue.notifySms");
     if (field === "notifyEmail") return t("issue.notifyEmail");
-    if (/E164$/.test(field)) return t("issue.phone");
+    if (/E164(?:s\.\d+)?$/.test(field)) return t("issue.phone");
     return t("issue.generic");
   }
   const issueLines = [
@@ -314,7 +312,7 @@ export function ReceptionistSettingsForm({
           businessPhone,
           emergencyServices: emergencySvc,
           emergencyHours,
-          hasEmergencyLine: (initial.emergencyTransferE164 ?? "").trim() !== "",
+          hasEmergencyLine: transfer.emergency.trim() !== "",
           appointmentAvailability: apptAvailability,
           phoneBooking,
           businessHours: customHours ? hours : defaultHours,
@@ -808,6 +806,17 @@ export function ReceptionistSettingsForm({
           {t("addFaq")}
         </button>
       </fieldset>
+
+      {/* Shown only once live transfer is offered to this plan (launch-flags.ts). */}
+      {canTransfer || canEmergencyRoute ? (
+        <TransferSettingsSection
+          draft={transfer}
+          onChange={setTransfer}
+          disabled={dis}
+          canTransfer={canTransfer}
+          canEmergencyRoute={canEmergencyRoute}
+        />
+      ) : null}
 
       <fieldset className={CARD} disabled={dis}>
         <legend className="px-1 text-sm font-semibold text-navy">

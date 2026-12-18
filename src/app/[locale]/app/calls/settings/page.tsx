@@ -56,6 +56,7 @@ export default async function PhoneSettingsPage({
       settings.fallbackTransferE164,
       settings.transferSettings?.primaryTransferE164,
       settings.transferSettings?.secondaryTransferE164,
+      ...(settings.transferSettings?.additionalTransferE164s ?? []),
       phone.humanTransferE164,
       phone.backupTransferE164,
       ...settings.routing.map((r) => r.phoneE164),

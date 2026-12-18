@@ -69,6 +69,15 @@ function parseNameList(value) {
     .filter((name) => /^[A-Z_][A-Z0-9_]*$/i.test(name));
 }
 
+/** Credentials in the developer's .env files that only the voice agent and local
+ * tooling use (the agent has its own LiveKit secrets). No website code reads them,
+ * so the Worker does not need them; a unit test fails if that ever changes. */
+const NOT_USED_BY_THE_WEBSITE = Object.freeze([
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+  "TWILIO_API_KEY",
+]);
+
 function checkWorkerDatabase({
   staging = false,
   run = execFileSync,
@@ -109,7 +118,10 @@ function checkWorkerDatabase({
   }
   requireDatabaseSecret(bindings);
   requireSchedulerSecret(bindings);
-  requireStrippedSecretsBound(strippedSecrets, bindings, allowUnbound);
+  requireStrippedSecretsBound(strippedSecrets, bindings, [
+    ...NOT_USED_BY_THE_WEBSITE,
+    ...allowUnbound,
+  ]);
   console.log(
     `Runtime database and scheduler secrets are configured on ${worker}.`,
   );
@@ -135,4 +147,5 @@ module.exports = {
   requireStrippedSecretsBound,
   parseNameList,
   checkWorkerDatabase,
+  NOT_USED_BY_THE_WEBSITE,
 };

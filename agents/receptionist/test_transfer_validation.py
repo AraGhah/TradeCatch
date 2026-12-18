@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import unittest
+from unittest.mock import AsyncMock
 
 from routing import destination_problem, plan_transfer
 from transfer import TRANSFER_EVENTS, format_event, transfer_event
@@ -115,7 +116,7 @@ class LogSafetyTests(unittest.TestCase):
         self.assertEqual(fields["sip_status"], 480)
         self.assertTrue(format_event(fields).startswith("transfer_failed "))
 
-    def test_the_six_event_names_are_fixed(self):
+    def test_the_event_names_are_fixed(self):
         self.assertEqual(
             set(TRANSFER_EVENTS),
             {
@@ -125,6 +126,8 @@ class LogSafetyTests(unittest.TestCase):
                 "transfer_timeout",
                 "transfer_fallback_started",
                 "transfer_fallback_completed",
+                "transfer_ended",
+                "callback_requested",
             },
         )
         with self.assertRaises(ValueError):
@@ -142,6 +145,56 @@ except ImportError:  # livekit-agents is not installed here: the pure tests abov
 if FlowCase is not None:
 
     class AgentValidationTests(FlowCase):
+        def fallback_agent(self, response):
+            self.client.config_retryable = True
+            self.client.fetch_business_config = AsyncMock(return_value=response)
+            self.agent = Harness(
+                cfg=None, call=self.call, client=self.client, sip_identity="sip_1",
+                transfers=self.transfers,
+            )
+            self.agent.fake_session = self.session
+
+        async def test_config_recovered_on_request_skips_the_caller_and_dials_backup(self):
+            self.fallback_agent({
+                **FLOW_CFG, "transferE164": self.call.from_e164,
+                "backupTransferE164": "+15145550103",
+            })
+            self.assertIn("transfer_to_human", self.agent.instructions)
+            await self.agent.transfer_to_human(ctx_for(self.session))
+            self.client.fetch_business_config.assert_awaited_once_with(
+                self.call.number, self.call.from_e164
+            )
+            self.assertEqual(self.job.transfers, ["tel:+15145550103"])
+            self.assertFalse(self.agent.booking_possible())
+
+        async def test_recovery_cannot_override_an_off_line_or_a_caller_policy(self):
+            for blocked in ({"answering": False}, {"callerPolicy": {"kind": "personal_end"}}):
+                self.fallback_agent({**FLOW_CFG, **blocked})
+                reply = await self.agent.transfer_to_human(ctx_for(self.session))
+                self.assertIn("unavailable", reply)
+                self.assertEqual(self.job.transfers, [])
+
+        async def test_recovery_does_not_dial_after_caller_disconnects(self):
+            self.fallback_agent(FLOW_CFG)
+
+            async def disconnect(*args):
+                self.agent._closing = True
+                return FLOW_CFG
+
+            self.client.fetch_business_config.side_effect = disconnect
+            await self.agent.transfer_to_human(ctx_for(self.session))
+            self.assertEqual(self.job.transfers, [])
+
+        async def test_primary_caller_uses_backup_and_other_callers_get_primary(self):
+            primary, backup = "+15145550102", "+15145550103"
+            cfg = {**FLOW_CFG, "transferE164": primary, "backupTransferE164": backup}
+            for caller, target in ((primary, backup), (backup, primary), (CALLER, primary)):
+                self.call.from_e164 = caller
+                self.make_agent(cfg)
+                self.job.transfers.clear()
+                await self.agent.transfer_to_human(ctx_for(self.session))
+                self.assertEqual(self.job.transfers, ["tel:" + target])
+
         async def test_no_config_means_no_transfer_and_a_callback(self):
             self.make_agent(cfg=None)
             self.agent._has_config = False
@@ -164,6 +217,7 @@ if FlowCase is not None:
             reply = await self.agent.transfer_to_human(ctx_for(self.session))
             self.assertEqual(self.job.transfers, [])
             self.assertIn("callback", reply)
+            self.assertIn("same phone", reply)
             self.assertFalse(self.call.transfer["completed"])
 
         async def test_no_phone_number_ever_reaches_the_logs(self):

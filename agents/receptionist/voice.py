@@ -35,7 +35,8 @@ caller presses 1.
                             clearly female / male one ("Sophie", "Marc"), so the voice
                             matches the name. Unset or invalid: AGENT_ELEVENLABS_VOICE_ID
   AGENT_VOICE_MATCH_NAME    "off" ignores the name: one voice for every receptionist
-  AGENT_ELEVENLABS_MODEL    one of ALLOWED_MODELS (default eleven_flash_v2_5)
+  AGENT_ELEVENLABS_MODEL    one of ALLOWED_MODELS (default STANDARD_MODEL, eleven_v4_turbo;
+                            eleven_flash_v2_5 is the previous voice, one secret away)
 
 Delivery, for every ElevenLabs voice (unset: ElevenLabs' own voice settings):
 
@@ -64,6 +65,14 @@ ALLOWED_MODELS = (
     "eleven_v4_turbo",
 )
 DEFAULT_MODEL = "eleven_flash_v2_5"
+# The standard voice's model when AGENT_ELEVENLABS_MODEL is unset. Measured 2026-12-18
+# through the LiveKit plugin with Claudia, a French reply streamed in at LLM speed:
+# eleven_v4_turbo gave first audio in ~250 ms (flash_v2_5: 325-433 ms), no playback
+# underrun, and one continuous delivery, where flash_v2_5 renders each sentence on its
+# own and leaves 300-500 ms of silence at every sentence break inside a reply. v4 goes
+# through ElevenLabs' text-to-dialogue socket, which honours only `stability` among the
+# delivery settings. A business's cloned voice keeps the model the server sends.
+STANDARD_MODEL = "eleven_v4_turbo"
 # What ElevenLabs streams back: 24 kHz raw PCM. A phone line carries less than that,
 # so nothing audible is lost, and there is no MP3 to decode on the way.
 VOICE_ENCODING = "pcm_24000"
@@ -163,9 +172,9 @@ def standard_voice(env: Mapping[str, str], name: str | None = None) -> CustomVoi
     voice_id = _standard_voice_id(env, name)
     if not VOICE_ID_PATTERN.fullmatch(voice_id):
         return None
-    model = (env.get("AGENT_ELEVENLABS_MODEL") or "").strip() or DEFAULT_MODEL
+    model = (env.get("AGENT_ELEVENLABS_MODEL") or "").strip() or STANDARD_MODEL
     if model not in ALLOWED_MODELS:
-        model = DEFAULT_MODEL
+        model = STANDARD_MODEL
     return CustomVoice(voice_id=voice_id, model=model, source="standard")
 
 

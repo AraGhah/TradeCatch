@@ -26,8 +26,6 @@ BOOK_TIMEOUT_SECONDS = 9.0
 REPORT_TIMEOUT_SECONDS = 10.0
 
 REPORT_ATTEMPTS = 3
-# One retry: the caller hears ringing meanwhile, so the total stays a few seconds.
-CONFIG_ATTEMPTS = 2
 BOOK_ATTEMPTS = 2
 # A lookup only reads the calendar, so a dropped connection or a 5xx (a cold
 # server, a Worker restart) is retried once instead of telling the caller the
@@ -35,6 +33,8 @@ BOOK_ATTEMPTS = 2
 AVAILABILITY_ATTEMPTS = 2
 AVAILABILITY_BUDGET_SECONDS = 12.0
 RETRY_PAUSE_SECONDS = 1.0
+# Before the one extra read of a 404 settings answer (a cold server's empty cache).
+NOT_FOUND_RETRY_PAUSE_SECONDS = 0.5
 # The longest a caller waits in silence on one booking-type tool, retries included.
 LIVE_TOOL_BUDGET_SECONDS = 10.0
 # A retry needs at least this long to be worth making.
@@ -65,6 +65,11 @@ class TradeCatchClient:
         }
         self._session = session
         self._retry_pause = retry_pause
+        # HTTP status of the last settings read that got an answer (None: no answer).
+        self._config_status: int | None = None
+        # This client is scoped to one call. Only transient failures may be
+        # checked again if the caller later asks for a person.
+        self.config_retryable = False
 
     @classmethod
     def from_env(cls) -> "TradeCatchClient | None":
@@ -154,41 +159,91 @@ class TradeCatchClient:
     async def fetch_business_config(
         self, number: str, caller: str | None = None
     ) -> dict[str, Any] | None:
-        """The business's config, or None. Without it the call gets the safe fallback
-        prompt with no transfers and no booking, so a network error or a 5xx (a cold
-        server, a slow database) is retried once. A 4xx is final: an unknown number
-        must not be answered as anyone else."""
+        """The business's settings for the dialed number, read once more after a 404.
+
+        A Worker instance that starts while another request is loading the profiles
+        answers from an empty cache: 404 for a line that exists. On 2026-12-18 15:11 that
+        answered a real call with the default settings ("Bonjour, ici Lucie" instead of
+        the business's Sophie). The second read asks for the same number only, so it can
+        never return another business's settings.
+        """
+        config = await self._read_business_config(number, caller)
+        if config is None and self._config_status == 404:
+            logger.warning("agent-config returned 404; reading it once more")
+            await asyncio.sleep(min(self._retry_pause, NOT_FOUND_RETRY_PAUSE_SECONDS))
+            config = await self._read_business_config(number, caller)
+        return config
+
+    async def _read_business_config(
+        self, number: str, caller: str | None = None
+    ) -> dict[str, Any] | None:
+        """Keep a slow first read alive while retrying within the original ring budget.
+
+        Two serial four-second timeouts lose every response that takes five seconds.
+        Only overlap reads of this exact number and caller. A 4xx never starts a retry.
+        """
+        self.config_retryable = False
+        self._config_status = None
         timeout = _seconds("AGENT_CONFIG_TIMEOUT_SECONDS", CONFIG_TIMEOUT_SECONDS)
-        for attempt in range(1, CONFIG_ATTEMPTS + 1):
-            answer = await self._request(
-                "GET",
-                "/api/receptionist/agent-config",
-                timeout=timeout,
-                # The caller ID lets TradeCatch apply the owner's personal-contacts
-                # policy server-side; only the decision comes back, never the list.
-                params={"number": number, **({"from": caller} if caller else {})},
+        budget = 2 * timeout + self._retry_pause
+        params = {"number": number, **({"from": caller} if caller else {})}
+
+        async def read():
+            return await self._request(
+                "GET", "/api/receptionist/agent-config", timeout=budget, params=params
             )
-            if answer is not None:
-                status, data = answer
-                if status == 200:
-                    if data.get("answering") is False:
-                        # The owner switched the receptionist off: no config, no conversation.
-                        # Only the wording to read out and the fact itself are passed on.
-                        policy = data.get("callerPolicy")
-                        return {
-                            "answering": False,
-                            "callerPolicy": policy if isinstance(policy, dict) else None,
-                        }
-                    config = data.get("config")
-                    return config if isinstance(config, dict) else None
-                if status < 500:
-                    logger.error("agent-config returned %s", status)
-                    return None
-                logger.warning("agent-config returned %s (attempt %d)", status, attempt)
-            if attempt < CONFIG_ATTEMPTS:
-                await asyncio.sleep(self._retry_pause * attempt)
-        logger.error("agent-config unavailable after %d attempts", CONFIG_ATTEMPTS)
+
+        first = asyncio.create_task(read())
+        pending = {first}
+        try:
+            async with asyncio.timeout(budget):
+                done, _ = await asyncio.wait(pending, timeout=timeout)
+                if done:
+                    result = first.result()
+                    if result is not None and result[0] < 500:
+                        self._config_status = result[0]
+                        return self._parse_config(*result)
+                    pending.clear()
+                    await asyncio.sleep(self._retry_pause)
+                retry = asyncio.create_task(read())
+                pending.add(retry)
+                done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                order = (first, retry) if first in done else (retry, first)
+                for task in order:
+                    if task not in pending:
+                        continue
+                    result = await task
+                    if result is None or result[0] >= 500:
+                        continue
+                    # A concurrent Worker read can skip an in-flight profile
+                    # load and see an empty cache. Let the original read finish.
+                    if task is retry and result[0] == 404 and first in pending and first not in done:
+                        continue
+                    self._config_status = result[0]
+                    return self._parse_config(*result)
+        except TimeoutError:
+            pass
+        finally:
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+        self.config_retryable = True
+        logger.error("agent-config unavailable after two attempts")
         return None
+
+    @staticmethod
+    def _parse_config(status: int, data: dict[str, Any]) -> dict[str, Any] | None:
+        if status != 200:
+            logger.error("agent-config returned %s", status)
+            return None
+        if data.get("answering") is False:
+            policy = data.get("callerPolicy")
+            return {
+                "answering": False,
+                "callerPolicy": policy if isinstance(policy, dict) else None,
+            }
+        config = data.get("config")
+        return config if isinstance(config, dict) else None
 
     async def availability(self, body: Mapping[str, Any]) -> dict[str, Any] | None:
         data = await self._post(

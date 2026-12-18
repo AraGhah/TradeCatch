@@ -177,6 +177,35 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z]+", _fold(text).replace("'", " ").replace("’", " "))
 
 
+def _without_spelling(tokens: list[str]) -> list[str]:
+    """Drop runs of two or more single letters: a spelled name or postal code ("A R A",
+    "h 2 x 1 y 4") contains "a" and "i", which are also English words. One letter on its
+    own ("j'ai", "a leak") is kept."""
+    kept: list[str] = []
+    run: list[str] = []
+    for token in [*tokens, ""]:
+        if len(token) == 1:
+            run.append(token)
+            continue
+        if len(run) == 1:
+            kept += run
+        run = []
+        if token:
+            kept.append(token)
+    return kept
+
+
+def count_words(text: str | None) -> int:
+    """How many words of a transcript can tell a language: no digits, no spelled letters."""
+    words = [
+        w
+        for w in (_fold(part) for part in (text or "").split())
+        if re.search(r"[a-z]", w) and not re.search(r"\d", w)
+    ]
+    letters = [re.sub(r"[^a-z]", "", w) for w in words]
+    return len(_without_spelling(letters))
+
+
 def languages_named(text: str | None) -> set[str]:
     """The languages a sentence names ("anglais", "French"...)."""
     words = set(_tokens(text or ""))
@@ -195,7 +224,6 @@ _GAP = (
 _REQUEST_PATTERNS = tuple(
     re.compile(p)
     for p in (
-        rf"\b(?:in|en) {_LANG}\b",
         rf"\b(?:speak|talk|speaking|talking|parler|parlez|parle|parles|parliez){_GAP} {_LANG}\b",
         rf"\b(?:switch|change|changer|passer|continue|continuer|go|back|revenir|retourner|repasser){_GAP} {_LANG}\b",
         rf"\b{_LANG} (?:again |encore |de nouveau )?(?:please|svp|s il vous plait|si possible)\b",
@@ -213,6 +241,21 @@ _REFUSAL_PATTERNS = tuple(
     )
 )
 _FROM_TO = re.compile(rf"\b(?:from|du|de l|de) {_LANG} (?:to|into|au|a|en|vers l|vers) {_LANG}\b")
+# "in English" on its own: a request when the sentence is short or also asks for
+# something ("can we do this in English"), not when it describes something ("the label
+# is in French", "elle a répondu en anglais").
+_IN_LANG = re.compile(rf"\b(?:in|en) {_LANG}\b")
+_IN_LANG_SHORT = 5
+_ASKING = re.compile(
+    r"\b(?:can|could|may|would|rather|prefer|like|want|please|let s|lets|continue|go|switch|"
+    r"speak|talk|peut|peux|peuvent|pouvez|pouvons|pourrait|pourriez|pourrions|voudrais|"
+    r"aimerais|aime mieux|prefere|prefererais|veux|svp|plait|continuer|continuons|parler|"
+    r"parlez|parle|parlons|revenir|retourner|passer|passe)\b"
+)
+_DESCRIBES = re.compile(
+    r"\b(?:is|was|are|were|it s|written|manual|label|sign|email|letter|est ecrit|ecrit|etait|"
+    r"sont|manuel|etiquette|affiche|courriel|lettre|facture|invoice) (?:\w+ ){0,2}(?:in|en) "
+)
 _LANG_CODE = {"english": "en", "anglais": "en", "french": "fr", "francais": "fr"}
 
 
@@ -235,7 +278,16 @@ def language_request(text: str | None) -> str | None:
     asked: set[str] = set()
     for pattern in _REQUEST_PATTERNS:
         asked |= {_LANG_CODE[m] for m in pattern.findall(folded)}
+    if (len(folded.split()) <= _IN_LANG_SHORT or _ASKING.search(folded)) and not _DESCRIBES.search(
+        folded
+    ):
+        asked |= {_LANG_CODE[m] for m in _IN_LANG.findall(folded)}
     return asked.pop() if len(asked) == 1 else None
+
+
+def is_refusal(text: str | None) -> bool:
+    """The answer opens with a no ("Non, en anglais c'est correct", "no thanks")."""
+    return _tokens(text or "")[:1] in (["no"], ["non"], ["nope"])
 
 
 def switched_instruction(language: str) -> str:
@@ -254,7 +306,7 @@ def reply_language(text: str | None, *, min_hits: int = _REPLY_MIN_HITS) -> str 
     """"fr" or "en" when a sentence the agent said is plainly in that language, else
     None (too short, mixed, or only names and numbers)."""
     raw = text or ""
-    tokens = _tokens(raw)
+    tokens = _without_spelling(_tokens(raw))
     fr = sum(1 for t in tokens if t in _FR_WORDS)
     en = sum(1 for t in tokens if t in _EN_WORDS)
     # Accented letters are French evidence the word lists cannot see.
@@ -282,10 +334,18 @@ _BOTH = (
     "is not supported or that you cannot switch. "
 )
 _SWITCH = (
-    "When the caller asks for the other language, or talks to you in full sentences of it, "
-    "switch at once: same voice, same conversation, everything they already told you kept, "
-    "no greeting, no comment about languages. "
-    "Do not switch because of an accent, a borrowed word or a name. "
+    "When the caller asks for the other language, switch at once: same voice, same "
+    "conversation, everything they already told you kept, no greeting, no comment about "
+    "languages. "
+)
+# One language for the whole call: the realtime voice otherwise follows any sentence,
+# name or street of the other language it thinks it hears.
+_STAY = (
+    "Stay in {name} for the rest of the call, in every reply: after a tool result, a pause, a "
+    "hard question, a name, a street, a spelled word, a number, an accent or a borrowed word. "
+    "Only the caller ASKING for the other language changes it. If they go on in full sentences "
+    "of the other language without asking, ask them once, in that language, whether they would "
+    "like to continue in it, and change only if they say yes. "
 )
 
 
@@ -306,6 +366,8 @@ def language_directive(
             + f"The call starts in {start}: your greeting was in {start}. Reply in the "
             "language the caller speaks to you: if they answer in English, reply in North "
             "American English; if they answer in French, reply in Canadian French (Québec). "
+            + "Do not change because of an accent, a borrowed word or a name. Once the caller "
+            "has settled into one language, stay in it until they ask for the other. "
             + _SWITCH
             + "Never repeat the greeting. "
             + _tool_rule(detecting)
@@ -316,11 +378,10 @@ def language_directive(
     return (
         "# LANGUAGE OF THIS CALL\n"
         + _BOTH
-        + f"The call is in {name}: reply in {name}, including after a tool result, a pause "
-        "or a hard question. This overrides any starting language in the business prompt. "
+        + f"The call is in {name}. This overrides any starting language and any rule about "
+        "changing language in the business prompt. "
+        + _STAY.format(name=name)
         + _SWITCH
-        + "Speech recognition sometimes writes one of the caller's sentences in the wrong "
-        "language: that alone is not the caller changing language. "
         + _tool_rule(detecting)
         + "If the caller speaks a language this line does not offer, say in French and in "
         "English that you can help in either, and ask which they prefer. "
@@ -332,13 +393,13 @@ def language_directive(
 def _tool_rule(detecting: bool) -> str:
     if detecting:
         return (
-            "TradeCatch also listens to the caller and sends a LANGUAGE UPDATE when their "
-            "language changes. When the caller asks for the other language, call set_language "
-            "and answer in that language right away. "
+            "TradeCatch also listens to the caller and sends a LANGUAGE UPDATE when the "
+            "call's language is settled or changes. When the caller asks for the other "
+            "language, call set_language and answer in that language right away. "
         )
     return (
-        "Switch, by calling set_language, when the caller asks for the other language or "
-        "clearly talks to you in full sentences of it; then carry on with what you were doing. "
+        "Switch, by calling set_language, when the caller asks for the other language; then "
+        "carry on with what you were doing. "
     )
 
 
@@ -347,13 +408,13 @@ def language_update(language: str) -> str:
     name = LANGUAGE_NAMES.get(language, language)
     return (
         "# LANGUAGE UPDATE\n"
-        f"The caller is speaking {name}: the call is now in {name}. This replaces the "
+        f"The caller has chosen {name}: the call is in {name}. This replaces the "
         "LANGUAGE OF THIS CALL section, any earlier language update and any starting language "
         f"in the business prompt. From now on reply in {name}, including the business details "
         "you read from your instructions. Carry on from where the conversation is, with "
         "everything the caller already told you; do not greet again. "
+        + _STAY.format(name=name)
         + _BOTH
-        + "If the caller later asks for or speaks the other language, follow them."
     )
 
 
@@ -362,8 +423,8 @@ def language_drift_update(language: str) -> str:
     name = LANGUAGE_NAMES.get(language, language)
     return (
         "# LANGUAGE CORRECTION\n"
-        f"Your last reply was not in {name}, but the caller is speaking {name} and has not "
-        f"asked to change. Reply in {name} from your next reply on. Do not apologise for it "
+        f"You are not answering in {name}, but the call is in {name} and the caller has not "
+        f"asked to change. Speak {name} from your very next words on. Do not apologise for it "
         "or mention languages; just carry on with the conversation."
     )
 
@@ -374,7 +435,7 @@ def detection_unavailable_update() -> str:
         "# LANGUAGE UPDATE\n"
         "Automatic language detection is not available on this call. Keep the language the "
         "call is in. Switch, by calling set_language, when the caller asks for the other "
-        "language or clearly talks to you in full sentences of it. If you cannot tell which "
+        "language. If you cannot tell which "
         'language they speak, say exactly "Français ou anglais? French or English?" once.'
     )
 

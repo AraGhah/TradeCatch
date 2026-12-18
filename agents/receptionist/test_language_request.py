@@ -56,6 +56,8 @@ class LanguageRequestPhraseTests(unittest.TestCase):
     def test_naming_a_language_is_not_a_request(self):
         for text in (
             "My French doors are stuck",
+            "The label on the water heater is in French",
+            "Le manuel est écrit en anglais, je ne trouve pas le numéro",
             "My French doors are not closing",
             "My French is great",
             "Il a un accent anglais",
@@ -147,7 +149,8 @@ class ImmediateSwitchTests(FlowCase):
         await self.settle()
         self.assertEqual(self.session.interrupts, 1)
         self.assertEqual(len(self.session.replies), replies + 1)
-        self.assertEqual(len(self.agent.rules), rules + 1)
+        updates = [r for r in self.agent.rules if r.startswith("# LANGUAGE UPDATE")]
+        self.assertEqual(len(updates), 1)
 
     async def test_and_back_to_french(self):
         await self.french_call()
@@ -198,7 +201,11 @@ class ImmediateSwitchTests(FlowCase):
         self.assertTrue(self.agent._lang.decided)
         self.assertEqual(self.call.language, "fr")
         self.assertEqual(self.session.interrupts, 0)
-        self.assertEqual((len(self.agent.rules), len(self.session.replies)), (rules, replies))
+        # One standing rule ("stay in French"), after the reply; nothing extra is said.
+        self.agent._on_agent_state(SimpleNamespace(new_state="listening"))
+        await self.settle()
+        self.assertEqual((len(self.agent.rules), len(self.session.replies)), (rules + 1, replies))
+        self.assertIn("Stay in Canadian French", self.agent.rules[-1])
 
     async def test_switching_several_times_keeps_one_conversation(self):
         await self.french_call()

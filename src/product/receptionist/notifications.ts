@@ -53,6 +53,22 @@ export function activeChannels(config: ReceptionistConfig): NotificationChannel[
   );
 }
 
+const phoneDigits = (value: string) => value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+
+/**
+ * The phones whose person accepted the transferred call. That person just spoke
+ * with the caller: texting them "new call, call back" right after is noise (on
+ * 2026-12-18 the owner's alert phone was also the transfer line, and every
+ * transferred call ended with a "Rappel à faire" text to the phone that took it).
+ */
+export function phonesThatTookTheCall(session: CallSession): Set<string> {
+  return new Set(
+    session.transfers
+      .filter((t) => t.status === "completed" && t.answerConfirmed === true && t.phoneE164)
+      .map((t) => phoneDigits(t.phoneE164)),
+  );
+}
+
 /** Enough to tell recipients apart in the delivery log without storing the full address. */
 export function maskDestination(
   channel: "sms" | "email" | "webhook",
@@ -138,8 +154,12 @@ export function createReceptionistNotifier(
         summary.outcome !== "emergency_transferred"
       )
         return results;
+      const tookTheCall = phonesThatTookTheCall(session);
       for (const channel of activeChannels(config)) {
         if (channel.type === "sms") {
+          // Not attempted, so nothing is logged and the retry job leaves it alone;
+          // email and webhook channels still carry the summary for the record.
+          if (tookTheCall.has(phoneDigits(channel.toE164))) continue;
           results.push(
             await sendSms(
               config,

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import test from "node:test";
 
@@ -9,6 +10,7 @@ const {
   requireStrippedSecretsBound,
   parseNameList,
   checkWorkerDatabase,
+  NOT_USED_BY_THE_WEBSITE,
 } = require("../../scripts/check-worker-database.js");
 const bindings = [
   { name: "DATABASE_URL", type: "secret_text" },
@@ -136,10 +138,10 @@ test("a credential stripped from the bundle must already be an encrypted Worker 
       ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY"],
     ),
   );
-  assert.deepEqual(parseNameList(" BLAND_API_KEY, ,CALCOM_API_KEY,bad name;rm "), [
-    "BLAND_API_KEY",
-    "CALCOM_API_KEY",
-  ]);
+  assert.deepEqual(
+    parseNameList(" BLAND_API_KEY, ,CALCOM_API_KEY,bad name;rm "),
+    ["BLAND_API_KEY", "CALCOM_API_KEY"],
+  );
   assert.deepEqual(parseNameList(undefined), []);
 });
 
@@ -149,7 +151,8 @@ test("the release check applies the stripped-secret rule to the listed Worker", 
     checkWorkerDatabase({ run, strippedSecrets: ["DATABASE_URL"] }),
   );
   assert.throws(
-    () => checkWorkerDatabase({ run, strippedSecrets: ["STRIPE_WEBHOOK_SECRET"] }),
+    () =>
+      checkWorkerDatabase({ run, strippedSecrets: ["STRIPE_WEBHOOK_SECRET"] }),
     /STRIPE_WEBHOOK_SECRET/,
   );
   assert.doesNotThrow(() =>
@@ -158,5 +161,31 @@ test("the release check applies the stripped-secret rule to the listed Worker", 
       strippedSecrets: ["STRIPE_WEBHOOK_SECRET"],
       allowUnbound: ["STRIPE_WEBHOOK_SECRET"],
     }),
+  );
+});
+
+test("agent-only credentials do not block a release, and the website never reads them", () => {
+  assert.doesNotThrow(() =>
+    checkWorkerDatabase({
+      run: () => JSON.stringify(bindings),
+      strippedSecrets: [...NOT_USED_BY_THE_WEBSITE],
+    }),
+  );
+  const found = spawnSync(
+    "git",
+    [
+      "grep",
+      "-lE",
+      NOT_USED_BY_THE_WEBSITE.join("|"),
+      "--",
+      "src",
+      "wrangler.jsonc",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(
+    found.status,
+    1,
+    `website code now reads an agent-only secret: ${found.stdout}`,
   );
 });

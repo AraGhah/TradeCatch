@@ -513,14 +513,14 @@ class OpeningAndLanguageTests(FlowCase):
         # Asking for the same language again changes nothing.
         self.assertIn("already", (await self.agent.set_language(None, "en")).lower())
 
-    async def test_a_spoken_request_is_not_overruled_by_one_or_two_sentences(self):
+    async def test_a_spoken_request_lasts_for_the_rest_of_the_call(self):
         await self.agent.on_enter()
         await self.agent.set_language(None, "en")
-        self.agent._on_heard(heard("fr"))
-        self.agent._on_heard(heard("fr"))
+        for _ in range(5):
+            self.agent._on_heard(heard("fr"))
         await self.settle()
         self.assertEqual(self.call.language, "en")
-        self.agent._on_heard(heard("fr"))
+        self.agent._on_listener_request("fr")
         await self.settle()
         self.assertEqual(self.call.language, "fr")
 
@@ -633,7 +633,7 @@ class LanguageListenerWiringTests(FlowCase):
                 os.environ["AGENT_LANGUAGE_DETECTION"] = original
         self.agent.start_language_detection(SimpleNamespace(identity="sip_1"))
         self.assertEqual(self.started, [])
-        self.assertIn("clearly talks to you in full sentences", self.agent.instructions)
+        self.assertIn("Switch, by calling set_language, when the caller asks", self.agent.instructions)
         self.agent._on_heard(heard("en"))
         await self.settle()
         self.assertEqual(self.call.language, "fr")
@@ -649,8 +649,8 @@ class LanguageListenerWiringTests(FlowCase):
         self.agent._on_listener_failed("stopped: ConnectionError")
         await self.settle()
         self.assertEqual(self.call.language, "fr")
-        # The model is told to follow full sentences itself, and to ask when unsure.
-        self.assertIn("clearly talks to you in full sentences", self.agent.instructions)
+        # The model is told to switch on request itself.
+        self.assertIn("Switch, by calling set_language, when the caller asks", self.agent.instructions)
         self.assertEqual(len(self.session.replies), 1)
         # Later utterances (if any slip through) decide nothing.
         self.agent._on_heard(heard("en"))
@@ -853,8 +853,88 @@ class LanguageDriftTests(FlowCase):
         self.assertIn("reply language drift: answered in en, the call is in fr", "\n".join(logs.output))
         self.assertEqual(len(self.agent.rules), before + 1)
         self.assertIn("LANGUAGE CORRECTION", self.agent.rules[-1])
-        self.assertIn("Reply in Canadian French", self.agent.rules[-1])
+        self.assertIn("Speak Canadian French", self.agent.rules[-1])
         self.assertEqual(self.call.language, "fr")
+
+    async def settled_english_call(self):
+        await self.french_call()
+        self.agent._on_listener_request("en")
+        await self.settle()
+        self.agent._language_asked = None
+        self.agent._switch_watch = None
+        said(self.agent, "user", "My address is 1230 rue de la Montagne, Longueuil")
+        self.assertEqual(self.call.language, "en")
+        return len(self.agent.rules)
+
+    async def stream(self, text):
+        async def chunks():
+            for word in text.split(" "):
+                yield word + " "
+
+        return "".join([c async for c in self.agent._watch_reply_language(chunks())])
+
+    async def test_an_english_call_never_goes_back_to_french_by_itself(self):
+        """The reported bug: English, then French again without being asked."""
+        rules = await self.settled_english_call()
+        for _ in range(4):
+            self.agent._on_heard(heard("fr"))
+        said(self.agent, "assistant", "Parfait, je note votre adresse. Quel jour vous conviendrait?")
+        await self.settle()
+        self.assertEqual(self.call.language, "en")
+        self.assertEqual(len(self.agent.rules), rules + 1)
+        self.assertIn("LANGUAGE CORRECTION", self.agent.rules[-1])
+        self.assertIn("Speak North American English", self.agent.rules[-1])
+        reply = await self.agent.set_language(None, "fr")
+        self.assertIn("Not switched", reply)
+        self.assertEqual(self.call.language, "en")
+
+    async def test_a_slide_into_french_is_corrected_while_it_is_being_said(self):
+        rules = await self.settled_english_call()
+        text = "Parfait, je vais vérifier les heures pour vous et on vous envoie quelqu'un. "
+        self.assertEqual((await self.stream(text)).strip(), text.strip())
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), rules + 1)
+        self.assertIn("LANGUAGE CORRECTION", self.agent.rules[-1])
+
+    async def test_reading_back_a_french_address_in_english_is_not_a_slide(self):
+        rules = await self.settled_english_call()
+        await self.stream("So that's 1230 rue de la Gauchetière à Montréal, is that right?")
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), rules)
+
+    async def test_a_french_call_that_stays_french_is_told_so_once(self):
+        rules = await self.french_call()
+        for _ in range(4):
+            self.agent._on_heard(heard("fr"))
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), rules + 1)
+        self.assertIn("Stay in Canadian French", self.agent.rules[-1])
+
+    async def test_that_rule_waits_for_the_reply_under_way(self):
+        rules = await self.french_call()
+        self.agent._agent_state = "speaking"
+        self.agent._on_heard(heard("fr"))
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), rules)
+        self.agent._on_agent_state(SimpleNamespace(new_state="listening"))
+        await self.settle()
+        self.assertEqual(len(self.agent.rules), rules + 1)
+
+    async def test_saying_no_to_the_other_language_is_not_choosing_it(self):
+        rules = await self.settled_english_call()
+        said(self.agent, "assistant", "Would you like to continue in French?")
+        said(self.agent, "user", "No, that's okay.")
+        self.assertFalse(self.agent._caller_chose("fr"))
+        said(self.agent, "assistant", "Would you like to continue in French?")
+        said(self.agent, "user", "Oui, merci.")
+        self.assertTrue(self.agent._caller_chose("fr"))
+        self.assertEqual(len(self.agent.rules), rules)
+
+    async def test_how_to_sound_comes_first(self):
+        from delivery import VOICE_BRIEF
+
+        for language in ("fr", "en"):
+            self.assertTrue(self.agent._instructions_for(language).startswith(VOICE_BRIEF))
 
     async def test_the_correction_is_not_repeated_every_sentence(self):
         before = await self.french_call()
@@ -1639,13 +1719,17 @@ class FakeScreened:
     `script` has one entry per attempt: "connected", or the kind of failure.
     """
 
+    mechanism = "warm"
     script: list[str] = []
     made: list["FakeScreened"] = []
     hang = False
 
     def __init__(
-        self, *, target, settings, language_name, emergency, facts, caller_id, business_name=""
+        self, *, target, settings, language_name, emergency, facts, caller_id, business_name="",
+        consult=None, lines=None,
     ):
+        self.consult = consult
+        self.lines = lines
         self.target = target
         self.business_name = business_name
         self.settings = settings
@@ -1671,6 +1755,14 @@ class FakeScreened:
 
     def __await__(self):
         return self._run().__await__()
+
+    in_place = False
+
+    async def screen_in_place(self, caller):
+        """How a transfer started by code (no tool call) runs the screening."""
+        self.in_place = True
+        self.caller = caller
+        await self._run()
 
     async def _run(self):
         if type(self).hang:

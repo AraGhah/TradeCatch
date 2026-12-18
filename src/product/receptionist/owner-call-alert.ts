@@ -87,7 +87,7 @@ export function callStatusBanner(input: {
     return {
       tone: "urgent",
       label: fr ? "Urgence" : "Emergency",
-      detail: fr
+      detail: summary.answeredByTeam ? nextActionLabel(summary, lang) : fr
         ? "Rappelez le client immédiatement."
         : "Call the customer back immediately.",
     };
@@ -123,6 +123,8 @@ export function callStatusBanner(input: {
 /** What the owner has to do (or that nothing is needed), from the recorded outcome. */
 export function nextActionLabel(summary: CallSummary, lang: Lang): string {
   const fr = lang === "fr";
+  if (summary.answeredByTeam && summary.outcome !== "appointment_booked")
+    return fr ? "Votre équipe a pris l'appel" : "Your team took the call";
   switch (summary.outcome) {
     case "appointment_booked":
       return fr ? "Rendez-vous réservé" : "Appointment booked";
@@ -323,6 +325,16 @@ function urgencyLine(summary: CallSummary, lang: Lang): string | undefined {
     : `${level} — the customer said: "${summary.urgencyReason}"`;
 }
 
+/** "Yes: tomorrow morning (estimate)", only when the caller asked to be called back. */
+function callbackLine(summary: CallSummary, lang: Lang): string | undefined {
+  const asked = summary.callbackRequest;
+  if (!asked) return undefined;
+  const detail = [asked.preferredTime, asked.reason && `(${asked.reason})`]
+    .filter(Boolean)
+    .join(" ");
+  return detail ? `${yesNo(true, lang)}${lang === "fr" ? " : " : ": "}${detail}` : yesNo(true, lang);
+}
+
 /** The detailed owner email. `to` must already be a configured, validated recipient. */
 export function ownerCallEmail(
   config: ReceptionistConfig,
@@ -336,7 +348,8 @@ export function ownerCallEmail(
   const booked = summary.appointment?.status === "booked";
   const emergency =
     summary.urgency === "critical" || summary.outcome === "emergency_transferred";
-  const needsFollowUp = !booked && summary.outcome !== "faq_answered";
+  const needsFollowUp =
+    !booked && !summary.answeredByTeam && summary.outcome !== "faq_answered";
   const spoken = session.language;
   const when = new Date(session.startedAt).toLocaleString(
     fr ? "fr-CA" : "en-CA",
@@ -394,6 +407,10 @@ export function ownerCallEmail(
           {
             label: fr ? "Demandes supplémentaires" : "Additional requests",
             value: summary.message,
+          },
+          {
+            label: fr ? "Rappel demandé" : "Callback requested",
+            value: callbackLine(summary, lang),
           },
         ],
       },

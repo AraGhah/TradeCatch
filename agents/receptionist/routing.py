@@ -119,6 +119,84 @@ class TransferPlan:
     rejected: tuple[str, ...] = ()
 
 
+MAX_BACKUP_LINES = 3
+
+
+def backup_lines(cfg: Mapping[str, Any]) -> list[str]:
+    """The owner's backup numbers, in order. An older backend sends only the first."""
+    extra = cfg.get("backupTransferE164s")
+    listed = [str(n) for n in extra if n] if isinstance(extra, (list, tuple)) else []
+    first = cfg.get("backupTransferE164")
+    return list(dict.fromkeys([*([str(first)] if first else []), *listed]))[:MAX_BACKUP_LINES]
+
+
+ENV_TRANSFER_NUMBERS = "AGENT_TRANSFER_NUMBERS"
+
+
+def env_transfer_lines(env: Mapping[str, str], business_number: str | None) -> list[str]:
+    """Transfer numbers the operator set for this business line in the environment.
+
+    AGENT_TRANSFER_NUMBERS="+14382314700=+14389957350|+15145550199,+1438...=+1514..."
+    One entry per business line (the number the caller dialed), its numbers in the
+    order to ring them. Keyed by the line, never global: one agent answers every
+    business, and a caller must never be put through to another business's phone.
+    Malformed entries and numbers are ignored; the destination checks in
+    plan_transfer still apply to every number returned.
+    """
+    line = (business_number or "").strip()
+    if not line:
+        return []
+    for entry in re.split(r"[,;\s]+", env.get(ENV_TRANSFER_NUMBERS) or ""):
+        key, sep, numbers = entry.partition("=")
+        if not sep or key.strip() != line:
+            continue
+        found = [n.strip() for n in numbers.split("|") if _E164.match(n.strip())]
+        return list(dict.fromkeys(found))[: MAX_BACKUP_LINES + 1]
+    return []
+
+
+def with_env_lines(
+    cfg: Mapping[str, Any] | None, lines: list[str]
+) -> dict[str, Any] | None:
+    """The business profile with the environment's transfer numbers added.
+
+    The profile's own lines ring first (each business sets them in its dashboard);
+    the environment's fill in when it has none, and otherwise follow as backups.
+    Without a profile at all (TradeCatch did not answer), the environment's numbers
+    are the plan on their own and ring at any hour, since the business hours are unknown.
+    """
+    if not lines:
+        return dict(cfg) if cfg is not None else None
+    merged: dict[str, Any] = dict(cfg) if cfg is not None else {"transferHours": "always"}
+    rest = list(lines)
+    if not merged.get("transferE164"):
+        merged["transferE164"] = rest.pop(0)
+    backups = backup_lines(merged)
+    for number in rest:
+        if number != merged["transferE164"] and number not in backups:
+            backups.append(number)
+    if backups:
+        merged["backupTransferE164s"] = backups[:MAX_BACKUP_LINES]
+        if not merged.get("backupTransferE164"):
+            merged["backupTransferE164"] = backups[0]
+    return merged
+
+
+def own_transfer_leg(
+    caller: str | None, dialed: str | None, caller_id: str | None = None
+) -> bool:
+    """This "incoming call" is our own transfer coming back.
+
+    A transfer leg shows the business's number (or the configured caller ID). When the
+    employee's phone forwards unanswered calls to the business, that leg lands on this
+    agent with one of those numbers as its caller. Answering it would have the
+    receptionist ask itself to take the caller, round and round.
+    """
+    if not caller:
+        return False
+    return caller in {n.strip() for n in (dialed, caller_id) if n}
+
+
 def _general_line_allowed(cfg: Mapping[str, Any]) -> bool:
     """The owner's rule for ringing the general line outside business hours."""
     return not cfg.get("afterHours") or cfg.get("transferHours") == "always"
@@ -137,7 +215,7 @@ def plan_transfer(
     The first line is what `pick_transfer` chooses. Further lines come only from
     numbers the owner already configured, each when it is a different number:
     the general line, then the backup line (the owner's secondary transfer
-    number), each only when the owner's hours rule lets it ring. An emergency is
+    number, then any further ones), each only when the owner's hours rule lets it ring. An emergency is
     the emergency line first, then (during hours, or with transferHours=always)
     the general and backup lines; after that the agent takes an urgent callback
     and TradeCatch alerts the owner. Nothing the caller or the model says can add
@@ -153,7 +231,7 @@ def plan_transfer(
         if d.get("phoneE164")
     }
     general = cfg.get("transferE164")
-    backup = cfg.get("backupTransferE164")
+    backups = backup_lines(cfg)
     emergency_line = cfg.get("emergencyTransferE164")
     emergency = reason == "emergency"
 
@@ -164,11 +242,14 @@ def plan_transfer(
             return departments[number]
         if number == general:
             return "General line"
-        return "Backup line" if number == backup else "Transfer line"
+        if number in backups:
+            place = backups.index(number)
+            return "Backup line" if place == 0 else f"Backup line {place + 1}"
+        return "Transfer line"
 
     candidates = [str(decision.number)]
     if _general_line_allowed(cfg):
-        for extra in (general, backup):
+        for extra in (general, *backups):
             if extra and str(extra) not in candidates:
                 candidates.append(str(extra))
 
@@ -181,6 +262,15 @@ def plan_transfer(
         else:
             targets.append(TransferTarget(number, label(number)))
     if not targets:
+        if rejected == ["caller_number"]:
+            return TransferPlan(
+                refusal=(
+                    "Explain that a call cannot be transferred back to the same phone. "
+                    "No other line is available. Offer a callback without naming any number."
+                    + (" Tell them to hang up and call 911 if anyone is in danger." if emergency else "")
+                ),
+                rejected=tuple(rejected),
+            )
         refusal = (
             "No emergency line can be dialed right now. Tell the caller to hang up and call "
             "911 if anyone is in danger, and take their details for an urgent callback."

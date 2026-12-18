@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from urgency import EMERGENCY, CallUrgency
@@ -126,6 +127,58 @@ class FoundAppointment:
 
 
 @dataclass
+class TransferAttempt:
+    """One line that was rung for the caller, and how it ended."""
+
+    target: str
+    mechanism: str
+    emergency: bool = False
+    at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
+    )
+    # "connected" or a transfer.TransferFailure kind. None: the call ended meanwhile.
+    outcome: str | None = None
+    sip_status: int | None = None
+    seconds: int | None = None
+    # The business's own line that was rung (E.164). The server leaves the owner's call
+    # alert off this number when the person there accepted the call: they just spoke
+    # with the caller. Never a caller's number.
+    phone: str = field(default="", repr=False)
+    _started: float = field(default_factory=time.monotonic, repr=False)
+
+    def end(self, outcome: str, sip_status: int | None = None) -> None:
+        if self.outcome is not None:
+            return
+        self.outcome = outcome
+        self.sip_status = sip_status
+        self.seconds = round(time.monotonic() - self._started)
+
+    def payload(self) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "targetName": self.target[:80],
+            "mechanism": self.mechanism,
+            "reason": "emergency" if self.emergency else "caller_request",
+            "at": self.at,
+            "outcome": self.outcome or "caller_left",
+            "seconds": max(
+                0,
+                self.seconds
+                if self.seconds is not None
+                else round(time.monotonic() - self._started),
+            ),
+        }
+        if self.sip_status:
+            body["sipStatus"] = self.sip_status
+        if is_e164(self.phone):
+            body["phone"] = self.phone
+        return body
+
+
+# More than two rounds over every configured line can produce.
+MAX_TRANSFER_ATTEMPTS = 12
+
+
+@dataclass
 class CallRecord:
     call_id: str
     number: str
@@ -148,6 +201,10 @@ class CallRecord:
     # What was really moved or canceled on this call, as the server confirmed it.
     appointment_changes: list[dict[str, str]] = field(default_factory=list)
     transfer: dict[str, Any] | None = None
+    # Every line rung on this call, in order, over every transfer the caller asked for.
+    transfer_attempts: list[TransferAttempt] = field(default_factory=list)
+    # The caller asked to be called back: when it suits them and why, as they said it.
+    callback: dict[str, str] | None = None
     emergency: bool = False
     end_reason: str | None = None
     started_at: float = field(default_factory=time.monotonic)
@@ -508,6 +565,8 @@ class CallRecord:
             return "appointment"
         if any(k in self.slots for k in REQUEST_SLOTS):
             return "service_request"
+        if self.callback is not None:
+            return "message"
         if "message" in self.slots:
             return "message"
         return None
@@ -595,6 +654,12 @@ class CallRecord:
             mechanism = self.transfer.get("mechanism")
             if mechanism in ("warm", "blind", "bridge"):
                 body["transfer"]["mechanism"] = mechanism
+            if self.transfer_attempts:
+                body["transfer"]["attempts"] = [
+                    a.payload() for a in self.transfer_attempts[:MAX_TRANSFER_ATTEMPTS]
+                ]
+        if self.callback is not None:
+            body["callback"] = dict(self.callback)
         if self.end_reason:
             body["endReason"] = self.end_reason
         return body

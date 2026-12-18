@@ -38,6 +38,7 @@ import {
 } from "./booking";
 import { isConflictError, type ReceptionistStore } from "./store";
 import type {
+  CallbackRequest,
   CallIntent,
   CallOutcome,
   CallSession,
@@ -46,6 +47,7 @@ import type {
   ConfirmedField,
   ReceptionistConfig,
   ReceptionistLanguage,
+  TransferAttempt,
 } from "./types";
 
 /** Scheduling calls must answer well inside a live conversation. */
@@ -224,6 +226,95 @@ export type AgentBooking =
   | { status: "details_conflict"; fields: DetailField[]; confirmed: ConfirmedDetails }
   | { status: "request" | "error"; reason: string };
 
+export type AgentTransferAttempt = {
+  targetName?: string;
+  mechanism?: "warm" | "blind" | "bridge";
+  reason?: "caller_request" | "emergency";
+  at?: string;
+  outcome: string;
+  sipStatus?: number;
+  seconds?: number;
+  /** The business's own line that was rung (E.164). Older agents leave it out. */
+  phone?: string;
+};
+
+const ATTEMPT_STATUS: Record<string, TransferAttempt["status"]> = {
+  connected: "completed",
+  no_answer: "no_answer",
+  timeout: "no_answer",
+  busy: "busy",
+};
+
+/**
+ * The transfers of a reported call: one record per line rung. An older agent
+ * sends only the overall result, which is then kept as a single record.
+ */
+export function reportedTransfers(
+  input: Pick<AgentReportInput, "transfer" | "emergency">,
+  now: string,
+): TransferAttempt[] {
+  const transfer = input.transfer;
+  if (!transfer) return [];
+  const confirmed = transfer.completed && transfer.answerConfirmed === true;
+  const records = (transfer.attempts ?? []).map((a): TransferAttempt => {
+    const status = ATTEMPT_STATUS[a.outcome] ?? "failed";
+    const emergency = (a.reason ?? (input.emergency ? "emergency" : "")) === "emergency";
+    return {
+      at: a.at ?? now,
+      targetId: emergency ? "emergency" : "agent",
+      targetName: a.targetName ?? "",
+      phoneE164: a.phone ?? "",
+      reason: emergency ? "emergency" : "caller_request",
+      status,
+      answerConfirmed: status === "completed" && confirmed,
+      ...(a.mechanism ? { mechanism: a.mechanism } : {}),
+      ...(status === "completed" ? {} : { failure: a.outcome }),
+      ...(a.sipStatus ? { sipStatus: a.sipStatus } : {}),
+      ...(a.seconds !== undefined ? { connectSeconds: Math.round(a.seconds) } : {}),
+    };
+  });
+  // The overall result must be on record even if the attempts do not show it.
+  const shown = transfer.completed
+    ? records.some((r) => r.status === "completed")
+    : records.length > 0;
+  if (!shown) {
+    records.push({
+      at: now,
+      targetId: input.emergency ? "emergency" : "agent",
+      targetName: transfer.targetName ?? "",
+      phoneE164: "",
+      reason: input.emergency ? "emergency" : "caller_request",
+      status: transfer.completed ? "completed" : "failed",
+      answerConfirmed: confirmed,
+      ...(transfer.mechanism ? { mechanism: transfer.mechanism } : {}),
+    });
+  }
+  return records;
+}
+
+/** The talk time lands on the transfer that connected, once. */
+function withTalkTime(
+  transfers: TransferAttempt[],
+  seconds: number | undefined,
+): TransferAttempt[] {
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return transfers;
+  const index = transfers.findLastIndex((t) => t.status === "completed");
+  if (index < 0 || transfers[index].talkSeconds !== undefined) return transfers;
+  return transfers.map((t, i) =>
+    i === index ? { ...t, talkSeconds: Math.round(seconds) } : t,
+  );
+}
+
+function cleanCallback(raw: CallbackRequest | undefined): CallbackRequest | undefined {
+  if (!raw) return undefined;
+  const preferredTime = clip(raw.preferredTime, 200);
+  const reason = clip(raw.reason, 200);
+  return {
+    ...(preferredTime ? { preferredTime } : {}),
+    ...(reason ? { reason } : {}),
+  };
+}
+
 export type AgentReportInput = {
   callId: string;
   fromE164?: string;
@@ -238,7 +329,13 @@ export type AgentReportInput = {
     /** Only a screened transfer can confirm a person answered; a SIP REFER cannot. */
     answerConfirmed?: boolean;
     mechanism?: "warm" | "blind" | "bridge";
+    /** Every line that was rung, in order. */
+    attempts?: AgentTransferAttempt[];
+    /** How long the caller and the person talked (second report). */
+    talkSeconds?: number;
   };
+  /** The caller asked to be called back, in their own words. */
+  callback?: CallbackRequest;
   emergency?: boolean;
   /** How urgent the caller said it is, with their own words (the agent's classifier). */
   urgency?: { level: "emergency" | "urgent" | "not_urgent"; reason?: string };
@@ -474,9 +571,17 @@ export function createAgentCallService(deps: AgentCallDeps) {
       input.durationSeconds <= 24 * 3600
         ? Math.round(input.durationSeconds)
         : undefined;
-    if (turns.length === 0 && duration === undefined) return session;
+    const talk = input.transfer?.talkSeconds;
+    const transfers = withTalkTime(session.transfers, talk);
+    if (
+      turns.length === 0 &&
+      duration === undefined &&
+      transfers === session.transfers
+    )
+      return session;
     const updated = await mutate(session.id, (s) => ({
       ...s,
+      transfers: withTalkTime(s.transfers, talk),
       turns: s.turns.length === 0 && turns.length > 0 ? turns : s.turns,
       callerTurnCount:
         s.turns.length === 0 && turns.length > 0
@@ -841,7 +946,8 @@ export function createAgentCallService(deps: AgentCallDeps) {
         // A booking recorded by the book tool is the only proof of a booking.
         const booked = s.booking?.status === "booked";
         const transferred = input.transfer?.completed === true;
-        const hasRequest = Boolean(merged.issue || merged.message);
+        const callback = cleanCallback(input.callback) ?? s.callbackRequest;
+        const hasRequest = Boolean(merged.issue || merged.message || callback);
         const outcome: CallOutcome = booked
           ? "appointment_booked"
           : transferred
@@ -860,22 +966,11 @@ export function createAgentCallService(deps: AgentCallDeps) {
           slots: merged,
           turns: transcript.length > 0 ? transcript : s.turns,
           callerTurnCount: transcript.filter((t) => t.speaker === "caller").length,
-          transfers: input.transfer
-            ? [
-                ...s.transfers,
-                {
-                  at: nowIso(),
-                  targetId: input.emergency ? "emergency" : "agent",
-                  targetName: input.transfer.targetName ?? "",
-                  phoneE164: "",
-                  reason: input.emergency ? "emergency" : "caller_request",
-                  status: input.transfer.completed ? "completed" : "failed",
-                  answerConfirmed:
-                    input.transfer.completed && input.transfer.answerConfirmed === true,
-                  ...(input.transfer.mechanism ? { mechanism: input.transfer.mechanism } : {}),
-                },
-              ]
-            : s.transfers,
+          transfers: withTalkTime(
+            [...s.transfers, ...reportedTransfers(input, nowIso())],
+            input.transfer?.talkSeconds,
+          ),
+          ...(callback ? { callbackRequest: callback } : {}),
           urgency: reportedUrgency(
             s.urgency,
             input,

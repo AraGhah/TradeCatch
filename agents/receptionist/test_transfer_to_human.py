@@ -2,6 +2,7 @@
 
 import copy
 import unittest
+from unittest.mock import patch
 
 try:
     import agent as A
@@ -90,6 +91,32 @@ class TransferToHumanTests(FlowCase):
 
 
 class WarmTransferToHumanTests(WarmCase):
+    async def test_duplex_keeps_the_original_function_call_open(self):
+        from test_voice_session import ENV
+
+        env = patch.dict(A.os.environ, ENV, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        voice = A.build_session(CFG, None, {})
+        self.session.llm = voice.llm
+        self.session.vad = voice.vad
+        self.assertFalse(self.session.llm.capabilities.manual_function_calls)
+        FakeScreened.script = ["connected"]
+        calls = []
+
+        async def screen(task, caller):
+            calls.append(caller)
+            await task._run()
+
+        with patch.object(FakeScreened, "screen_in_place", screen, create=True):
+            await self.agent.transfer_to_human(ctx_for(self.session))
+        self.assertEqual(calls, [self.session])
+        consult = FakeScreened.made[0].consult
+        self.assertIsInstance(consult["llm"], llm.LLM)
+        self.assertIsNotNone(consult["tts"])
+        self.assertIsNotNone(consult["stt"])
+        self.assertTrue(self.call.transfer["answerConfirmed"])
+
     async def test_a_person_who_says_yes_is_a_confirmed_human_answer(self):
         FakeScreened.script = ["connected"]
         with capture(self) as logs:
