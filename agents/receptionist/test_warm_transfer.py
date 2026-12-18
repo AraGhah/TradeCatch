@@ -11,6 +11,7 @@ import asyncio
 import importlib
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 try:
     import warm_transfer as W
@@ -148,6 +149,72 @@ class ScreenedCase(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.01)
         if self.task._background:
             await asyncio.wait(set(self.task._background), timeout=1)
+
+
+class RealtimeScreeningTests(ScreenedCase):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.caller = object()
+        self.consult = self.task._human_agent_sess
+        self.consult.agent_state = "listening"
+        self.consult.user_state = "listening"
+        self.consult.generate_reply = Mock()
+        self.task._human_agent_sess = None
+        self.task._hold_audio = None
+
+        async def dial():
+            self.assertIs(self.task.session, self.caller)
+            await self.originate()
+            return self.consult
+
+        self.task._dial_human_agent = dial
+
+    async def start_screening(self):
+        run = asyncio.create_task(self.task.screen_in_place(self.caller))
+        await asyncio.wait_for(self.task._ready.wait(), 1)
+        return run
+
+    async def test_silent_pickup_gets_instructions_and_can_accept(self):
+        run = await self.start_screening()
+        self.assertEqual(self.task.io_calls, [False])
+        self.assertIn("press 1", self.consult.generate_reply.call_args.kwargs["instructions"])
+        self.key("1")
+        await asyncio.wait_for(run, 1)
+        self.assertTrue(self.task.outcome().connected)
+        self.assertEqual(len(self.job.moves), 1)
+        self.assertFalse(self.task.io_calls[-1])
+
+    async def test_key_before_sip_returns_waits_for_the_consultation_room(self):
+        dial = self.task._dial_human_agent
+
+        async def early_key():
+            consult = await dial()
+            self.key("1")
+            await asyncio.sleep(0)
+            return consult
+
+        self.task._dial_human_agent = early_key
+        await asyncio.wait_for(self.task.screen_in_place(self.caller), 1)
+        self.assertTrue(self.task.connected)
+        self.assertEqual(len(self.job.moves), 1)
+
+    async def test_disconnect_restores_caller_without_talking_over_recipient(self):
+        self.consult.user_state = "speaking"
+        run = await self.start_screening()
+        self.consult.generate_reply.assert_not_called()
+        self.task._on_human_agent_room_close(0)
+        await asyncio.wait_for(run, 1)
+        self.assertEqual(self.task.failure.kind, "hung_up")
+        self.assertEqual(self.task.io_calls, [False, True])
+        self.assertEqual(self.job.moves, [])
+
+    async def test_cancelling_during_screening_drops_the_consultation(self):
+        run = await self.start_screening()
+        run.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await run
+        self.assertEqual(self.task.failure.kind, "caller_left")
+        self.assertEqual(self.task.session_shutdowns, 1)
 
 
 class DialingTests(ScreenedCase):

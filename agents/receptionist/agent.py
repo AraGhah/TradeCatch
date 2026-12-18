@@ -49,7 +49,7 @@ from livekit.agents import (
     inference,
     room_io,
 )
-from livekit.agents.llm import ToolError
+from livekit.agents.llm import RealtimeModel, ToolError
 from livekit.agents.voice.events import CloseReason
 from livekit.plugins import ai_coustics
 
@@ -2526,8 +2526,10 @@ class ReceptionistAgent(Agent):
     async def _say_hold_line(self, context: RunContext, instructions: str) -> None:
         """Tell the caller to hold. A slow or failed announcement never blocks ringing."""
         try:
+            model = getattr(context.session, "llm", None)
+            server_turns = isinstance(model, RealtimeModel) and model.capabilities.turn_detection
             speech = context.session.generate_reply(
-                instructions=instructions, allow_interruptions=False
+                instructions=instructions, allow_interruptions=server_turns
             )
 
             async def finished() -> None:
@@ -2552,6 +2554,12 @@ class ReceptionistAgent(Agent):
                 identity=self._sip_identity or "", number=target.number, settings=settings
             )
         task: ScreenedTransfer | DirectTransfer
+        model = getattr(self.session, "llm", None)
+        screen_in_place = (
+            settings.mode == "warm"
+            and isinstance(model, RealtimeModel)
+            and not model.capabilities.manual_function_calls
+        )
         if settings.mode == "bridge":
             task = DirectTransfer(
                 target=target,
@@ -2560,6 +2568,18 @@ class ReceptionistAgent(Agent):
                 session=self.session,
             )
         else:
+            consult = None
+            if screen_in_place:
+                # The duplex caller model can stay on hold, but it cannot reliably
+                # start a second conversation before the recipient says hello.
+                voice = cascade_settings(os.environ)
+                consult = {
+                    "stt": inference.STT(voice.stt, language=voice.stt_language),
+                    "llm": inference.LLM(voice.llm),
+                    "tts": _backup_voice(receptionist_name(self._cfg), self._call.language),
+                    "vad": self.session.vad,
+                    "turn_handling": {"turn_detection": "vad"},
+                }
             task = ScreenedTransfer(
                 target=target,
                 settings=settings,
@@ -2568,10 +2588,14 @@ class ReceptionistAgent(Agent):
                 facts=self._call.report_slots(),
                 caller_id=self._caller_id(),
                 business_name=str(self._cfg.get("businessName") or ""),
+                consult=consult,
             )
         self._active_transfer = task
         try:
-            await task
+            if screen_in_place:
+                await task.screen_in_place(self.session)
+            else:
+                await task
         except ToolError:
             pass  # the reason is on task.failure
         except asyncio.CancelledError:
