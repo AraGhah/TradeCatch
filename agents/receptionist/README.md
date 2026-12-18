@@ -179,6 +179,19 @@ checked REFER (`blind`). A voicemail would look like success on that path only.
 
 ### Setting up warm transfers
 
+The destination comes from the business profile served by
+`/api/receptionist/agent-config`. The agent ignores `CALL_TRANSFER_PHONE_NUMBER`
+and `CALL_TRANSFER_BACKUP_PHONE_NUMBER` in the web app's local environment.
+Check the effective `transferE164`, `emergencyTransferE164` and backups before
+testing. Call from a different number because the agent skips any destination
+that matches the caller. A backup must be a separate approved line.
+
+On realtime models that cannot resume a tool call, the caller's session stays
+open and muted during screening. The recipient hears a separate voice using
+the standard speech recognition, language model and fallback voice settings.
+The recipient can say yes or press 1. A carrier pickup alone does not connect
+the caller. Look for `transfer_accepted` with `answer_confirmed=True` in the logs.
+
 1. **Twilio** (Elastic SIP Trunking → the trunk → *Termination*): a Termination SIP URI
    (`<name>.pstn.twilio.com`) and a Credential List (or IP ACL) for it. Under *Voice →
    Geographic Permissions* enable **Canada** (and the US if contractors dial there):

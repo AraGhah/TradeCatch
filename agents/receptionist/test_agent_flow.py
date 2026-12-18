@@ -1725,8 +1725,10 @@ class FakeScreened:
     hang = False
 
     def __init__(
-        self, *, target, settings, language_name, emergency, facts, caller_id, business_name=""
+        self, *, target, settings, language_name, emergency, facts, caller_id, business_name="",
+        consult=None,
     ):
+        self.consult = consult
         self.target = target
         self.business_name = business_name
         self.settings = settings

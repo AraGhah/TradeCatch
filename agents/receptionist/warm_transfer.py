@@ -26,7 +26,7 @@ import time
 from typing import Any
 
 from livekit import api, rtc
-from livekit.agents import get_job_context
+from livekit.agents import AgentSession, get_job_context
 from livekit.agents.beta.workflows import WarmTransferResult, WarmTransferTask
 from livekit.agents.llm import ToolError
 
@@ -66,6 +66,7 @@ class ScreenedTransfer(WarmTransferTask):
         facts: dict[str, Any],
         caller_id: str | None,
         business_name: str = "",
+        consult: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             sip_call_to=target.number,
@@ -79,6 +80,7 @@ class ScreenedTransfer(WarmTransferTask):
                 target_name=target.name,
                 business_name=business_name,
             ),
+            **(consult or {}),
         )
         self.target = target
         self.failure: TransferFailure | None = None
@@ -89,13 +91,52 @@ class ScreenedTransfer(WarmTransferTask):
         self._merged = False
         self._merging = False
         self._background: set[asyncio.Task[Any]] = set()
+        self._caller_session: AgentSession | None = None
+        self._finished = asyncio.Event()
+        self._ready = asyncio.Event()
 
     # -- lifecycle -------------------------------------------------------
+
+    @property
+    def session(self) -> AgentSession:
+        return self._caller_session if self._caller_session is not None else super().session
+
+    async def screen_in_place(self, caller: AgentSession) -> None:
+        """Keep a realtime tool open on models that cannot resume a paused function.
+
+        WarmTransferTask.on_enter already mutes the caller and starts a separate
+        consultation session. Run that lifecycle without installing an inline
+        AgentTask over the caller's active model. _set_result ends the wait.
+        """
+        self._caller_session = caller
+        try:
+            await self.on_enter()
+            await self._finished.wait()
+        except asyncio.CancelledError:
+            self.abort("caller_left")
+            raise
+        except Exception:
+            self.abort("provider_error")
+            raise
+        finally:
+            with contextlib.suppress(Exception):
+                await self._background_audio.aclose()
 
     async def on_enter(self) -> None:
         # Until someone answers, the whole attempt is bounded by the ring time.
         self._arm(self._settings.ring_seconds + SETUP_GRACE_SECONDS, "timeout")
         await super().on_enter()
+        self._ready.set()
+        consult = self._human_agent_sess
+        if self.done() or consult is None:
+            return
+        # The SDK waits for the recipient to speak first. A silent pickup still
+        # needs to hear how to accept. Never greet over a reply already underway.
+        if consult.agent_state == "listening" and consult.user_state != "speaking":
+            consult.generate_reply(
+                instructions="Introduce the waiting call now. Ask the recipient to say yes "
+                "or press 1 to accept. Follow the screening instructions and language."
+            )
 
     def _arm(self, seconds: float, kind: str) -> None:
         self._disarm()
@@ -176,6 +217,11 @@ class ScreenedTransfer(WarmTransferTask):
         task.add_done_callback(self._background.discard)
 
     async def _accept_by_key(self) -> None:
+        # DTMF can arrive before the SIP API returns the answered leg.
+        if self._human_agent_sess is None:
+            await self._ready.wait()
+        if self.done() or self._merged:
+            return
         try:
             await self.connect_to_caller()
         except Exception:
@@ -208,6 +254,8 @@ class ScreenedTransfer(WarmTransferTask):
             self.connected = True
             self.failure = None
         super()._set_result(result)
+        self._ready.set()
+        self._finished.set()
         if self.connected:
             # The parent switches the caller's audio back on for the model. Two people
             # are now talking; the model must not hear them or answer for them.
