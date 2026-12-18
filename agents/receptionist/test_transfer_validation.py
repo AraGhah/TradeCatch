@@ -115,7 +115,7 @@ class LogSafetyTests(unittest.TestCase):
         self.assertEqual(fields["sip_status"], 480)
         self.assertTrue(format_event(fields).startswith("transfer_failed "))
 
-    def test_the_six_event_names_are_fixed(self):
+    def test_the_event_names_are_fixed(self):
         self.assertEqual(
             set(TRANSFER_EVENTS),
             {
@@ -125,6 +125,8 @@ class LogSafetyTests(unittest.TestCase):
                 "transfer_timeout",
                 "transfer_fallback_started",
                 "transfer_fallback_completed",
+                "transfer_ended",
+                "callback_requested",
             },
         )
         with self.assertRaises(ValueError):
