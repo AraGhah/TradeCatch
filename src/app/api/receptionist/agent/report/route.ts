@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
         slots: body.slots,
         transcript: body.transcript,
         transfer: body.transfer,
+        callback: body.callback,
         emergency: body.emergency,
         urgency: body.urgency,
         durationSeconds: body.durationSeconds,

@@ -146,7 +146,29 @@ export const reportSchema = agentBaseSchema.extend({
        */
       answerConfirmed: z.boolean().optional(),
       mechanism: z.enum(["warm", "blind", "bridge"]).optional(),
+      /** Every line that was rung, in order, and how each one ended. */
+      attempts: z
+        .array(
+          z.object({
+            targetName: short(80),
+            mechanism: z.enum(["warm", "blind", "bridge"]).optional(),
+            reason: z.enum(["caller_request", "emergency"]).optional(),
+            at: z.string().datetime({ offset: true }).optional(),
+            /** "connected", or the agent's failure kind ("no_answer", "voicemail"…). */
+            outcome: z.string().regex(/^[a-z_]{2,40}$/),
+            sipStatus: z.number().int().min(100).max(699).optional(),
+            seconds: z.number().min(0).max(3600).optional(),
+          }),
+        )
+        .max(12)
+        .optional(),
+      /** Sent in a second report, once the two people have hung up. */
+      talkSeconds: z.number().min(0).max(24 * 3600).optional(),
     })
+    .optional(),
+  /** The caller asked to be called back. */
+  callback: z
+    .object({ preferredTime: short(200), reason: short(200) })
     .optional(),
   emergency: z.boolean().optional(),
   /** How urgent the caller said it is, and their own words for it. */
