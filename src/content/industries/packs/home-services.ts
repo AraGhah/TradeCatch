@@ -550,6 +550,10 @@ export const HOME_SERVICES: IndustryEntry = {
           en: "When a caller describes danger, such as gas, fire or flooding, the request is marked as an emergency, the receptionist asks for the address and a callback number first, and you are alerted. It does not dispatch anyone and does not transfer the call.",
           fr: "Quand un client décrit un danger, comme du gaz, un feu ou une inondation, la demande est marquée comme une urgence, la réceptionniste demande d’abord l’adresse et un numéro de rappel, et vous êtes alerté. Elle n’envoie personne et ne transfère pas l’appel.",
         },
+        aWhenTransfer: {
+          en: "When a caller describes danger, such as gas, fire or flooding, the request is marked as an emergency, the receptionist asks for the address and a callback number first, and you are alerted. It does not dispatch anyone. On Professional, it can also put the call through to your emergency line, and takes the caller back if nobody answers.",
+          fr: "Quand un client décrit un danger, comme du gaz, un feu ou une inondation, la demande est marquée comme une urgence, la réceptionniste demande d’abord l’adresse et un numéro de rappel, et vous êtes alerté. Elle n’envoie personne. Avec Professional, elle peut aussi transférer l’appel à votre ligne d’urgence, et reprend l’appelant si personne ne répond.",
+        },
       },
       {
         q: { en: "Will it quote prices?", fr: "Donne-t-il des prix?" },
