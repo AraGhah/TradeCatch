@@ -190,6 +190,7 @@ export function toCallRow(c: CallSession) {
     summary: c.summary,
     slots: c.slots,
     transfers: c.transfers,
+    callbackRequest: c.callbackRequest,
     appointment: c.summary?.appointment
       ? {
           status: c.summary.appointment.status,
