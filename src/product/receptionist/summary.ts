@@ -43,6 +43,13 @@ export const OUTCOME_LABEL: Record<
   failed: { fr: "Échec technique", en: "Technical failure" },
 };
 
+/** A person was heard accepting the transferred call (not merely a line picking up). */
+function answeredByTeam(session: CallSession): boolean {
+  return session.transfers.some(
+    (t) => t.status === "completed" && t.answerConfirmed === true,
+  );
+}
+
 /**
  * A number the way the owner reads it: "(514) 555-1234". A withheld caller has
  * no number to show, and is never printed as the word "anonymous".
@@ -73,6 +80,21 @@ function nextStepText(
     : fr
       ? "le client (numéro masqué)"
       : "the caller (number withheld)";
+  // Someone on the team spoke with the caller: asking for a callback would be wrong.
+  if (
+    answeredByTeam(session) &&
+    (outcome === "transferred" || outcome === "emergency_transferred")
+  ) {
+    return fr
+      ? "Un membre de votre équipe a parlé au client pendant l'appel. Aucun rappel n'est nécessaire."
+      : "Someone on your team spoke with the caller during the call. No callback is needed.";
+  }
+  const when = session.callbackRequest?.preferredTime;
+  const wished = when
+    ? fr
+      ? ` Moment souhaité par le client : ${when}.`
+      : ` Time the customer asked for: ${when}.`
+    : "";
   const urgent =
     session.urgency?.level === "priority" || session.urgency?.level === "critical";
   const lead = urgent ? (fr ? "Demande urgente : " : "Urgent request: ") : "";
@@ -131,11 +153,11 @@ function nextStepText(
     default:
       return session.afterHours
         ? fr
-          ? `${lead}Rappelez ${callback} dès l'ouverture.`
-          : `${lead}Call back ${callback} when the office opens.`
+          ? `${lead}Rappelez ${callback} dès l'ouverture.${wished}`
+          : `${lead}Call back ${callback} when the office opens.${wished}`
         : fr
-          ? `${lead}Rappelez ${callback} dès que possible.`
-          : `${lead}Call back ${callback} as soon as possible.`;
+          ? `${lead}Rappelez ${callback} dès que possible.${wished}`
+          : `${lead}Call back ${callback} as soon as possible.${wished}`;
   }
 }
 
@@ -229,6 +251,8 @@ export function buildCallSummary(
         : undefined,
     message: session.slots.message,
     transferredTo: transferred?.targetName,
+    answeredByTeam: answeredByTeam(session) || undefined,
+    callbackRequest: session.callbackRequest,
     afterHours: session.afterHours,
     durationSeconds: session.durationSeconds,
     nextStep: nextStepText(session, outcome, lang),
