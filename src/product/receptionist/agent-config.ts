@@ -110,6 +110,12 @@ export type AgentConfig = {
    * Same hours rule as `transferE164`. Null when none is configured.
    */
   backupTransferE164: string | null;
+  /** Every backup line in order, `backupTransferE164` first. */
+  backupTransferE164s: string[];
+  /** Warm (a summary, then the person accepts) unless the owner chose cold. */
+  transferMode: "warm" | "cold";
+  /** Seconds the person has to accept a warm transfer. Null = the agent's default. */
+  transferConfirmSeconds: number | null;
   /** Where emergencies go (works after hours). Null when none is configured. */
   emergencyTransferE164: string | null;
   /** Named departments the agent may offer. */
@@ -391,6 +397,11 @@ export function buildAgentConfig(
     general && config.backupTransferE164 && config.backupTransferE164 !== general
       ? config.backupTransferE164
       : null;
+  const backups = general
+    ? [...new Set([backup, ...(config.additionalTransferE164s ?? [])])].filter(
+        (n): n is string => Boolean(n) && n !== general,
+      )
+    : [];
   const departments = config.routing.map((r) => ({
     name: r.name,
     phoneE164: r.phoneE164,
@@ -453,6 +464,9 @@ export function buildAgentConfig(
     transferHours,
     transferE164: general,
     backupTransferE164: backup,
+    backupTransferE164s: backups,
+    transferMode: config.transferMode ?? "warm",
+    transferConfirmSeconds: config.transferConfirmSeconds ?? null,
     emergencyTransferE164: emergency,
     departments,
     voice,
