@@ -8,6 +8,7 @@
 !calendar_sounds.py
 !call_record.py
 !caller_policy.py
+!cold_transfer.py
 !delivery.py
 !language.py
 !language_listener.py
@@ -21,6 +22,7 @@
 !tool_results.py
 !tradecatch_api.py
 !transfer.py
+!transfer_request.py
 !tuning.py
 !urgency.py
 !vad_settings.py

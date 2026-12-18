@@ -55,7 +55,7 @@ from livekit.plugins import ai_coustics
 
 import phrases
 from address import PART_LABELS, caller_objected
-from call_record import CallRecord, FoundAppointment, is_e164
+from call_record import CallRecord, FoundAppointment, TransferAttempt, is_e164
 from calendar_sounds import CALENDAR_KINDS, CalendarSounds
 from urgency import EMERGENCY
 from caller_policy import CallerPolicy, parse_caller_policy, say_exactly_instruction
@@ -84,6 +84,7 @@ from routing import (
     call_id_from_room,
     caller_number,
     dialed_number,
+    own_transfer_leg,
     plan_transfer,
 )
 from tool_results import (
@@ -101,13 +102,15 @@ from transfer import (
     TransferFailure,
     TransferOutcome,
     TransferSettings,
+    clean_fact,
     failure_message,
     format_event,
     hold_line,
     transfer_event,
     transfer_settings,
-    with_business_ring_time,
+    with_business_settings,
 )
+from transfer_request import cancels_request, wants_person
 from vad_settings import describe as describe_vad, vad_load_options
 from tuning import (
     cascade_turn_handling,
@@ -128,6 +131,7 @@ from voice import (
     stt_language,
 )
 from address import keyterms
+from cold_transfer import DirectTransfer
 from warm_transfer import (
     ScreenedTransfer,
     bridge_without_screening,
@@ -154,7 +158,8 @@ Never say you will transfer the call: no transfer is available."""
 TRANSFER_POLICY = """# HUMAN TRANSFERS (these rules override anything above about transfers)
 * When the caller asks for a person (a human, the owner, a manager, a technician, someone from \
 the team, or a department), call transfer_to_human. Pass the department only if the caller named \
-one that is offered.
+one that is offered. Call it at once: do not first ask why, ask for details, or try to keep \
+the caller; the person is told what you already know.
 * For an emergency (gas smell, fire or smoke, carbon-monoxide alarm, flooding, sparking or \
 burning electrical, no heat in freezing weather, injury), call transfer_emergency.
 * If there is any danger to life (gas, fire, smoke, carbon monoxide, injury), first tell the \
@@ -168,6 +173,8 @@ announcement itself: after calling it, say nothing more unless it returns a fail
 never hang up on them. Say briefly that nobody could be reached, offer a callback, and make sure \
 you have their name, callback number and the reason (and the address for an emergency). The team \
 is notified automatically.
+* When the caller wants to be called back (after a failed transfer, or because they ask for it), \
+call request_callback with when it suits them. Never promise an exact time for the callback.
 * Keep speaking the caller's current language for every word, including after a failed transfer."""
 
 # Appended to every call's instructions: how to listen and take details. The tools
@@ -201,6 +208,14 @@ l'équipe vous confirme"), carry on, and never end the call because of it."""
 # A caller can ask again after a failed transfer, but not forever: each round holds
 # the caller for up to the whole transfer budget.
 MAX_TRANSFER_ROUNDS = 2
+# The caller asked for a person: how long the model has to call the transfer tool itself
+# before the agent does it, and how long after that it is tried once more.
+PERSON_REQUEST_GRACE_SECONDS = 1.5
+PERSON_REQUEST_ATTEMPTS = 2
+# The same sentence reaches the agent twice (final transcript, conversation item).
+PERSON_REQUEST_DEDUPE_SECONDS = 8.0
+# How long the report of a finished transferred conversation waits for the call's own.
+REPORT_WAIT_SECONDS = 8.0
 # How long the "please hold" line may take before ringing starts anyway.
 HOLD_LINE_TIMEOUT_SECONDS = 10.0
 # Every screening attempt uses the same side-room name and identity, and the previous
@@ -275,11 +290,17 @@ class ReceptionistAgent(Agent):
         self._call = call
         self._client = client
         self._sip_identity = sip_identity
-        self._transfer_settings = with_business_ring_time(
+        self._transfer_settings = with_business_settings(
             transfers or transfer_settings(os.environ), cfg
         )
         self._transfer_rounds = 0
-        self._active_transfer: ScreenedTransfer | None = None
+        self._active_transfer: ScreenedTransfer | DirectTransfer | None = None
+        # When the caller last asked for a person out loud and no transfer has started yet.
+        self._person_asked_at: float | None = None
+        self.person_request_grace = PERSON_REQUEST_GRACE_SECONDS
+        # When a person took the call, for the length of their conversation.
+        self._connected_at: float | None = None
+        self._report_sent = asyncio.Event()
         # True once a person has the call. The process then stays alive only to end
         # the call when either side leaves.
         self._keep_job_alive = False
@@ -863,6 +884,7 @@ class ReceptionistAgent(Agent):
             return
         self._pin_stt_early(text, getattr(ev, "language", None))
         self._honor_language_request(text)
+        self._honor_person_request(text)
 
     def _honor_language_request(self, text: str | None) -> None:
         """The caller asked out loud for the other language ("in English please",
@@ -872,6 +894,68 @@ class ReceptionistAgent(Agent):
         wanted = phrases.language_request(text)
         if wanted is not None:
             self._request_language(wanted, "transcript")
+
+    def _honor_person_request(self, text: str | None) -> None:
+        """The caller asked for a person ("je veux parler à quelqu'un", "transfer me"):
+        make sure a transfer starts now, whatever the model says instead."""
+        if cancels_request(text):
+            self._person_asked_at = None
+            return
+        if self._closing or self._transferring or self._keep_job_alive:
+            return
+        if not self._has_config or not self._sip_identity or not wants_person(text):
+            return
+        now = time.monotonic()
+        asked = self._person_asked_at
+        if asked is not None and now - asked < PERSON_REQUEST_DEDUPE_SECONDS:
+            return
+        settings = self._transfer_settings
+        if settings.mode == "off" or self._transfer_rounds >= MAX_TRANSFER_ROUNDS:
+            return  # nothing can ring: the model offers a callback by its own rules
+        plan = plan_transfer(
+            self._cfg,
+            "emergency" if self._call.emergency else "caller_request",
+            business_number=self._call.number,
+            caller=self._call.from_e164,
+        )
+        if not plan.targets:
+            return
+        self._person_asked_at = now
+        logger.info("caller asked for a person")
+        self._spawn(self._ensure_transfer(now))
+
+    async def _ensure_transfer(self, asked_at: float) -> None:
+        """The model gets a moment to call the tool itself; then it is made to.
+
+        LiveKit runs a screened transfer only inside a tool call, so code cannot start
+        one directly: it asks for a reply whose only allowed tool is the transfer.
+        """
+        tool = "transfer_emergency" if self._call.emergency else "transfer_to_human"
+        for _ in range(PERSON_REQUEST_ATTEMPTS):
+            await asyncio.sleep(self.person_request_grace)
+            while self._operation_pending():  # the model may be calling it right now
+                await asyncio.sleep(0.25)
+            if self._person_asked_at != asked_at or self._closing or self._transferring:
+                return
+            if not self._caller_present():
+                return
+            logger.warning("caller asked for a person and no transfer started; starting it")
+            with contextlib.suppress(Exception):
+                await self.session.interrupt()
+            if self._person_asked_at != asked_at:
+                return
+            self.session.generate_reply(
+                instructions=(
+                    f"The caller asked to speak with a person. Call {tool} now. Say nothing "
+                    "yourself: the tool makes the announcement."
+                ),
+                tool_choice={"type": "function", "function": {"name": tool}},
+            )
+            # A forced reply needs longer than the model's own first chance.
+            await asyncio.sleep(self.person_request_grace * 3)
+        if self._person_asked_at == asked_at and not self._transferring and not self._closing:
+            self._person_asked_at = None
+            self._log_transfer("transfer_failed", level=logging.ERROR, failure="not_started")
 
     def _request_language(self, wanted: str, source: str) -> None:
         if self._closing or self._transferring:
@@ -1144,6 +1228,7 @@ class ReceptionistAgent(Agent):
             self._caller_activity()
             self._silence.on_caller_turn(item.text_content)
             self._honor_language_request(item.text_content)
+            self._honor_person_request(item.text_content)
             if item.text_content and item.text_content.strip():
                 self._spawn(self._watch_reply(now))
         elif speaker == "agent" and phrases.is_check_in(item.text_content, self._cfg or None):
@@ -1288,9 +1373,13 @@ class ReceptionistAgent(Agent):
             # The caller left (or the model died) while a contractor's phone was ringing:
             # drop that second leg now, and report that no one was connected.
             pending.abort("caller_left")
-            self._call.transfer = _transfer_record(pending.target.name, False, "warm")
+            mechanism = pending.mechanism
+            self._call.transfer = _transfer_record(pending.target.name, False, mechanism)
             self._log_transfer(
-                "transfer_failed", failure="caller_left", mechanism="warm", target=pending.target.name
+                "transfer_failed",
+                failure="caller_left",
+                mechanism=mechanism,
+                target=pending.target.name,
             )
         if ev.reason == CloseReason.ERROR:
             logger.error("session closed with an error: %s", type(ev.error).__name__)
@@ -1359,7 +1448,8 @@ class ReceptionistAgent(Agent):
             return
         self._transferring = True
         target = plan.targets[0]
-        if settings.mode == "warm":
+        attempt = self._begin_attempt(target, "blind" if settings.mode == "blind" else "bridge")
+        if settings.mode in ("warm", "bridge"):
             outcome = await bridge_without_screening(
                 number=target.number, caller_id=self._caller_id(), settings=settings
             )
@@ -1367,6 +1457,7 @@ class ReceptionistAgent(Agent):
             outcome = await refer_transfer(
                 identity=self._sip_identity, number=target.number, settings=settings
             )
+        self._end_attempt(attempt, outcome)
         # Nobody screened this answer, so it is never a confirmed human answer.
         self._call.transfer = _transfer_record(target.name, outcome.connected, outcome.mechanism)
         if not outcome.connected:
@@ -1392,6 +1483,7 @@ class ReceptionistAgent(Agent):
             self._call.end_reason = "caller_hung_up"
         sent = await self._client.report(self._call.payload())
         if sent:
+            self._report_sent.set()
             logger.info("call reported (%s)", self._call.end_reason)
         else:
             logger.error("call report FAILED (%s)", self._call.end_reason)
@@ -2217,6 +2309,7 @@ class ReceptionistAgent(Agent):
         emergency = reason == "emergency"
         if emergency:
             self._call.emergency = True
+        self._person_asked_at = None  # whatever happens next, the request was taken up
         self._log_transfer(
             "transfer_requested",
             reason=reason,
@@ -2322,8 +2415,9 @@ class ReceptionistAgent(Agent):
                     "transfer_fallback_completed", result="connected", attempts=attempts
                 )
             if outcome.mechanism != "blind":
-                # LiveKit's task has already installed the "either side left" hook.
-                self._stay_until_call_ends(watch_room=False)
+                # After a screened transfer LiveKit's task has already installed the
+                # "either side left" hook; a line dialed into the room needs ours.
+                self._stay_until_call_ends(watch_room=outcome.mechanism == "bridge")
             self._leave_call()
             if confirmed:
                 return "The caller is now connected to a person. Say nothing more."
@@ -2380,7 +2474,9 @@ class ReceptionistAgent(Agent):
                         await asyncio.sleep(BETWEEN_ATTEMPTS_SECONDS)
                     target = candidate
                     attempts += 1
+                    record = self._begin_attempt(target, settings.mode, emergency)
                     outcome = await self._attempt(target, settings, language, emergency)
+                    self._end_attempt(record, outcome)
                     if outcome.connected:
                         break
                     self._log_attempt_failure(outcome, target, attempts)
@@ -2393,6 +2489,23 @@ class ReceptionistAgent(Agent):
             outcome = TransferOutcome(False, TransferFailure("provider_error"))
         return outcome, attempts, target
 
+    def _begin_attempt(
+        self, target: TransferTarget, mechanism: str, emergency: bool | None = None
+    ) -> TransferAttempt:
+        """One line starts ringing: kept for the call report, even if the call ends now."""
+        record = TransferAttempt(
+            target.name, mechanism, self._call.emergency if emergency is None else emergency
+        )
+        self._call.transfer_attempts.append(record)
+        return record
+
+    def _end_attempt(self, record: TransferAttempt, outcome: TransferOutcome) -> None:
+        if outcome.connected:
+            record.end("connected")
+            return
+        failure = outcome.failure or TransferFailure("provider_error")
+        record.end(failure.kind, failure.sip_status)
+
     def _log_attempt_failure(
         self, outcome: TransferOutcome, target: TransferTarget, attempt: int
     ) -> None:
@@ -2404,6 +2517,7 @@ class ReceptionistAgent(Agent):
             "mechanism": outcome.mechanism,
             "target": target.name,
             "attempt": attempt,
+            "seconds": self._call.transfer_attempts[-1].seconds,
         }
         self._log_transfer("transfer_failed", level=logging.WARNING, **fields)
         if failure.kind in ("no_answer", "timeout"):
@@ -2433,19 +2547,28 @@ class ReceptionistAgent(Agent):
         language: str,
         emergency: bool,
     ) -> TransferOutcome:
-        if settings.mode != "warm":
+        if settings.mode not in ("warm", "bridge"):
             return await refer_transfer(
                 identity=self._sip_identity or "", number=target.number, settings=settings
             )
-        task = ScreenedTransfer(
-            target=target,
-            settings=settings,
-            language_name=language,
-            emergency=emergency,
-            facts=self._call.report_slots(),
-            caller_id=self._caller_id(),
-            business_name=str(self._cfg.get("businessName") or ""),
-        )
+        task: ScreenedTransfer | DirectTransfer
+        if settings.mode == "bridge":
+            task = DirectTransfer(
+                target=target,
+                settings=settings,
+                caller_id=self._caller_id(),
+                session=self.session,
+            )
+        else:
+            task = ScreenedTransfer(
+                target=target,
+                settings=settings,
+                language_name=language,
+                emergency=emergency,
+                facts=self._call.report_slots(),
+                caller_id=self._caller_id(),
+                business_name=str(self._cfg.get("businessName") or ""),
+            )
         self._active_transfer = task
         try:
             await task
@@ -2455,7 +2578,7 @@ class ReceptionistAgent(Agent):
             task.abort("caller_left")
             raise
         except Exception:
-            logger.exception("screened transfer raised")
+            logger.exception("%s transfer raised", settings.mode)
             task.abort("provider_error")
         finally:
             self._active_transfer = None
@@ -2480,10 +2603,13 @@ class ReceptionistAgent(Agent):
         into the room does not.
         """
         self._keep_job_alive = True
+        self._connected_at = time.monotonic()
         self._stop_language_detection()
         ctx = self._ctx
         if ctx is None:
             return
+        with contextlib.suppress(Exception):
+            ctx.add_shutdown_callback(self._report_talk_time)
         if watch_room:
             with contextlib.suppress(Exception):
                 delete_room_when_a_party_leaves(ctx.room)
@@ -2491,6 +2617,82 @@ class ReceptionistAgent(Agent):
             asyncio.get_running_loop().call_later(
                 CONNECTED_JOB_MAX_SECONDS, ctx.shutdown, "connected call limit"
             )
+
+    async def _report_talk_time(self) -> None:
+        """The two people have hung up: log and send how long they talked. The call's own
+        report left when the receptionist did, so this one only adds to it."""
+        if self._connected_at is None:
+            return
+        talked = round(time.monotonic() - self._connected_at)
+        self._connected_at = None
+        transfer = self._call.transfer or {}
+        self._log_transfer(
+            "transfer_ended",
+            seconds=talked,
+            target=transfer.get("targetName"),
+            mechanism=transfer.get("mechanism"),
+        )
+        if self._client is None or not self._call.number:
+            return
+        try:
+            # Sent first, it would close the call record before its details arrive.
+            await asyncio.wait_for(self._report_sent.wait(), timeout=REPORT_WAIT_SECONDS)
+        except asyncio.TimeoutError:
+            return
+        body = self._body(
+            transfer={
+                "targetName": str(transfer.get("targetName") or "")[:80],
+                "completed": True,
+                "talkSeconds": talked,
+            }
+        )
+        if not await self._client.report(body):
+            logger.warning("the transferred conversation's length was not recorded")
+
+    @function_tool()
+    async def request_callback(
+        self,
+        context: RunContext,
+        preferred_time: str | None = None,
+        reason: str | None = None,
+    ) -> str:
+        """Note that the caller wants the team to call them back: after a transfer nobody
+        answered, or whenever they ask for it. It does not schedule a call, so never
+        promise an exact time.
+
+        Args:
+            preferred_time: When it suits the caller, in their words ("demain matin").
+            reason: What the callback is about, in one short sentence, if they said it.
+        """
+        kept = dict(self._call.callback or {})
+        for key, value in (("preferredTime", preferred_time), ("reason", reason)):
+            text = clean_fact(value, 200)
+            if text:
+                kept[key] = text
+        first = self._call.callback is None
+        self._call.callback = kept
+        if first:
+            self._log_transfer("callback_requested", emergency=self._call.emergency)
+        missing = []
+        if "callerName" not in self._call.slots:
+            missing.append("the caller's name")
+        if "callbackE164" not in self._call.slots:
+            missing.append(
+                "the number to call back (ask if the number they are calling from is right, then "
+                "save callback_same_as_caller_id=true)"
+                if is_e164(self._call.from_e164)
+                else "the number to call back"
+            )
+        if missing:
+            return (
+                "The callback request is noted. Still missing: "
+                + " and ".join(missing)
+                + ". Ask for it, one question at a time, and save it with record_details."
+            )
+        return (
+            "The callback request is noted and the team will see it. Tell the caller briefly "
+            "that the team will call them back; do not promise an exact time."
+        )
 
     @function_tool()
     async def end_call(self, context: RunContext) -> str:
@@ -2825,6 +3027,12 @@ async def entrypoint(ctx: JobContext) -> None:
     number = dialed_number(participant.attributes)
     client = TradeCatchClient.from_env()
     caller = caller_number(participant.attributes)
+    if own_transfer_leg(caller, number, transfer_settings(os.environ).caller_id):
+        # An employee's phone forwarded our own transfer back here. Hanging up lets the
+        # transfer move on to the next line instead of the agent talking to itself.
+        logger.error("a transfer was forwarded back to this line; ending the loop")
+        await _end_room()
+        return
     cfg = (
         # "anonymous" tells TradeCatch the caller ID was withheld, so the owner's
         # withheld-number policy applies; a real number is matched server-side.

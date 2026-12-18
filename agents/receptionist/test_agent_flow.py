@@ -1719,6 +1719,7 @@ class FakeScreened:
     `script` has one entry per attempt: "connected", or the kind of failure.
     """
 
+    mechanism = "warm"
     script: list[str] = []
     made: list["FakeScreened"] = []
     hang = False
