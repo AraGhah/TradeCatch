@@ -18,6 +18,11 @@ Mechanisms, chosen by `AGENT_TRANSFER_MODE`:
          answer and there is no screening.
   auto   (default) warm when an outbound trunk is configured, otherwise blind.
   off    No transfers; the agent takes a message instead.
+
+The business chooses warm or cold in its dashboard (`transferMode`, warm by default).
+Cold rings the person straight into the caller's room through the same outbound trunk
+("bridge"): hold music while it rings, no summary and no screening, so a voicemail that
+picks up counts as an answer. Without a trunk both are a SIP REFER ("blind").
 """
 
 from __future__ import annotations
@@ -31,6 +36,9 @@ MODES = ("auto", "warm", "blind", "off")
 DEFAULT_RING_SECONDS = 25.0
 DEFAULT_CONSULT_SECONDS = 45.0
 DEFAULT_BUDGET_SECONDS = 100.0
+MAX_BUDGET_SECONDS = 240.0
+# Room for the announcement, the screening and the pause between two attempts.
+BACKUP_LINE_MARGIN_SECONDS = 20.0
 
 _TRUNK_ID = re.compile(r"^[A-Za-z0-9_\-]{3,64}$")
 _E164 = re.compile(r"^\+[1-9]\d{6,14}$")
@@ -46,7 +54,7 @@ def _bounded(env: Mapping[str, str], name: str, default: float, low: float, high
 
 @dataclass(frozen=True)
 class TransferSettings:
-    mode: str  # resolved: "warm", "blind" or "off"
+    mode: str  # resolved: "warm", "bridge" (cold, through the trunk), "blind" or "off"
     trunk_id: str | None = None
     caller_id: str | None = None
     ring_seconds: float = DEFAULT_RING_SECONDS
@@ -100,6 +108,30 @@ def with_business_ring_time(
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
         return settings
     return replace(settings, ring_seconds=float(min(60, max(10, raw))))
+
+
+def with_business_settings(
+    settings: TransferSettings, cfg: Mapping[str, Any] | None
+) -> TransferSettings:
+    """The operator's settings narrowed by what this business chose in its dashboard:
+    warm or cold, how long to ring, and how long the person has to accept.
+
+    A business can never switch on what the operator switched off, and an unknown value
+    from a newer or older backend keeps the default (warm).
+    """
+    operator_ring = settings.ring_seconds
+    settings = with_business_ring_time(settings, cfg)
+    values = cfg or {}
+    confirm = values.get("transferConfirmSeconds")
+    if isinstance(confirm, (int, float)) and not isinstance(confirm, bool):
+        settings = replace(settings, consult_seconds=float(min(120, max(15, confirm))))
+    if values.get("transferMode") == "cold" and settings.mode == "warm":
+        settings = replace(settings, mode="bridge")
+    # A business that rings longer than the default must still reach one backup line.
+    needed = 2 * settings.ring_seconds + BACKUP_LINE_MARGIN_SECONDS
+    if settings.ring_seconds > operator_ring and needed > settings.budget_seconds:
+        settings = replace(settings, budget_seconds=min(MAX_BUDGET_SECONDS, needed))
+    return settings
 
 
 # -- failures ------------------------------------------------------------
@@ -199,7 +231,11 @@ _FACT_LABELS = (
     ("callerName", "Caller"),
     ("serviceAddress", "Address"),
     ("city", "City"),
+    ("service", "Service"),
+    ("project", "Project"),
     ("issue", "Reason for the call"),
+    ("preferredTime", "Preferred time"),
+    ("message", "Message"),
 )
 
 
@@ -318,8 +354,9 @@ def failure_message(
         )
     else:
         parts.append(
-            "Offer to take their details so the team can call them back, and make sure you have "
-            "their name, callback number and the reason for the call."
+            "Offer to have the team call them back: make sure you have their name, callback number "
+            "and the reason for the call (record_details), then call request_callback with the time "
+            "that suits them."
         )
     if can_retry:
         parts.append("Only try the transfer again if the caller asks you to.")
@@ -337,6 +374,9 @@ TRANSFER_EVENTS = (
     "transfer_timeout",
     "transfer_fallback_started",
     "transfer_fallback_completed",
+    # The connected conversation is over: how long the two people talked.
+    "transfer_ended",
+    "callback_requested",
 )
 
 # Only these fields may appear in a transfer log line. None of them can hold a
@@ -356,6 +396,7 @@ _EVENT_FIELDS = {
     "next": str,
     "result": str,
     "rejected": str,
+    "seconds": int,
 }
 
 _LONG_DIGITS = re.compile(r"\d{5,}")

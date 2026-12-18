@@ -119,6 +119,32 @@ class TransferPlan:
     rejected: tuple[str, ...] = ()
 
 
+MAX_BACKUP_LINES = 3
+
+
+def backup_lines(cfg: Mapping[str, Any]) -> list[str]:
+    """The owner's backup numbers, in order. An older backend sends only the first."""
+    extra = cfg.get("backupTransferE164s")
+    listed = [str(n) for n in extra if n] if isinstance(extra, (list, tuple)) else []
+    first = cfg.get("backupTransferE164")
+    return list(dict.fromkeys([*([str(first)] if first else []), *listed]))[:MAX_BACKUP_LINES]
+
+
+def own_transfer_leg(
+    caller: str | None, dialed: str | None, caller_id: str | None = None
+) -> bool:
+    """This "incoming call" is our own transfer coming back.
+
+    A transfer leg shows the business's number (or the configured caller ID). When the
+    employee's phone forwards unanswered calls to the business, that leg lands on this
+    agent with one of those numbers as its caller. Answering it would have the
+    receptionist ask itself to take the caller, round and round.
+    """
+    if not caller:
+        return False
+    return caller in {n.strip() for n in (dialed, caller_id) if n}
+
+
 def _general_line_allowed(cfg: Mapping[str, Any]) -> bool:
     """The owner's rule for ringing the general line outside business hours."""
     return not cfg.get("afterHours") or cfg.get("transferHours") == "always"
@@ -137,7 +163,7 @@ def plan_transfer(
     The first line is what `pick_transfer` chooses. Further lines come only from
     numbers the owner already configured, each when it is a different number:
     the general line, then the backup line (the owner's secondary transfer
-    number), each only when the owner's hours rule lets it ring. An emergency is
+    number, then any further ones), each only when the owner's hours rule lets it ring. An emergency is
     the emergency line first, then (during hours, or with transferHours=always)
     the general and backup lines; after that the agent takes an urgent callback
     and TradeCatch alerts the owner. Nothing the caller or the model says can add
@@ -153,7 +179,7 @@ def plan_transfer(
         if d.get("phoneE164")
     }
     general = cfg.get("transferE164")
-    backup = cfg.get("backupTransferE164")
+    backups = backup_lines(cfg)
     emergency_line = cfg.get("emergencyTransferE164")
     emergency = reason == "emergency"
 
@@ -164,11 +190,14 @@ def plan_transfer(
             return departments[number]
         if number == general:
             return "General line"
-        return "Backup line" if number == backup else "Transfer line"
+        if number in backups:
+            place = backups.index(number)
+            return "Backup line" if place == 0 else f"Backup line {place + 1}"
+        return "Transfer line"
 
     candidates = [str(decision.number)]
     if _general_line_allowed(cfg):
-        for extra in (general, backup):
+        for extra in (general, *backups):
             if extra and str(extra) not in candidates:
                 candidates.append(str(extra))
 

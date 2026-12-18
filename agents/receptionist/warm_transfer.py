@@ -47,10 +47,14 @@ logger = logging.getLogger("tradecatch-transfer")
 SETUP_GRACE_SECONDS = 12.0
 # Extra time the local client waits for LiveKit's own ringing timeout to be reported.
 REPORT_GRACE_SECONDS = 8.0
+# The person's identity when they are dialed straight into the caller's room.
+BRIDGE_IDENTITY = "transfer-target"
 
 
 class ScreenedTransfer(WarmTransferTask):
     """Ring `target`, confirm a person will take the call, then merge. Never hangs."""
+
+    mechanism = "warm"
 
     def __init__(
         self,
@@ -302,22 +306,22 @@ async def refer_transfer(
 
 
 async def bridge_without_screening(
-    *, number: str, caller_id: str | None, settings: TransferSettings
+    *, number: str, caller_id: str | None, settings: TransferSettings, dialtone: bool = True
 ) -> TransferOutcome:
-    """Dial the contractor straight into the caller's room (used when the model has died).
+    """Dial the contractor straight into the caller's room: a cold transfer
+    (cold_transfer.py), or the rescue of a call whose model has died.
 
-    With no model there is nobody to screen the answer, so a voicemail greeting would
-    look like a success. That is still better than dead air for a caller whose agent
-    just failed, and it is only used on that path.
+    Nobody screens the answer, so a voicemail greeting looks like a success. For a dead
+    model that is still better than dead air; for a cold transfer the business chose it.
     """
     job = get_job_context()
     request = api.CreateSIPParticipantRequest(
         sip_trunk_id=settings.trunk_id,
         sip_call_to=number,
         room_name=job.room.name,
-        participant_identity="transfer-target",
+        participant_identity=BRIDGE_IDENTITY,
         wait_until_answered=True,
-        play_dialtone=True,
+        play_dialtone=dialtone,
         sip_number=caller_id or None,
     )
     _ringing(request, settings.ring_seconds)
