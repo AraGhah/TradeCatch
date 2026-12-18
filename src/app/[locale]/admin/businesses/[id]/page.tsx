@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { loadPlatformSnapshot } from "@/product/admin/platform-snapshot";
 import { ReceptionistSettingsForm } from "@/components/app/ReceptionistSettingsForm";
 import { getMissedCallReadStore } from "@/product/missed-call/runtime";
+import { voiceCapabilitiesForPlan } from "@/product/receptionist/plan-limits";
 import { defaultProfileSettings } from "@/product/receptionist/profile";
 import { getReceptionistRuntime } from "@/product/receptionist/runtime";
 import { loadPrivacySettings } from "@/product/privacy/runtime";
@@ -87,6 +88,7 @@ export default async function AdminBusinessPage({
             readOnly={false}
             initial={profile?.settings ?? defaultProfileSettings()}
             defaultHours={client.businessHours}
+            voiceCapabilities={voiceCapabilitiesForPlan(org.plan)}
           />
         ) : (
           <p className="rounded-md border border-navy/15 bg-white px-4 py-3 text-sm text-navy/80">
