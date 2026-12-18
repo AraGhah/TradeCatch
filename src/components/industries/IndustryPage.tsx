@@ -3,6 +3,7 @@ import styles from "./industries.module.css";
 import { Container } from "@/components/Container";
 import { CTAButton } from "@/components/CTAButton";
 import { FaqAccordion } from "@/components/FaqAccordion";
+import { launchFlagEnabled } from "@/lib/launch-flags";
 import { Link } from "@/i18n/navigation";
 import { FeatureTabs } from "@/components/industries/FeatureTabs";
 import { BenefitIcon } from "@/components/industries/BenefitIcon";
@@ -451,6 +452,7 @@ function Trades({ entry, locale, t }: { entry: IndustryEntry & { page: IndustryP
 }
 
 function Answers({ entry, locale, t }: { entry: IndustryEntry & { page: IndustryPageContent }; locale: IndustryLocale; t: Labels }) {
+  const transferOn = launchFlagEnabled("callTransfer");
   return (
     <section className="bg-paper py-[clamp(56px,8vw,112px)]" aria-labelledby="industry-faq">
       <Container className="grid gap-x-[clamp(32px,6vw,96px)] gap-y-8 lg:grid-cols-[minmax(0,0.36fr)_minmax(0,0.64fr)]">
@@ -464,7 +466,12 @@ function Answers({ entry, locale, t }: { entry: IndustryEntry & { page: Industry
           </CTAButton>
         </div>
         <div className="min-w-0 border-y border-[rgb(var(--ink-rgb)/0.14)]">
-          <FaqAccordion items={entry.page.faqs.map((faq) => ({ q: faq.q[locale], a: faq.a[locale] }))} />
+          <FaqAccordion
+            items={entry.page.faqs.map((faq) => ({
+              q: faq.q[locale],
+              a: (transferOn && faq.aWhenTransfer ? faq.aWhenTransfer : faq.a)[locale],
+            }))}
+          />
         </div>
       </Container>
     </section>
