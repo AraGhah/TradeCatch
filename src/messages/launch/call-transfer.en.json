@@ -1,0 +1,18 @@
+{
+  "home.faqTeaser.items.2.a": "On Professional, when a caller asks for a person or describes an emergency, the receptionist can put the call through to the numbers you chose, and takes the caller back if nobody answers. For an urgent request it records the details and flags it so you see it first. It never diagnoses a problem or gives safety instructions, and in an emergency the caller should always contact emergency services.",
+  "faq.items.2.a": "For an urgent request, the receptionist tells the caller to dial 9-1-1 if anyone is in danger, records the details and flags the call so you see it first. On Professional it can also put the call through to your emergency line, and takes the caller back if nobody answers. It never diagnoses a problem or gives safety instructions you have not signed off on.",
+  "legal.termsOfService.sections.0.body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers calls in French and English, captures customer requests, and follows up by text. Professional includes everything in Essential and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service.",
+  "legal.termsOfService.sections.3.body": "The system flags urgent calls using rules the client approves in advance and tells callers to contact emergency services when anyone may be in danger. It transfers calls only to phone numbers the client configures, a transfer may go unanswered, and it does not itself assess or respond to emergencies. Handling of urgent or safety-related situations remains the responsibility of the contractor and their qualified personnel at all times, and clients must maintain their own emergency-response process independent of this system.",
+  "legal.emergencyServiceDisclaimer.sections.3.body": "Messages, urgent-call flags and call transfers follow the templates, rules and phone numbers you signed off on. Change those rules with us in writing before they go live.",
+  "onePager.doesNot": [
+    "Diagnose plumbing, electrical, HVAC or safety problems",
+    "Give emergency instructions you did not approve",
+    "Guarantee revenue or that every caller will respond",
+    "Replace licensed technicians",
+    "Send bulk or marketing texts",
+    "Offer public sign-up: TradeCatch creates your account for you"
+  ],
+  "aiReceptionist.demo.afterHoursNote": "Outside business hours the receptionist takes a message for a callback. A gas smell or fire is flagged as urgent and the caller is told to dial 9-1-1. Calls are transferred only to the numbers and at the hours you choose.",
+  "aiReceptionist.flow.branches.2.body": "It tells the caller to dial 9-1-1 if anyone is in danger, flags the call as urgent and alerts you first. On Professional it can also put the call through to your emergency line.",
+  "aiReceptionist.emergency.note": "TradeCatch is not an emergency dispatch service. It transfers calls only to the numbers you choose, and safety decisions and licensed work stay with your team and the emergency services."
+}

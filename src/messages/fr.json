@@ -3666,10 +3666,34 @@
       "promptSafety": "Les limites de sécurité sont appliquées par le système téléphonique quoi qu'il y ait d'écrit ici : urgences, aucun prix ni horaire inventé, aucune confirmation de rendez-vous avant qu'une plage soit réellement réservée. Ces instructions s'appliquent lorsque la réceptionniste utilise un modèle d'IA; sans modèle, elle suit son script intégré.",
       "faqQuestion": "Question",
       "transferTitle": "Transferts et escalade humaine",
-      "transferIntro": "Numéros autorisés et comportement si personne ne répond.",
+      "transferIntro": "Quand un appelant demande une personne, en français ou en anglais, la réceptionniste fait sonner ces numéros et aucun autre. L’appelant entend une musique d’attente pendant ce temps.",
+      "transfer": {
+        "modeTitle": "Façon de passer l’appel",
+        "mode": {
+          "warm": "Avec présentation (recommandé)",
+          "cold": "Directement"
+        },
+        "modeHelp": {
+          "warm": "Votre employé entend qui appelle et pourquoi, puis accepte en disant oui ou en appuyant sur le 1. S’il refuse ou si une messagerie vocale répond, la réceptionniste reprend l’appelant.",
+          "cold": "Le téléphone de votre employé sonne et l’appelant est en ligne dès que quelqu’un décroche. Il n’y a pas de résumé, et une messagerie vocale qui répond compte comme une réponse."
+        },
+        "backupsTitle": "Numéros de relève",
+        "backupsHelp": "Ils sonnent dans cet ordre quand le premier numéro ne prend pas l’appel. Une longue sonnerie peut ne pas laisser assez de temps pour les derniers.",
+        "backupNumber": "Numéro de relève {n}",
+        "removeBackup": "Retirer le numéro de relève {n}",
+        "addBackup": "Ajouter un numéro de relève",
+        "hoursTitle": "Quand les transferts peuvent sonner",
+        "hours": {
+          "always": "En tout temps",
+          "business_hours": "Pendant les heures d’ouverture seulement"
+        },
+        "confirmSeconds": "Temps pour accepter après avoir décroché (secondes)",
+        "loopHelp": "N’utilisez pas un téléphone qui renvoie ses appels vers votre numéro TradeCatch. L’appel reviendrait à la réceptionniste.",
+        "departmentsIntro": "Quand un appelant en demande un, son numéro sonne en premier."
+      },
       "primaryTransfer": "Numéro de transfert principal",
       "secondaryTransfer": "Numéro de transfert secondaire",
-      "transferTimeout": "Délai de transfert (secondes)",
+      "transferTimeout": "Durée de sonnerie par numéro (secondes)",
       "failedTransfer": "Si le transfert échoue",
       "appointmentTitle": "Gestion des rendez-vous",
       "appointmentIntro": "Si la réceptionniste réserve pendant l’appel. Elle propose seulement les plages libres de votre calendrier.",
@@ -3762,7 +3786,30 @@
         "outcome": "Résultat",
         "urgency": "Urgence",
         "transfer": "Transfert",
-        "yes": "Oui"
+        "yes": "Oui",
+        "callback": "Rappel demandé",
+        "transfers": "Tentatives de transfert",
+        "transferWait": "{time} pour joindre",
+        "transferTalk": "{time} de conversation",
+        "transferLine": {
+          "general": "Numéro principal",
+          "backup": "Numéro de relève {n}",
+          "emergency": "Ligne d’urgence",
+          "other": "Numéro de transfert"
+        },
+        "transferResult": {
+          "accepted": "quelqu’un a pris l’appel",
+          "connected": "la ligne a décroché",
+          "no_answer": "aucune réponse",
+          "busy": "ligne occupée",
+          "declined": "refusé",
+          "voicemail": "messagerie vocale",
+          "hung_up": "a raccroché avant d’accepter",
+          "no_confirmation": "personne n’a accepté",
+          "invalid_number": "le numéro ne fonctionne pas",
+          "caller_left": "l’appelant a raccroché avant",
+          "failed": "impossible de joindre ce numéro"
+        }
       },
       "plusOnlyTransfer": "Les appels ne sont pas transférés. La réceptionniste note les détails et les transmet à votre équipe.",
       "plusOnlyBooking": "La prise de rendez-vous pendant l’appel est incluse avec Professional. Avec Essential, la réceptionniste note les moments souhaités et votre équipe les confirme.",
