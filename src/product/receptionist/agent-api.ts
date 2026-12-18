@@ -158,6 +158,11 @@ export const reportSchema = agentBaseSchema.extend({
             outcome: z.string().regex(/^[a-z_]{2,40}$/),
             sipStatus: z.number().int().min(100).max(699).optional(),
             seconds: z.number().min(0).max(3600).optional(),
+            /** The business's own line that was rung (E.164), never a caller's. */
+            phone: z
+              .string()
+              .regex(/^\+[1-9]\d{7,14}$/)
+              .optional(),
           }),
         )
         .max(12)

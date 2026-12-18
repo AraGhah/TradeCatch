@@ -140,6 +140,10 @@ class TransferAttempt:
     outcome: str | None = None
     sip_status: int | None = None
     seconds: int | None = None
+    # The business's own line that was rung (E.164). The server leaves the owner's call
+    # alert off this number when the person there accepted the call: they just spoke
+    # with the caller. Never a caller's number.
+    phone: str = field(default="", repr=False)
     _started: float = field(default_factory=time.monotonic, repr=False)
 
     def end(self, outcome: str, sip_status: int | None = None) -> None:
@@ -165,6 +169,8 @@ class TransferAttempt:
         }
         if self.sip_status:
             body["sipStatus"] = self.sip_status
+        if is_e164(self.phone):
+            body["phone"] = self.phone
         return body
 
 

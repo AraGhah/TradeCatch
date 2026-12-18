@@ -138,7 +138,8 @@ class BuildSessionTest(unittest.IsolatedAsyncioTestCase):
         eleven = session.tts._tts_instances[0]
         self.assertIsInstance(eleven, elevenlabs.TTS)
         self.assertEqual(eleven._opts.voice_id, "j9RedbMRSNQ74PyikQwD")
-        self.assertEqual(eleven._opts.model, "eleven_flash_v2_5")
+        # The standard voice's default: one continuous delivery, no gap at each sentence.
+        self.assertEqual(eleven._opts.model, "eleven_v4_turbo")
         self.assertEqual(eleven._opts.voice_settings.speed, 1.05)
         self.assertEqual(eleven._opts.voice_settings.style, 0.0)
         self.assertIn("voice for this call: ElevenLabs standard voice j9RedbMRSNQ74PyikQwD", logs.output[-1])

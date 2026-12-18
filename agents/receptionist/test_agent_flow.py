@@ -1726,9 +1726,10 @@ class FakeScreened:
 
     def __init__(
         self, *, target, settings, language_name, emergency, facts, caller_id, business_name="",
-        consult=None,
+        consult=None, lines=None,
     ):
         self.consult = consult
+        self.lines = lines
         self.target = target
         self.business_name = business_name
         self.settings = settings

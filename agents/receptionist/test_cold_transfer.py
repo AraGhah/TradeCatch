@@ -103,6 +103,11 @@ class ColdTransferTests(ColdCase):
         self.assertEqual(
             [a["targetName"] for a in attempts], ["General line", "Backup line", "Backup line 2"]
         )
+        # The line rung goes with each attempt: the server keeps the owner's call alert
+        # off the phone whose person took the call.
+        self.assertEqual(
+            [a["phone"] for a in attempts], ["+14389957350", "+14385550003", "+14385550004"]
+        )
 
     async def test_a_caller_who_hangs_up_stops_the_ringing_phone(self):
         ringing = asyncio.Event()
@@ -204,8 +209,49 @@ class PersonRequestTests(FlowCase):
     async def test_the_caller_hears_the_hold_line_only_once_the_dial_starts(self):
         FakeScreened.script = ["connected"]
         await self.ask()
-        self.assertIn("transférer", self.session.replies[0])  # the fixed announcement
+        self.assertIn("je vous transfère maintenant", self.session.replies[0])  # the fixed announcement
         self.assertEqual(len(FakeScreened.made), 1)
+
+    async def test_with_a_separate_voice_the_sentence_is_spoken_directly_not_by_the_model(self):
+        # 13:57 and 13:59: asked of the model, the announcement was never heard.
+        said = []
+
+        def say(text, allow_interruptions=True, **_):
+            said.append((text, allow_interruptions, len(FakeScreened.made)))
+            return self.session.handle_factory()
+
+        self.session.tts = object()
+        self.session.say = say
+        FakeScreened.script = ["connected"]
+        await self.ask()
+        self.assertEqual(
+            said, [("Bien sûr, je vous transfère maintenant. Donnez-moi une petite seconde.", False, 0)]
+        )
+        self.assertEqual(self.session.replies, [])  # no model turn for it
+        self.assertEqual(len(FakeScreened.made), 1)
+
+    async def test_a_yes_to_the_receptionists_offer_starts_the_transfer_at_once(self):
+        FakeScreened.script = ["connected"]
+        self.agent._on_item(SimpleNamespace(item=SimpleNamespace(
+            type="message", role="assistant",
+            text_content="Voulez-vous que je vous transfère à quelqu'un de l'équipe ?",
+        )))
+        await self.ask("Oui, s'il vous plaît.")
+        self.assertEqual(len(FakeScreened.made), 1)
+
+    async def test_a_plain_yes_without_an_offer_transfers_nobody(self):
+        FakeScreened.script = ["connected"]
+        await self.ask("Oui, s'il vous plaît.")
+        self.assertEqual(FakeScreened.made, [])
+
+    async def test_the_model_stays_quiet_while_the_transfer_starts(self):
+        from livekit.agents.llm import StopResponse
+
+        self.agent._transferring = True
+        with self.assertRaises(StopResponse):
+            await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="allô ?"))
+        self.agent._transferring = False
+        await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="allô ?"))
 
     async def test_a_failed_transfer_is_told_to_the_caller_not_hidden(self):
         FakeScreened.script = ["no_answer"]

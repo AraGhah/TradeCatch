@@ -125,6 +125,35 @@ def wants_person(text: str | None) -> bool:
     return False
 
 
+# The receptionist offering to put the caller through ("Voulez-vous que je vous transfère
+# à quelqu'un de l'équipe ?"): the caller's "oui" then asks for the transfer.
+_OFFER = re.compile(
+    r"\b(?:transfer\w*|connect (?:you|vous)|put you through|"
+    r"vous (?:transferer|transfere|passer|mettre en (?:contact|relation|communication|ligne)|"
+    r"connecter)|(?:parler|jaser) (?:a|avec) (?:quelqu un|un membre|une personne|l equipe|"
+    r"un humain|un technicien|un conseiller|someone)|speak (?:to|with) (?:someone|a person|"
+    r"a member|the team|a technician))\b"
+)
+_ACCEPT = re.compile(
+    r"^(?:(?:oui|ouais|ouin|yes|yeah|yep|ok|okay|d accord|parfait|bien sur|certainement|"
+    r"absolument|volontiers|sure|please|svp|s il vous plait|s il te plait|merci|thanks|"
+    r"thank you|go ahead|vas y|allez y|correct|c est correct|avec plaisir|je veux bien|"
+    r"ca serait bien|ce serait bien|that would be great|let s do that|oui merci) ?)+$"
+)
+
+
+def offers_transfer(agent_text: str | None) -> bool:
+    """The receptionist asked whether the caller wants to be put through to a person."""
+    raw = (agent_text or "").strip()
+    return "?" in raw and bool(_OFFER.search(_words(raw)))
+
+
+def accepts_offer(text: str | None) -> bool:
+    """A short yes to that offer ("Oui, s'il vous plaît", "Yes please")."""
+    words = _words(text)
+    return bool(words) and len(words.split()) <= 8 and bool(_ACCEPT.match(words))
+
+
 def cancels_request(text: str | None) -> bool:
     """The caller changed their mind about being transferred ("laissez faire")."""
     return bool(_CANCEL.search(_words(text)))

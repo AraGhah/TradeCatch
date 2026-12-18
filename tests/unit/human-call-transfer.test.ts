@@ -179,17 +179,32 @@ describe("the settings form", () => {
 describe("what the agent reports", () => {
   const base = { callId: "call-transfer1", fromE164: "+15145559876", language: "fr" as const };
 
-  function setup() {
-    const config = configFor({ primaryTransferE164: MAIN });
+  function setup(alertPhones: string[] = []) {
+    const base = configFor({ primaryTransferE164: MAIN });
+    const config = alertPhones.length
+      ? {
+          ...base,
+          mutedNotificationChannels: [],
+          notifications: [
+            ...alertPhones.map((toE164) => ({ type: "sms" as const, toE164 })),
+            { type: "email" as const, to: "owner@example.com" },
+          ],
+        }
+      : base;
     const store = createMemoryReceptionistStore();
     const clock = { now: () => OPEN };
+    const sms = createMemorySmsPort();
+    const emails: string[] = [];
     const engine = createReceptionistEngine({
       store,
       configs: () => [config],
       brain: createRuleBrain(),
       notifier: createReceptionistNotifier({
-        sms: createMemorySmsPort(),
-        sendEmail: async () => ({ sent: true }),
+        sms,
+        sendEmail: async (input) => {
+          emails.push(input.toEmail);
+          return { sent: true };
+        },
       }),
       clock,
     });
@@ -200,7 +215,7 @@ describe("what the agent reports", () => {
       notifyTransferFailed: async (_client, id) => void alerts.push(id),
       clock,
     });
-    return { config, service, alerts };
+    return { config, service, alerts, sms, emails };
   }
 
   const attempt = (outcome: string, extra = {}) => ({
@@ -285,6 +300,55 @@ describe("what the agent reports", () => {
     });
     const email = ownerCallEmail(config, call, call.summary!, "owner@example.com");
     assert.match(JSON.stringify(email.sections), /demain matin \(soumission\)/);
+  });
+
+  it("does not text the call alert to the phone that just took the call", async () => {
+    // 2026-12-18: the owner's alert phone was also the transfer line, and each
+    // transferred call ended with a "new call, call back" text to that phone.
+    const { service, config, sms, emails } = setup([MAIN, B3]);
+    const call = await service.report(config, {
+      ...base,
+      transfer: {
+        targetName: "General line",
+        completed: true,
+        answerConfirmed: true,
+        mechanism: "warm",
+        attempts: [attempt("connected", { phone: MAIN })],
+      },
+      durationSeconds: 60,
+      endReason: "completed",
+    });
+    assert.equal(call?.transfers[0].phoneE164, MAIN);
+    assert.deepEqual(sms.sent.map((m) => m.toE164), [B3]);
+    assert.match(sms.sent[0].body, /équipe/i);
+    assert.deepEqual(emails, ["owner@example.com"]);
+    assert.ok(!call?.notifications.some((d) => d.to === "•••7350"));
+  });
+
+  it("still texts the line that was rung when nobody there accepted", async () => {
+    const { service, config, sms } = setup([MAIN]);
+    await service.report(config, {
+      ...base,
+      transfer: {
+        targetName: "General line",
+        completed: false,
+        attempts: [attempt("declined", { phone: MAIN })],
+      },
+      endReason: "completed",
+    });
+    assert.deepEqual(sms.sent.map((m) => m.toE164), [MAIN]);
+  });
+
+  it("accepts the rung line in a report only as a phone number", () => {
+    const body = {
+      number: OWN,
+      callId: base.callId,
+      language: "fr",
+      transfer: { targetName: "x", completed: true, attempts: [attempt("connected", { phone: MAIN })] },
+    };
+    assert.equal(reportSchema.safeParse(body).success, true);
+    body.transfer.attempts = [attempt("connected", { phone: "call me maybe" })];
+    assert.equal(reportSchema.safeParse(body).success, false);
   });
 
   it("still reads an older agent, which sends only the result", async () => {

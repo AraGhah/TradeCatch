@@ -26,12 +26,15 @@ import time
 from typing import Any
 
 from livekit import api, rtc
-from livekit.agents import AgentSession, get_job_context
+from livekit.agents import Agent, AgentSession, StopResponse, get_job_context
 from livekit.agents.beta.workflows import WarmTransferResult, WarmTransferTask
 from livekit.agents.llm import ToolError, ToolFlag, function_tool
+from livekit.agents.utils import is_given
+from livekit.agents.voice import room_io
 
 from routing import TransferTarget
 from transfer import (
+    ScreeningLines,
     TransferFailure,
     TransferOutcome,
     TransferSettings,
@@ -39,6 +42,8 @@ from transfer import (
     sip_failure_hint,
     classify_tool_error,
     consult_instructions,
+    is_recording,
+    log_safe,
     recipient_answer,
 )
 
@@ -51,13 +56,19 @@ REPORT_GRACE_SECONDS = 8.0
 # The person's identity when they are dialed straight into the caller's room.
 BRIDGE_IDENTITY = "transfer-target"
 # A spoken yes connects only if the person started saying it this long after the
-# assistant began its introduction, so "Oui, allô ?" (how many people answer the phone)
-# never puts a caller through before the person knows who is waiting.
-INTRO_HEARD_SECONDS = 1.5
-ASK_AGAIN = (
-    "Do not hang up: you did not hear a clear no. Ask once more, in one short sentence, "
-    "whether they can take the call now, and tell them to say yes or press 1."
+# introduction began, so "Oui ?" said while picking up never puts a caller through
+# before the person has heard that a caller is waiting.
+INTRO_HEARD_SECONDS = 2.0
+INTRO_HEARD_SHARE = 0.55
+# How fast the voice reads the fixed introduction, to know when its question starts.
+SPOKEN_CHARS_PER_SECOND = 15.0
+# Nothing heard this long after the introduction ended: ask once more.
+SILENCE_ASK_AGAIN_SECONDS = 6.0
+# The model's tool result when it tries to give up before the person has answered.
+WAIT_FOR_ANSWER = (
+    "Do not hang up: the person has not answered yet. Say nothing and wait for their answer."
 )
+ASKED_AGAIN = "The question was just asked again. Say nothing and wait for their answer."
 
 
 class ScreenedTransfer(WarmTransferTask):
@@ -76,6 +87,7 @@ class ScreenedTransfer(WarmTransferTask):
         caller_id: str | None,
         business_name: str = "",
         consult: dict[str, Any] | None = None,
+        lines: ScreeningLines | None = None,
     ) -> None:
         super().__init__(
             sip_call_to=target.number,
@@ -103,13 +115,18 @@ class ScreenedTransfer(WarmTransferTask):
         self._caller_session: AgentSession | None = None
         self._finished = asyncio.Event()
         self._ready = asyncio.Event()
+        self._lines = lines
         # What the screening conversation has heard, from its own events.
-        self._intro_at: float | None = None  # the assistant first started speaking
+        self._intro_at: float | None = None  # the introduction started playing
+        self._intro_done = False  # ...and has finished
+        self._intro_seconds = 0.0  # its expected length
         self._assistant_speaking = False
         self._speech_at: float | None = None  # the person last started speaking
-        self._speech_overlapped = False  # ...while the assistant was speaking
         self._answer: str | None = None  # last clear "yes" / "no" from the person
+        self._answered = False  # the person said something after the introduction
         self._asked_again = False
+        self._silence: asyncio.TimerHandle | None = None
+        self._consult: Any = None  # the screening session the introduction was said on
 
     # -- lifecycle -------------------------------------------------------
 
@@ -147,13 +164,67 @@ class ScreenedTransfer(WarmTransferTask):
         if self.done() or consult is None:
             return
         self._listen(consult)
-        # The SDK waits for the recipient to speak first. A silent pickup still
-        # needs to hear how to accept. Never greet over a reply already underway.
-        if consult.agent_state == "listening" and consult.user_state != "speaking":
-            consult.generate_reply(
-                instructions="Introduce the waiting call now. Ask the recipient to say yes "
-                "or press 1 to accept. Follow the screening instructions and language."
-            )
+        self._introduce(consult)
+
+    def _introduce(self, consult: Any) -> None:
+        """Say the fixed introduction the moment the line answers, whatever the person
+        says while picking up. Never interrupted, so it is never cut into pieces."""
+        if self._lines is None:
+            # No fixed wording (older callers): the model introduces the call, never
+            # over a reply already underway.
+            self._intro_done = True
+            if consult.agent_state == "listening" and consult.user_state != "speaking":
+                consult.generate_reply(
+                    instructions="Introduce the waiting call now. Ask the recipient to say yes "
+                    "or press 1 to accept. Follow the screening instructions and language."
+                )
+            return
+        self._consult = consult
+        self._intro_at = time.monotonic()
+        self._intro_seconds = len(self._lines.intro) / SPOKEN_CHARS_PER_SECOND
+        handle = self._say(consult, self._lines.intro)
+        if handle is None:
+            self._intro_done = True
+            return
+
+        def finished(_: Any) -> None:
+            self._intro_done = True
+            self._watch_silence()
+
+        add = getattr(handle, "add_done_callback", None)
+        if add is not None:
+            add(finished)
+        else:
+            finished(None)
+
+    def _say(self, consult: Any, text: str) -> Any:
+        try:
+            return consult.say(text, allow_interruptions=False)
+        except Exception:
+            logger.warning("the screening line could not be spoken", exc_info=True)
+            return None
+
+    def _watch_silence(self) -> None:
+        """The person said nothing after the question: ask once more, then the deadline
+        (no_confirmation) ends the attempt."""
+        if self._silence is not None:
+            self._silence.cancel()
+        self._silence = asyncio.get_running_loop().call_later(
+            SILENCE_ASK_AGAIN_SECONDS, self._on_silence
+        )
+
+    def _on_silence(self) -> None:
+        self._silence = None
+        if self.done() or self._merged or self._merging or self._answered or self._asked_again:
+            return
+        logger.info("no answer after the introduction; asking once more")
+        self._ask_again()
+
+    def _ask_again(self) -> None:
+        self._asked_again = True
+        consult = self._consult or self._human_agent_sess
+        if consult is not None and self._lines is not None:
+            self._say(consult, self._lines.ask_again)
 
     def _arm(self, seconds: float, kind: str) -> None:
         self._disarm()
@@ -191,6 +262,100 @@ class ScreenedTransfer(WarmTransferTask):
             self._set_result(ToolError(f"transfer ended: {kind}"))
 
     # -- dialing ---------------------------------------------------------
+
+    async def _dial_human_agent(self) -> AgentSession:
+        """LiveKit's own `_dial_human_agent` (1.8.10), with two changes:
+
+        * the screening agent is a `_ScreeningAgent`, so code decides before the model
+          may answer the person (the model once declined before anyone had spoken);
+        * the assistant cannot be interrupted. With LiveKit's default, every "oui" or
+          "allô" the person said paused its sentence and resumed it up to 2 s later:
+          the person heard a voice cutting out between words. What they say is still
+          transcribed and read by code (_on_person_words), so nothing is missed.
+        """
+        assert self._caller_room is not None
+        job_ctx = get_job_context()
+        ws_url = job_ctx._info.url
+        human_agent_room_name = self._caller_room.name + "-human-agent"
+        room = rtc.Room()
+        token = (
+            api.AccessToken()
+            .with_identity(self._caller_room.local_participant.identity)
+            .with_grants(
+                api.VideoGrants(
+                    room_join=True,
+                    room=human_agent_room_name,
+                    can_update_own_metadata=True,
+                    can_publish=True,
+                    can_subscribe=True,
+                )
+            )
+            .with_kind("agent")
+        ).to_jwt()
+
+        agent_turn_handling = dict(self._turn_handling)
+        agent_turn_handling["interruption"] = {
+            **dict(agent_turn_handling.get("interruption") or {}),
+            "enabled": False,
+        }
+        if is_given(self.turn_detection):
+            agent_turn_handling["turn_detection"] = self.turn_detection
+        session_turn_handling = dict(agent_turn_handling)
+        if "turn_detection" not in session_turn_handling:
+            caller_turn_detection = self.session.turn_detection
+            if caller_turn_detection is not None:
+                session_turn_handling["turn_detection"] = caller_turn_detection
+
+        session_models = {
+            name: value
+            for name, value in (
+                ("vad", self.session.vad),
+                ("llm", self.session.llm),
+                ("stt", self.session.stt),
+                ("tts", self.session.tts),
+            )
+            if value is not None
+        }
+        human_agent_sess: AgentSession = AgentSession(
+            **session_models, turn_handling=session_turn_handling
+        )
+        screener = _ScreeningAgent(
+            self,
+            instructions=self.instructions,
+            turn_handling=agent_turn_handling,
+            stt=self.stt,
+            vad=self.vad,
+            llm=self.llm,
+            tts=self.tts,
+            tools=self.tools,
+            chat_ctx=self.chat_ctx,
+        )
+        try:
+            await room.connect(ws_url, token)
+            # Resume the caller conversation if the human agent hangs up.
+            room.on("disconnected", self._on_human_agent_room_close)
+            await human_agent_sess.start(
+                agent=screener,
+                room=room,
+                room_options=room_io.RoomOptions(
+                    close_on_disconnect=True,
+                    delete_room_on_close=True,
+                    participant_identity=self._human_agent_identity,
+                ),
+                record=False,
+            )
+            await self._originate_human_agent(
+                room_name=human_agent_room_name,
+                identity=self._human_agent_identity,
+                room=room,
+            )
+        except BaseException:
+            room.off("disconnected", self._on_human_agent_room_close)
+            human_agent_sess.shutdown(drain=False)
+            with contextlib.suppress(Exception):
+                await room.disconnect()
+            raise
+        return human_agent_sess
 
     async def _originate_human_agent(self, *, room_name: str, identity: str, room: Any) -> None:
         room.on("sip_dtmf_received", self._on_consult_key)
@@ -250,10 +415,12 @@ class ScreenedTransfer(WarmTransferTask):
 
     # -- what the person says --------------------------------------------
     #
-    # Accepting used to depend only on the screening model calling connect_to_caller.
-    # On a live call (2026-12-18 13:15) the person said "oui" over the end of an 11 s
-    # introduction and the model called decline_transfer: the line went dead on
-    # someone who had said yes. The transcript is now checked in code as well.
+    # Accepting used to depend on the screening model. On live calls it declined a person
+    # who said "oui" over its introduction (2026-12-18 13:15), declined before anyone had
+    # answered (13:59, 14:01), and a "oui" said while it was talking was only remembered,
+    # so the caller waited 18 s more (14:01). Code now reads every final transcript:
+    # a clear yes connects, a clear no declines, a recording ends the attempt; the model
+    # only answers questions, and may not give up before the person has answered.
 
     def _listen(self, consult: Any) -> None:
         on = getattr(consult, "on", None)
@@ -272,29 +439,72 @@ class ScreenedTransfer(WarmTransferTask):
     def _on_person_state(self, ev: Any) -> None:
         if getattr(ev, "new_state", None) == "speaking":
             self._speech_at = time.monotonic()
-            self._speech_overlapped = self._assistant_speaking
 
     def _on_person_words(self, ev: Any) -> None:
-        if not getattr(ev, "is_final", False) or self.done() or self._merged:
+        if not getattr(ev, "is_final", False):
             return
-        answer = recipient_answer(getattr(ev, "transcript", ""))
+        self._judge(getattr(ev, "transcript", ""))
+
+    def _judge(self, text: str | None) -> str | None:
+        """Act on what the person said, as soon as it is transcribed. Returns what was
+        decided ("yes", "no", "recording"), or None when the model should answer."""
+        if self.done() or self._merged or self._merging:
+            return "done"
+        if not (text or "").strip():
+            return None
+        started = self._speech_at if self._speech_at is not None else time.monotonic()
+        # During the introduction, a yes counts once the person has heard that a caller
+        # is waiting (past its first half); an early "oui" just means "I'm listening".
+        heard_after = max(INTRO_HEARD_SECONDS, INTRO_HEARD_SHARE * self._intro_seconds)
+        heard_intro = self._intro_done or (
+            self._intro_at is not None and started >= self._intro_at + heard_after
+        )
+        if is_recording(text) and self._answer != "yes":
+            logger.info("screening heard a recording: %r", log_safe(text))
+            self.failure = TransferFailure("voicemail")
+            self._set_result(ToolError("voicemail detected"))
+            return "recording"
+        answer = recipient_answer(text)
+        logger.info(
+            "screening heard %r -> %s%s",
+            log_safe(text),
+            answer or "unclear",
+            "" if heard_intro else " (before the introduction was heard)",
+        )
+        if not heard_intro:
+            return None
+        self._answered = True
+        if answer == "yes":
+            self._answer = "yes"
+            logger.info("transfer accepted by voice")
+            self._start_accept()
+            return "yes"
         if answer == "no":
             self._answer = "no"
+            self._start_decline("the person said no")
+            return "no"
+        return None
+
+    def model_may_reply(self, text: str | None) -> bool:
+        """Called for each finished turn of the person: False when code has handled it, or
+        while the introduction is still playing ("allô ?" needs no answer from the model)."""
+        if self.done() or self._merged or self._merging:
+            return False
+        decided = self._judge(text) if self._answer is None else None
+        if decided is not None:
+            return False
+        return self._intro_done
+
+    def _start_decline(self, reason: str) -> None:
+        task = asyncio.get_running_loop().create_task(self._decline(reason))
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+
+    async def _decline(self, reason: str) -> None:
+        if self.done() or self._merged or self._merging:
             return
-        if answer != "yes":
-            return
-        started = self._speech_at if self._speech_at is not None else time.monotonic()
-        if self._intro_at is None or started < self._intro_at + INTRO_HEARD_SECONDS:
-            logger.info("a yes before the introduction was heard; the assistant decides")
-            return
-        self._answer = "yes"
-        if self._speech_overlapped:
-            # Said over the assistant: maybe "oui... oui..." while listening. Remember
-            # it; a decline_transfer from the model now connects instead.
-            logger.info("the person said yes while the assistant was speaking")
-            return
-        logger.info("transfer accepted by voice")
-        self._start_accept()
+        logger.info("transfer declined by the person")
+        await super().decline_transfer(reason)
 
     @function_tool(flags=ToolFlag.IGNORE_ON_ENTER)
     async def decline_transfer(self, reason: str) -> str | None:
@@ -303,16 +513,20 @@ class ScreenedTransfer(WarmTransferTask):
         Args:
             reason: A short explanation of why the human agent declined to connect to the caller
         """
-        if self.done() or self._merged:
+        if self.done() or self._merged or self._merging:
             return None
         if self._answer == "yes":
             logger.info("decline overridden: the person said yes (%s)", reason[:80])
             await self.connect_to_caller()
             return None
-        if self._answer != "no" and not self._asked_again:
-            self._asked_again = True
-            logger.info("decline without a clear no; asking once more (%s)", reason[:80])
-            return ASK_AGAIN
+        if self._answer != "no":
+            if not self._answered:
+                logger.info("decline before the person answered; waiting (%s)", reason[:80])
+                return WAIT_FOR_ANSWER
+            if not self._asked_again:
+                logger.info("decline without a clear no; asking once more (%s)", reason[:80])
+                self._ask_again()
+                return ASKED_AGAIN
         await super().decline_transfer(reason)
         return None
 
@@ -335,6 +549,9 @@ class ScreenedTransfer(WarmTransferTask):
         if self.done():
             return
         self._disarm()
+        if self._silence is not None:
+            self._silence.cancel()
+            self._silence = None
         if isinstance(result, Exception):
             if self.failure is None:
                 self.failure = classify_tool_error(str(result))
@@ -356,6 +573,20 @@ class ScreenedTransfer(WarmTransferTask):
         return TransferOutcome(
             False, self.failure or TransferFailure("provider_error"), mechanism="warm"
         )
+
+
+class _ScreeningAgent(Agent):
+    """The assistant that talks to the person who picked up. Code reads each of their
+    turns first (ScreenedTransfer.model_may_reply); the model answers only what code
+    left open, such as "c'est à quel sujet ?"."""
+
+    def __init__(self, screen: ScreenedTransfer, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._screen = screen
+
+    async def on_user_turn_completed(self, turn_ctx: Any, new_message: Any) -> None:
+        if not self._screen.model_may_reply(getattr(new_message, "text_content", None)):
+            raise StopResponse()
 
 
 def delete_room_when_a_party_leaves(room: Any) -> None:

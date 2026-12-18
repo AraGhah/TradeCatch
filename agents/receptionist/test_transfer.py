@@ -12,10 +12,45 @@ from transfer import (
     consult_instructions,
     failure_message,
     hold_line,
+    is_recording,
+    log_safe,
     recipient_answer,
+    screening_lines,
+    transfer_announcement,
     transfer_settings,
     with_business_ring_time,
 )
+from transfer_request import accepts_offer, offers_transfer
+
+
+class TransferOfferTests(unittest.TestCase):
+    """The receptionist offered a transfer and the caller said yes: that is a request."""
+
+    def test_offers_are_questions_about_putting_the_caller_through(self):
+        for text in (
+            "Voulez-vous que je vous transfère à quelqu'un de l'équipe ?",
+            "Souhaitez-vous parler à un membre de l'équipe ?",
+            "Would you like me to transfer you to someone?",
+            "Do you want to speak with someone from the team?",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(offers_transfer(text))
+        for text in (
+            "Je vous transfère maintenant.",  # not a question
+            "Quelle est votre adresse ?",
+            "Can I have your name?",
+            None,
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(offers_transfer(text))
+
+    def test_a_short_yes_accepts_and_anything_else_does_not(self):
+        for text in ("Oui", "Oui, s'il vous plaît", "Yes please", "OK merci", "Volontiers"):
+            with self.subTest(text=text):
+                self.assertTrue(accepts_offer(text))
+        for text in ("Non merci", "Oui mais d'abord j'ai une question", "", "Pas tout de suite"):
+            with self.subTest(text=text):
+                self.assertFalse(accepts_offer(text))
 
 TRUNK = {"LIVEKIT_SIP_OUTBOUND_TRUNK": "ST_abc123XYZ"}
 
@@ -194,6 +229,30 @@ class WordingTests(unittest.TestCase):
         )
         self.assertIn("the caller has not given details yet", text)
         self.assertIn("normal transfer request", text)
+
+    def test_the_caller_hears_the_requested_announcement(self):
+        self.assertEqual(
+            transfer_announcement("en", False),
+            "Of course, I'm transferring you now. Please give me a second.",
+        )
+        self.assertEqual(
+            transfer_announcement("fr", False),
+            "Bien sûr, je vous transfère maintenant. Donnez-moi une petite seconde.",
+        )
+
+    def test_the_screening_introduction_is_short_fixed_and_in_the_calls_language(self):
+        fr = screening_lines(
+            language="fr", emergency=False, facts={"issue": "fuite d'eau au 514 555 0123"},
+            business_name="Nord Plomberie", agent_name="Sophie",
+        )
+        self.assertIn("ici Sophie, la réceptionniste de Nord Plomberie", fr.intro)
+        self.assertIn("au sujet de : fuite d'eau", fr.intro)
+        self.assertNotIn("5145550123", fr.intro.replace(" ", ""))
+        self.assertIn("Dites oui, ou appuyez sur 1.", fr.intro)
+        en = screening_lines(language="en", emergency=True, facts={}, business_name="", agent_name="")
+        self.assertIn("It's an emergency.", en.intro)
+        self.assertIn("Say yes, or press 1.", en.ask_again)
+        self.assertNotIn("about:", en.intro)
 
     def test_the_hold_line_does_not_claim_a_connection(self):
         line = hold_line("Canadian French (Québec)", emergency=True)
@@ -397,6 +456,33 @@ class RecipientAnswerTests(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertIsNone(recipient_answer(text))
+
+    def test_pas_alone_is_not_a_refusal(self):
+        for text in ("Ça me dérange pas, vas-y", "Oui, c'est pas grave, passe-le-moi"):
+            with self.subTest(text=text):
+                self.assertEqual(recipient_answer(text), "yes")
+        self.assertEqual(recipient_answer("Pas maintenant"), "no")
+
+    def test_answering_the_phone_is_not_accepting(self):
+        for text in ("Oui ?", "Oui, allô ?", "Oui allô", "Oui bonjour", "Yes?", "Yeah, hello"):
+            with self.subTest(text=text):
+                self.assertIsNone(recipient_answer(text))
+
+    def test_recordings_are_recognized_by_their_phrases_not_single_words(self):
+        for text in (
+            "Vous êtes bien sur la boîte vocale de Jean, laissez un message après le bip",
+            "Please leave a message after the tone",
+            "Le numéro que vous avez composé n'est pas en service",
+            "The person you are calling is not available right now",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(is_recording(text))
+        for text in ("Oui, laissez-moi deux secondes", "Non", "Je peux pas le joindre", ""):
+            with self.subTest(text=text):
+                self.assertFalse(is_recording(text))
+
+    def test_log_lines_never_carry_a_phone_number(self):
+        self.assertEqual(log_safe("rappelle au 5145550123\nmerci"), "rappelle au # merci")
 
     def test_the_screening_prompt_says_a_yes_over_the_assistant_counts(self):
         text = consult_instructions(language_name="French", emergency=False, facts={}, target_name="Ara")

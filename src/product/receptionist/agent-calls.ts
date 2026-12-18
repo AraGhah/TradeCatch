@@ -234,6 +234,8 @@ export type AgentTransferAttempt = {
   outcome: string;
   sipStatus?: number;
   seconds?: number;
+  /** The business's own line that was rung (E.164). Older agents leave it out. */
+  phone?: string;
 };
 
 const ATTEMPT_STATUS: Record<string, TransferAttempt["status"]> = {
@@ -261,7 +263,7 @@ export function reportedTransfers(
       at: a.at ?? now,
       targetId: emergency ? "emergency" : "agent",
       targetName: a.targetName ?? "",
-      phoneE164: "",
+      phoneE164: a.phone ?? "",
       reason: emergency ? "emergency" : "caller_request",
       status,
       answerConfirmed: status === "completed" && confirmed,

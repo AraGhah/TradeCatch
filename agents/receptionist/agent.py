@@ -49,7 +49,7 @@ from livekit.agents import (
     inference,
     room_io,
 )
-from livekit.agents.llm import RealtimeModel, ToolError
+from livekit.agents.llm import RealtimeModel, StopResponse, ToolError
 from livekit.agents.voice.events import CloseReason
 from livekit.plugins import ai_coustics
 
@@ -108,11 +108,13 @@ from transfer import (
     failure_message,
     format_event,
     hold_line,
+    screening_lines,
+    transfer_announcement,
     transfer_event,
     transfer_settings,
     with_business_settings,
 )
-from transfer_request import cancels_request, wants_person
+from transfer_request import accepts_offer, cancels_request, offers_transfer, wants_person
 from vad_settings import describe as describe_vad, vad_load_options
 from tuning import (
     cascade_turn_handling,
@@ -167,8 +169,8 @@ If the check fails, offer to take a message and explain that delivery is unconfi
 TRANSFER_POLICY = """# HUMAN TRANSFERS (these rules override anything above about transfers)
 * When the caller asks for a person (a human, the owner, a manager, a technician, someone from \
 the team, or a department), call transfer_to_human. Pass the department only if the caller named \
-one that is offered. Call it at once: do not first ask why, ask for details, or try to keep \
-the caller; the person is told what you already know.
+one that is offered. Call it at once: do not first ask why, ask for details, ask them to \
+confirm, or try to keep the caller; the person is told what you already know.
 * For an emergency (gas smell, fire or smoke, carbon-monoxide alarm, flooding, sparking or \
 burning electrical, no heat in freezing weather, injury), call transfer_emergency.
 * If there is any danger to life (gas, fire, smoke, carbon monoxide, injury), first tell the \
@@ -219,11 +221,13 @@ l'équipe vous confirme"), carry on, and never end the call because of it."""
 MAX_TRANSFER_ROUNDS = 2
 # The caller asked for a person: how long the model has to call the transfer tool itself
 # before code starts the transfer.
-PERSON_REQUEST_GRACE_SECONDS = 0.5
+PERSON_REQUEST_GRACE_SECONDS = 0.0
 # At most this long waiting for a lookup or backend run that may be the tool call.
 PERSON_REQUEST_MAX_WAIT_SECONDS = 3.0
 # The same sentence reaches the agent twice (final transcript, conversation item).
 PERSON_REQUEST_DEDUPE_SECONDS = 8.0
+# A yes counts as accepting the receptionist's offer of a transfer for this long.
+TRANSFER_OFFER_SECONDS = 30.0
 # How long the report of a finished transferred conversation waits for the call's own.
 REPORT_WAIT_SECONDS = 8.0
 # How long the "please hold" line may take before ringing starts anyway.
@@ -334,6 +338,8 @@ class ReceptionistAgent(Agent):
         # True while code (not a tool call) runs a transfer: a screened transfer then
         # runs in place, since LiveKit can await its task only inside a tool call.
         self._transfer_from_code = False
+        # When the receptionist last offered to put the caller through to a person.
+        self._transfer_offered_at: float | None = None
         # When a person took the call, for the length of their conversation.
         self._connected_at: float | None = None
         self._report_sent = asyncio.Event()
@@ -583,6 +589,13 @@ class ReceptionistAgent(Agent):
             self._sound_count += 1
             with contextlib.suppress(Exception):
                 self.session.reset_away_timer()  # the answer is about to be spoken
+
+    async def on_user_turn_completed(self, turn_ctx: Any, new_message: Any) -> None:
+        """No model reply while a transfer is starting or connected: the fixed
+        announcement is the only thing the caller hears, never a second improvised one
+        ("je vais vous transférer...") from the model answering the same request."""
+        if self._transferring or self._keep_job_alive:
+            raise StopResponse()
 
     def _operation_pending(self) -> bool:
         """A lookup, a booking or the backend model is still working for the caller."""
@@ -939,9 +952,17 @@ class ReceptionistAgent(Agent):
             return
         if self._closing or self._transferring or self._keep_job_alive:
             return
-        if not self._sip_identity or not wants_person(text):
-            return
         now = time.monotonic()
+        offered = self._transfer_offered_at
+        # "Voulez-vous que je vous transfère ?" "Oui." is a request too, and is not asked
+        # again: the receptionist already asked once.
+        confirmed = (
+            offered is not None
+            and now - offered < TRANSFER_OFFER_SECONDS
+            and accepts_offer(text)
+        )
+        if not self._sip_identity or not (confirmed or wants_person(text)):
+            return
         asked = self._person_asked_at
         if asked is not None and now - asked < PERSON_REQUEST_DEDUPE_SECONDS:
             return
@@ -1288,6 +1309,7 @@ class ReceptionistAgent(Agent):
         elif speaker == "agent":
             self._agent_turn_at = now
             self._unanswered_nudges = 0
+            self._transfer_offered_at = now if offers_transfer(item.text_content) else None
             self._check_booking_claim(item.text_content)
         if speaker and self._call.turns_total and self._call.turns_total % MEMO_EVERY_TURNS == 0:
             # Long call: restate what is known, so it survives the model's context limit.
@@ -2527,7 +2549,7 @@ class ReceptionistAgent(Agent):
         try:
             # Hold the floor so nothing else is said while the person is being reached.
             async with context.foreground():
-                await self._say_hold_line(context, hold_line(self._call.language, emergency))
+                await self._say_hold_line(context, self._call.language, emergency)
                 for candidate in plan.targets:
                     spent = time.monotonic() - started
                     if attempts and spent + settings.ring_seconds > settings.budget_seconds:
@@ -2559,7 +2581,10 @@ class ReceptionistAgent(Agent):
     ) -> TransferAttempt:
         """One line starts ringing: kept for the call report, even if the call ends now."""
         record = TransferAttempt(
-            target.name, mechanism, self._call.emergency if emergency is None else emergency
+            target.name,
+            mechanism,
+            self._call.emergency if emergency is None else emergency,
+            phone=target.number,
         )
         self._call.transfer_attempts.append(record)
         return record
@@ -2588,14 +2613,30 @@ class ReceptionistAgent(Agent):
         if failure.kind in ("no_answer", "timeout"):
             self._log_transfer("transfer_timeout", level=logging.WARNING, **fields)
 
-    async def _say_hold_line(self, context: RunContext, instructions: str) -> None:
-        """Tell the caller to hold. A slow or failed announcement never blocks ringing."""
+    async def _say_hold_line(
+        self, context: RunContext, language: str | None, emergency: bool
+    ) -> None:
+        """Tell the caller to hold: "Bien sûr, je vous transfère maintenant. Donnez-moi une
+        petite seconde." A slow or failed announcement never blocks ringing.
+
+        The fixed sentence goes straight to the voice (session.say): no model turn to
+        wait for, nothing improvised, and it cannot be swallowed by a model reply. When it
+        was asked of the model instead, the transfers code started (2026-12-18 13:57, 13:59)
+        rang with no announcement at all: the caller heard silence, then hold music.
+        A speech-to-speech voice without a separate voice still needs the model.
+        """
+        session = context.session
         try:
-            model = getattr(context.session, "llm", None)
-            server_turns = isinstance(model, RealtimeModel) and model.capabilities.turn_detection
-            speech = context.session.generate_reply(
-                instructions=instructions, allow_interruptions=server_turns
-            )
+            if getattr(session, "tts", None) is not None:
+                speech = session.say(
+                    transfer_announcement(language, emergency), allow_interruptions=False
+                )
+            else:
+                model = getattr(session, "llm", None)
+                server_turns = isinstance(model, RealtimeModel) and model.capabilities.turn_detection
+                speech = session.generate_reply(
+                    instructions=hold_line(language, emergency), allow_interruptions=server_turns
+                )
 
             async def finished() -> None:
                 await speech
@@ -2661,6 +2702,13 @@ class ReceptionistAgent(Agent):
                 caller_id=self._caller_id(),
                 business_name=str(self._cfg.get("businessName") or ""),
                 consult=consult,
+                lines=screening_lines(
+                    language=self._call.language,
+                    emergency=emergency,
+                    facts=self._call.report_slots(),
+                    business_name=str(self._cfg.get("businessName") or ""),
+                    agent_name=receptionist_name(self._cfg),
+                ),
             )
         self._active_transfer = task
         try:
@@ -2882,6 +2930,13 @@ def prewarm(proc: Any) -> None:
         import livekit.agents.inference.realtime  # noqa: F401
     except Exception:
         logger.warning("realtime voice model not preloaded", exc_info=True)
+    try:
+        # The ElevenLabs pipeline's model streaming code: imported on the first reply, it
+        # blocked a live call's event loop for 108 ms just before the greeting (2026-12-18
+        # 14:00:56), and a blocked loop is a gap in the audio the caller hears.
+        import openai.lib.streaming.chat._completions  # noqa: F401
+    except Exception:
+        logger.debug("model streaming code not preloaded", exc_info=True)
     try:
         from livekit.plugins import silero
 

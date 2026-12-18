@@ -365,8 +365,13 @@ class AcceptingTests(ScreenedCase):
 class RefusalTests(ScreenedCase):
     async def test_a_contractor_who_declines_returns_the_caller(self):
         await self.originate()
-        # No clear "no" was heard: the assistant asks once more before hanging up.
-        self.assertEqual(await self.task.decline_transfer(reason="on another job"), W.ASK_AGAIN)
+        self.task._intro_done = True
+        # The model gave up before the person said anything (live calls 13:59, 14:01).
+        self.assertEqual(await self.task.decline_transfer(reason="aucune réponse claire"), W.WAIT_FOR_ANSWER)
+        self.assertFalse(self.task.done())
+        # They answered, but not clearly: the question is asked once more.
+        self.task._judge("euh attends là")
+        self.assertEqual(await self.task.decline_transfer(reason="on another job"), W.ASKED_AGAIN)
         self.assertFalse(self.task.done())
         await self.task.decline_transfer(reason="on another job")
         self.assertTrue(self.task.done())
@@ -444,7 +449,8 @@ class SpokenAnswerTests(ScreenedCase):
 
     async def test_the_live_failure_a_yes_over_the_end_of_the_introduction_connects(self):
         # 13:15:43 "Allô ?" at pickup, an 11 s introduction, "oui" over its last second,
-        # then the model called decline_transfer and the line went dead.
+        # then the model called decline_transfer and the line went dead. A yes said
+        # over the assistant now connects at once (14:01 waited 18 s more for it).
         self.at(0.4)
         self.consult.person("speaking")
         self.consult.words("Allô ?")
@@ -454,13 +460,22 @@ class SpokenAnswerTests(ScreenedCase):
         self.consult.person("speaking")
         self.consult.words("Oui.")
         await self.settle()
-        self.assertFalse(self.task.done())  # said over the assistant: not yet
-        self.finish_intro()
-        result = await self.task.decline_transfer(reason="no clear answer")
-        await self.settle()
-        self.assertIsNone(result)
         self.assertTrue(self.task.connected)
         self.assertEqual(len(self.job.moves), 1)
+        self.assertIsNone(await self.task.decline_transfer(reason="no clear answer"))
+        self.assertEqual(len(self.job.moves), 1)
+
+    async def test_a_yes_said_while_the_assistant_answers_a_question_connects(self):
+        # 14:01: "oui" at 31 s and 35 s, both over the assistant, were only remembered.
+        self.introduce()
+        self.finish_intro()
+        self.at(20.0)
+        self.consult.assistant("speaking")
+        self.at(21.0)
+        self.consult.person("speaking")
+        self.consult.words("Oui oui")
+        await self.settle()
+        self.assertTrue(self.task.connected)
 
     async def test_a_yes_after_the_introduction_connects_without_the_model(self):
         self.introduce()
@@ -504,6 +519,7 @@ class SpokenAnswerTests(ScreenedCase):
         self.assertEqual(self.job.moves, [])
 
     async def test_a_no_after_a_yes_said_over_the_assistant_wins(self):
+        self.task._intro_seconds = 11.3  # a fixed introduction: its question starts later
         self.introduce()
         self.at(5.0)
         self.consult.person("speaking")
@@ -524,6 +540,97 @@ class SpokenAnswerTests(ScreenedCase):
         await self.task.voicemail_detected()
         self.assertEqual(self.task.failure.kind, "voicemail")
         self.assertEqual(self.job.moves, [])
+
+
+class FakeSpeech:
+    def __init__(self):
+        self.callbacks = []
+
+    def add_done_callback(self, callback):
+        self.callbacks.append(callback)
+
+    def finish(self):
+        for callback in self.callbacks:
+            callback(self)
+
+
+class FakeScreeningSession(FakeConsult):
+    def __init__(self):
+        super().__init__("consult")
+        self.said = []
+        self.agent_state = "listening"
+        self.user_state = "listening"
+        self.generate_reply = Mock()
+
+    def say(self, text, allow_interruptions=True):
+        speech = FakeSpeech()
+        self.said.append((text, allow_interruptions, speech))
+        return speech
+
+
+class FixedIntroductionTests(ScreenedCase):
+    """The person hears fixed sentences spoken by code, and code decides on what they say."""
+
+    def make_task(self, settings=None):
+        task = super().make_task(settings)
+        task._lines = W.ScreeningLines(intro="Bonjour, ici Sophie. Dites oui.", ask_again="Encore ?")
+        return task
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        await self.originate()
+        self.consult = FakeScreeningSession()
+        self.task._listen(self.consult)
+        self.task._introduce(self.consult)
+
+    def finish_intro(self):
+        self.consult.said[0][2].finish()
+
+    async def test_the_introduction_is_fixed_and_cannot_be_cut_into_pieces(self):
+        text, interruptible, _ = self.consult.said[0]
+        self.assertEqual(text, "Bonjour, ici Sophie. Dites oui.")
+        self.assertFalse(interruptible)
+        self.consult.generate_reply.assert_not_called()
+
+    async def test_the_model_never_answers_a_hello_said_while_picking_up(self):
+        self.assertFalse(self.task.model_may_reply("Allô ?"))
+        self.finish_intro()
+        self.assertTrue(self.task.model_may_reply("C'est à quel sujet ?"))
+
+    async def test_the_model_cannot_give_up_before_the_person_answers(self):
+        self.finish_intro()
+        self.assertEqual(await self.task.decline_transfer(reason="aucune réponse claire"), W.WAIT_FOR_ANSWER)
+        self.assertFalse(self.task.done())
+
+    async def test_a_yes_at_the_end_of_turn_connects_without_the_model(self):
+        self.finish_intro()
+        self.assertFalse(self.task.model_may_reply("Oui, vas-y"))
+        await self.settle()
+        self.assertTrue(self.task.connected)
+
+    async def test_a_clear_no_declines_in_code(self):
+        self.finish_intro()
+        self.consult.words("Non, je suis occupé")
+        await self.settle()
+        self.assertTrue(self.task.done())
+        self.assertEqual(self.task.failure.kind, "declined")
+
+    async def test_a_voicemail_greeting_ends_the_attempt_in_code(self):
+        self.consult.words("Vous êtes bien sur la boîte vocale de Jean, laissez un message après le bip")
+        await self.settle()
+        self.assertEqual(self.task.failure.kind, "voicemail")
+        self.assertEqual(self.job.moves, [])
+
+    async def test_silence_after_the_question_asks_once_more(self):
+        saved = W.SILENCE_ASK_AGAIN_SECONDS
+        W.SILENCE_ASK_AGAIN_SECONDS = 0.01
+        try:
+            self.finish_intro()
+            await asyncio.sleep(0.05)
+        finally:
+            W.SILENCE_ASK_AGAIN_SECONDS = saved
+        self.assertEqual([s[0] for s in self.consult.said], ["Bonjour, ici Sophie. Dites oui.", "Encore ?"])
+        self.assertFalse(self.task.done())
 
 
 class DeadlineTests(ScreenedCase):

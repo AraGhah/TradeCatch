@@ -14,12 +14,17 @@ from test_agent_flow import WARM, FakeScreened, FlowCase
 
 AGENT_LOGGER = "agent-tradecatch-receptionist"
 
-FR_NORMAL = "Bien sûr, je vais vous transférer à un membre de notre équipe."
+# Written out, not imported: a change to the wording the caller hears must fail a test.
+FR_NORMAL = "Bien sûr, je vous transfère maintenant. Donnez-moi une petite seconde."
 FR_EMERGENCY = (
-    "Je comprends, c'est urgent. Je vais vous transférer immédiatement à notre contact d'urgence."
+    "Je comprends, c'est urgent. Je vous transfère maintenant à notre contact d'urgence. "
+    "Donnez-moi une petite seconde."
 )
-EN_NORMAL = "Of course. I'll connect you with someone from our team."
-EN_EMERGENCY = "I understand this is urgent. I'll connect you with our emergency contact now."
+EN_NORMAL = "Of course, I'm transferring you now. Please give me a second."
+EN_EMERGENCY = (
+    "I understand, this is urgent. I'm transferring you to our emergency contact now. "
+    "Please give me a second."
+)
 
 
 class WarmCase(FlowCase):
