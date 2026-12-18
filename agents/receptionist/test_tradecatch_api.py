@@ -1,4 +1,6 @@
+import asyncio
 import unittest
+from unittest.mock import patch
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
@@ -142,6 +144,32 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.client.fetch_business_config("+19995550000"))
         # Final: an unknown number is never retried into some other answer.
         self.assertEqual(len(self.requests), 1)
+        self.assertFalse(self.client.config_retryable)
+
+    async def test_slow_config_can_finish_while_the_retry_is_pending(self):
+        reads = []
+        retried = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def delayed(method, path, *, timeout, params):
+            reads.append(params)
+            if len(reads) == 1:
+                await retried.wait()
+                return 200, {"config": {"instructions": "ready"}}
+            retried.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        with patch("tradecatch_api._seconds", return_value=0.15), patch.object(
+            self.client, "_request", delayed
+        ):
+            cfg = await self.client.fetch_business_config("+15145550100", "+15145550101")
+        self.assertEqual(cfg, {"instructions": "ready"})
+        self.assertEqual(reads, [{"number": "+15145550100", "from": "+15145550101"}] * 2)
+        self.assertTrue(cancelled.is_set())
+        self.assertFalse(self.client.config_retryable)
 
     async def test_config_survives_one_server_error(self):
         # Without a config the call has no transfers and no booking at all.
@@ -151,11 +179,30 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(config["transferE164"], "+14389957350")
         self.assertEqual(len(self.requests), 2)
 
+    async def test_concurrent_empty_cache_does_not_cancel_first_profile_load(self):
+        reads = 0
+
+        async def cold_start(*args, **kwargs):
+            nonlocal reads
+            reads += 1
+            if reads == 1:
+                await asyncio.sleep(0.22)
+                return 200, {"config": {"instructions": "ready"}}
+            return 404, {}
+
+        with patch("tradecatch_api._seconds", return_value=0.15), patch.object(
+            self.client, "_request", cold_start
+        ):
+            cfg = await self.client.fetch_business_config("+15145550100")
+        self.assertEqual(reads, 2)
+        self.assertEqual(cfg, {"instructions": "ready"})
+
     async def test_config_gives_up_after_two_server_errors(self):
         self.statuses = [500, 502, 200]
         self.payload = {"config": {"instructions": "hi"}}
         self.assertIsNone(await self.client.fetch_business_config("+14382314700"))
         self.assertEqual(len(self.requests), 2)
+        self.assertTrue(self.client.config_retryable)
 
     async def test_an_unreachable_server_returns_none_instead_of_raising(self):
         client = TradeCatchClient("http://127.0.0.1:1", "s3cret", retry_pause=0)

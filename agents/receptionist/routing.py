@@ -210,6 +210,15 @@ def plan_transfer(
         else:
             targets.append(TransferTarget(number, label(number)))
     if not targets:
+        if rejected == ["caller_number"]:
+            return TransferPlan(
+                refusal=(
+                    "Explain that a call cannot be transferred back to the same phone. "
+                    "No other line is available. Offer a callback without naming any number."
+                    + (" Tell them to hang up and call 911 if anyone is in danger." if emergency else "")
+                ),
+                rejected=tuple(rejected),
+            )
         refusal = (
             "No emergency line can be dialed right now. Tell the caller to hang up and call "
             "911 if anyone is in danger, and take their details for an urgent callback."
