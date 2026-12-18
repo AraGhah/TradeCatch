@@ -99,9 +99,21 @@ export const knowledgeSchema = z.object({
   additionalInstructions: optionalText(2000),
 });
 
+/** Backup numbers after the secondary one; the voice agent rings at most three. */
+export const MAX_ADDITIONAL_TRANSFER_NUMBERS = 2;
+
 export const transferSettingsSchema = z.object({
+  /**
+   * warm: the person hears a short summary and accepts before the caller is put
+   * through. cold: the person's phone rings straight into the call.
+   */
+  mode: z.enum(["warm", "cold"]).default("warm"),
   primaryTransferE164: optionalPhone,
   secondaryTransferE164: optionalPhone,
+  additionalTransferE164s: z
+    .array(safePhone)
+    .max(MAX_ADDITIONAL_TRANSFER_NUMBERS)
+    .default([]),
   conditions: z
     .array(
       z.enum([
@@ -116,6 +128,8 @@ export const transferSettingsSchema = z.object({
     .default(["caller_request", "urgent", "unknown_answer"]),
   transferHours: z.enum(["always", "business_hours"]).default("always"),
   timeoutSeconds: z.number().int().min(10).max(120).default(30),
+  /** Warm only: how long the person has to accept once they pick up. */
+  confirmSeconds: z.number().int().min(15).max(120).default(45),
   failedAction: z
     .enum(["take_message", "urgent_lead", "voicemail"])
     .default("take_message"),
@@ -242,9 +256,12 @@ export const profileSettingsSchema = z.object({
   emergencyTransferE164: optionalPhone,
   fallbackTransferE164: optionalPhone,
   transferSettings: transferSettingsSchema.default({
+    mode: "warm",
+    additionalTransferE164s: [],
     conditions: ["caller_request", "urgent", "unknown_answer"],
     transferHours: "always",
     timeoutSeconds: 30,
+    confirmSeconds: 45,
     failedAction: "take_message",
   }),
   appointmentSettings: appointmentSettingsSchema.default({
@@ -466,6 +483,18 @@ export function buildProfileConfig(
   const safeTarget = (target: string | undefined) =>
     target && routingPlan.blockedTargets.includes(target) ? undefined : target;
 
+  const backupTransfer =
+    canTransfer &&
+    transfer.secondaryTransferE164 &&
+    transfer.secondaryTransferE164 !== fallbackTransfer
+      ? safeTarget(transfer.secondaryTransferE164)
+      : undefined;
+  const additionalTransfers = canTransfer
+    ? [...new Set(transfer.additionalTransferE164s ?? [])].filter(
+        (n) => safeTarget(n) && n !== fallbackTransfer && n !== backupTransfer,
+      )
+    : [];
+
   const businessHours = s.businessHours ?? client.businessHours;
   const systemPrompt = renderPromptTemplate(
     s.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
@@ -554,14 +583,12 @@ export function buildProfileConfig(
     urgencyRubric: client.urgencyRubric,
     emergencyTransferE164: safeTarget(emergency),
     fallbackTransferE164: safeTarget(fallbackTransfer),
-    backupTransferE164:
-      canTransfer &&
-      transfer.secondaryTransferE164 &&
-      transfer.secondaryTransferE164 !== fallbackTransfer
-        ? safeTarget(transfer.secondaryTransferE164)
-        : undefined,
+    backupTransferE164: backupTransfer,
+    additionalTransferE164s: additionalTransfers,
+    transferMode: transfer.mode ?? "warm",
     transferHours: transfer.transferHours,
     transferTimeoutSeconds: transfer.timeoutSeconds,
+    transferConfirmSeconds: transfer.confirmSeconds,
     allowVoicemailOnly: !canTransfer || transfer.failedAction === "voicemail",
     failedTransferAction: transfer.failedAction,
     collectPreferredTime:
@@ -607,6 +634,10 @@ export function validateProfile(
       "transferSettings.secondaryTransferE164",
       profile.settings.transferSettings?.secondaryTransferE164,
     ],
+    ...(profile.settings.transferSettings?.additionalTransferE164s ?? []).map(
+      (n, i) =>
+        [`transferSettings.additionalTransferE164s.${i}`, n] as [string, string],
+    ),
     [
       "phoneSettings.humanTransferE164",
       profile.settings.phoneSettings?.humanTransferE164,
