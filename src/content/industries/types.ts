@@ -159,7 +159,16 @@ export type PhotoSlot = {
 
 export type Benefit = { icon: BenefitIconId; title: Localized; body: Localized };
 export type Problem = { title: Localized; body: Localized };
-export type Faq = { q: Localized; a: Localized };
+export type Faq = {
+  q: Localized;
+  a: Localized;
+  /**
+   * The answer once live call transfer is switched on (LAUNCH_ENABLE_CALL_TRANSFER),
+   * for an answer that says calls are not transferred. The only place a transfer
+   * may be described.
+   */
+  aWhenTransfer?: Localized;
+};
 
 export type DemoLine = { speaker: "caller" | "receptionist"; text: Localized };
 export type DemoField = { label: Localized; value: Localized };
