@@ -2,6 +2,7 @@
 the request made in code, the attempts in the report, the callback and the talk time."""
 
 import asyncio
+import os
 import contextlib
 import unittest
 from types import SimpleNamespace
@@ -145,9 +146,24 @@ class ColdTransferTests(ColdCase):
 
 
 class PersonRequestTests(FlowCase):
-    """The caller asked for a person and the model did something else."""
+    """The caller asked for a person and the model did not start the transfer.
+
+    Live call 2026-12-18 13:11: gpt-live said "je vous transfère maintenant" three
+    times, ignored the forced tool_choice, and nothing was ever dialed. Code now starts
+    the transfer itself and the caller is told what really happened.
+    """
 
     transfers = WARM
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        FakeScreened.script, FakeScreened.made, FakeScreened.hang = [], [], False
+        self._real, A.ScreenedTransfer = A.ScreenedTransfer, FakeScreened
+        self._pause, A.BETWEEN_ATTEMPTS_SECONDS = A.BETWEEN_ATTEMPTS_SECONDS, 0.0
+
+    async def asyncTearDown(self):
+        A.ScreenedTransfer, A.BETWEEN_ATTEMPTS_SECONDS = self._real, self._pause
+        await super().asyncTearDown()
 
     def make_agent(self, *args, **kwargs):
         agent = super().make_agent(*args, **kwargs)
@@ -167,43 +183,40 @@ class PersonRequestTests(FlowCase):
         self.agent._honor_person_request(text)
         await self.settle()
 
-    async def test_the_agent_makes_the_transfer_start_itself(self):
-        for text in ("Je veux parler à quelqu'un.", "Can I speak to a person?"):
+    async def test_code_dials_the_line_when_the_model_only_talks(self):
+        for text in ("Je veux parler à quelqu'un.", "Can I speak to a person?",
+                     "Salut, est-ce que tu peux me transférer à une vraie personne"):
             with self.subTest(text):
                 self.make_agent()
+                FakeScreened.made = []
+                FakeScreened.script = ["connected"]
                 await self.ask(text)
-                self.assertEqual(self.forced, ["transfer_to_human"] * A.PERSON_REQUEST_ATTEMPTS)
+                self.assertEqual(len(FakeScreened.made), 1)
+                screened = FakeScreened.made[0]
+                self.assertTrue(screened.in_place)  # no tool call to await it in
+                self.assertEqual(screened.target.number, CFG["transferE164"])
+                self.assertEqual(screened.settings.trunk_id, "ST_test123")
+                self.assertEqual(self.forced, [])  # the model is never begged any more
+                self.assertTransfer(self.agent._call.transfer, {"completed": True})
+                # Connected: the agent left; it must not speak over the two people.
+                self.assertFalse(any("connected" in r for r in self.session.replies[1:]))
 
-    async def test_an_emergency_uses_the_emergency_line(self):
-        self.call.emergency = True
+    async def test_the_caller_hears_the_hold_line_only_once_the_dial_starts(self):
+        FakeScreened.script = ["connected"]
         await self.ask()
-        self.assertEqual(self.forced[0], "transfer_emergency")
+        self.assertIn("transférer", self.session.replies[0])  # the fixed announcement
+        self.assertEqual(len(FakeScreened.made), 1)
 
-    async def test_an_emergency_still_rings_after_hours(self):
-        self.make_agent({**CFG, "afterHours": True})
-        self.call.emergency = True
+    async def test_a_failed_transfer_is_told_to_the_caller_not_hidden(self):
+        FakeScreened.script = ["no_answer"]
         await self.ask()
-        self.assertEqual(self.forced[0], "transfer_emergency")
+        self.assertEqual(len(FakeScreened.made), 1)
+        self.assertFalse(self.agent._call.transfer["completed"])
+        told = self.session.replies[-1]
+        self.assertIn("did NOT connect", told)
+        self.assertFalse(self.agent._transferring)
 
-    async def test_nothing_is_forced_when_the_model_already_started_it(self):
-        self.agent._honor_person_request("Transfer me.")
-        self.agent._transferring = True
-        await self.settle()
-        self.assertEqual(self.forced, [])
-
-    async def test_the_same_sentence_heard_twice_asks_once(self):
-        self.agent._honor_person_request("Transfer me.")
-        asked = self.agent._person_asked_at
-        self.agent._honor_person_request("Transfer me.")
-        self.assertEqual(self.agent._person_asked_at, asked)
-
-    async def test_a_change_of_mind_stops_it(self):
-        self.agent._honor_person_request("Transférez-moi.")
-        self.agent._honor_person_request("Laissez faire.")
-        await self.settle()
-        self.assertEqual(self.forced, [])
-
-    async def test_nothing_is_forced_when_no_line_can_ring(self):
+    async def test_no_line_closed_or_off_is_said_plainly(self):
         cfg = {k: v for k, v in CFG.items() if k != "transferE164"}
         cases = {
             "no number": dict(cfg={**cfg, "emergencyTransferE164": None, "departments": []}),
@@ -213,13 +226,123 @@ class PersonRequestTests(FlowCase):
         for name, kwargs in cases.items():
             with self.subTest(name):
                 self.make_agent(**kwargs)
+                FakeScreened.made = []
                 await self.ask()
-                self.assertEqual(self.forced, [])
+                self.assertEqual(FakeScreened.made, [])  # nothing rings
+                self.assertEqual(len(self.session.replies), 1)  # but the caller is told
+                self.assertNotIn("now connected", self.session.replies[0])
+
+    async def test_an_emergency_uses_the_emergency_line(self):
+        self.call.emergency = True
+        FakeScreened.script = ["connected"]
+        await self.ask()
+        self.assertTrue(FakeScreened.made[0].emergency)
+
+    async def test_an_emergency_still_rings_after_hours(self):
+        self.make_agent({**CFG, "afterHours": True})
+        self.call.emergency = True
+        FakeScreened.script = ["connected"]
+        await self.ask()
+        self.assertEqual(len(FakeScreened.made), 1)
+
+    async def test_nothing_starts_when_the_model_already_started_it(self):
+        self.agent._honor_person_request("Transfer me.")
+        self.agent._transferring = True
+        await self.settle()
+        self.assertEqual(FakeScreened.made, [])
+
+    async def test_a_tool_call_in_the_grace_period_takes_it_over(self):
+        FakeScreened.script = ["connected"]
+        self.agent._honor_person_request("Transfer me.")
+        reply = await self.agent.transfer_to_human(ctx_for(self.session))
+        await self.settle()
+        self.assertIn("now connected", reply)
+        self.assertEqual(len(FakeScreened.made), 1)  # dialed once, not twice
+        self.assertFalse(FakeScreened.made[0].in_place)
+
+    async def test_the_same_sentence_heard_twice_dials_once(self):
+        FakeScreened.script = ["no_answer", "no_answer"]
+        self.agent._honor_person_request("Transfer me.")
+        self.agent._honor_person_request("Transfer me.")
+        await self.settle()
+        self.assertEqual(len(FakeScreened.made), 1)
+
+    async def test_a_change_of_mind_stops_it(self):
+        self.agent._honor_person_request("Transférez-moi.")
+        self.agent._honor_person_request("Laissez faire.")
+        await self.settle()
+        self.assertEqual(FakeScreened.made, [])
 
     async def test_no_more_rings_once_the_rounds_are_spent(self):
         self.agent._transfer_rounds = A.MAX_TRANSFER_ROUNDS
         await self.ask()
-        self.assertEqual(self.forced, [])
+        self.assertEqual(FakeScreened.made, [])
+        self.assertIn("did NOT connect", self.session.replies[-1])
+
+    async def test_a_caller_who_left_is_not_dialed_for(self):
+        self.job.room.remote_participants = {}
+        await self.ask()
+        self.assertEqual(FakeScreened.made, [])
+
+
+class EnvTransferNumberTests(PersonRequestTests.__base__):
+    """AGENT_TRANSFER_NUMBERS: the operator's numbers for a business line."""
+
+    transfers = WARM
+    LINE = "+14382314700"
+
+    async def asyncSetUp(self):
+        self._env = os.environ.get("AGENT_TRANSFER_NUMBERS")
+        os.environ["AGENT_TRANSFER_NUMBERS"] = f"{self.LINE}=+14389957350|+15145550199"
+        await super().asyncSetUp()
+        FakeScreened.script, FakeScreened.made, FakeScreened.hang = [], [], False
+        self._real, A.ScreenedTransfer = A.ScreenedTransfer, FakeScreened
+        self._pause, A.BETWEEN_ATTEMPTS_SECONDS = A.BETWEEN_ATTEMPTS_SECONDS, 0.0
+
+    async def asyncTearDown(self):
+        A.ScreenedTransfer, A.BETWEEN_ATTEMPTS_SECONDS = self._real, self._pause
+        if self._env is None:
+            os.environ.pop("AGENT_TRANSFER_NUMBERS", None)
+        else:
+            os.environ["AGENT_TRANSFER_NUMBERS"] = self._env
+        await super().asyncTearDown()
+
+    def dialed(self):
+        return [s.target.number for s in FakeScreened.made]
+
+    def agent_without_profile(self):
+        """TradeCatch never answered: no business profile at all for this call."""
+        from test_agent_flow import FakeSession, Harness
+
+        self.agent = Harness(
+            cfg=None, call=self.call, client=None, sip_identity="sip_1", transfers=self.transfers
+        )
+        self.agent.fake_session = self.session = FakeSession()
+        self.agent._ctx = self.job
+        self.agent.quiet_grace = 0
+        self.agent.patience_scale = 0
+        self.agent.person_request_grace = 0.02
+        return self.agent
+
+    async def test_the_environment_number_rings_when_the_profile_never_loaded(self):
+        self.agent_without_profile()
+        FakeScreened.script = ["no_answer", "connected"]
+        self.agent._honor_person_request("Je veux parler à une vraie personne.")
+        await self.settle()
+        self.assertEqual(self.dialed(), ["+14389957350", "+15145550199"])
+        self.assertTransfer(self.agent._call.transfer, {"completed": True})
+
+    async def test_the_profile_lines_ring_first_then_the_environment_ones(self):
+        FakeScreened.script = ["no_answer", "no_answer", "no_answer"]
+        await self.agent.transfer_call(ctx_for(self.session), "caller_request")
+        self.assertEqual(self.dialed(), [CFG["transferE164"], "+15145550199"])
+
+    async def test_another_business_line_never_gets_these_numbers(self):
+        self.call.number = "+15145550000"
+        self.agent_without_profile()
+        reply = await self.agent.transfer_call(ctx_for(self.session), "caller_request")
+        self.assertEqual(FakeScreened.made, [])
+        self.assertIn("Transfers are unavailable", reply)
 
 
 class AfterTransferTests(FlowCase):

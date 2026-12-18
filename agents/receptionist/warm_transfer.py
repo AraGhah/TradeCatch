@@ -28,7 +28,7 @@ from typing import Any
 from livekit import api, rtc
 from livekit.agents import AgentSession, get_job_context
 from livekit.agents.beta.workflows import WarmTransferResult, WarmTransferTask
-from livekit.agents.llm import ToolError
+from livekit.agents.llm import ToolError, ToolFlag, function_tool
 
 from routing import TransferTarget
 from transfer import (
@@ -39,6 +39,7 @@ from transfer import (
     sip_failure_hint,
     classify_tool_error,
     consult_instructions,
+    recipient_answer,
 )
 
 logger = logging.getLogger("tradecatch-transfer")
@@ -49,6 +50,14 @@ SETUP_GRACE_SECONDS = 12.0
 REPORT_GRACE_SECONDS = 8.0
 # The person's identity when they are dialed straight into the caller's room.
 BRIDGE_IDENTITY = "transfer-target"
+# A spoken yes connects only if the person started saying it this long after the
+# assistant began its introduction, so "Oui, allô ?" (how many people answer the phone)
+# never puts a caller through before the person knows who is waiting.
+INTRO_HEARD_SECONDS = 1.5
+ASK_AGAIN = (
+    "Do not hang up: you did not hear a clear no. Ask once more, in one short sentence, "
+    "whether they can take the call now, and tell them to say yes or press 1."
+)
 
 
 class ScreenedTransfer(WarmTransferTask):
@@ -94,6 +103,13 @@ class ScreenedTransfer(WarmTransferTask):
         self._caller_session: AgentSession | None = None
         self._finished = asyncio.Event()
         self._ready = asyncio.Event()
+        # What the screening conversation has heard, from its own events.
+        self._intro_at: float | None = None  # the assistant first started speaking
+        self._assistant_speaking = False
+        self._speech_at: float | None = None  # the person last started speaking
+        self._speech_overlapped = False  # ...while the assistant was speaking
+        self._answer: str | None = None  # last clear "yes" / "no" from the person
+        self._asked_again = False
 
     # -- lifecycle -------------------------------------------------------
 
@@ -130,6 +146,7 @@ class ScreenedTransfer(WarmTransferTask):
         consult = self._human_agent_sess
         if self.done() or consult is None:
             return
+        self._listen(consult)
         # The SDK waits for the recipient to speak first. A silent pickup still
         # needs to hear how to accept. Never greet over a reply already underway.
         if consult.agent_state == "listening" and consult.user_state != "speaking":
@@ -212,6 +229,9 @@ class ScreenedTransfer(WarmTransferTask):
         if who is not None and getattr(who, "identity", None) != self._human_agent_identity:
             return
         logger.info("transfer accepted with a keypress")
+        self._start_accept()
+
+    def _start_accept(self) -> None:
         task = asyncio.get_running_loop().create_task(self._accept_by_key())
         self._background.add(task)
         task.add_done_callback(self._background.discard)
@@ -226,7 +246,75 @@ class ScreenedTransfer(WarmTransferTask):
             await self.connect_to_caller()
         except Exception:
             # _merge_calls has already ended the attempt with a failure.
-            logger.exception("could not connect after the keypress")
+            logger.exception("could not connect after the acceptance")
+
+    # -- what the person says --------------------------------------------
+    #
+    # Accepting used to depend only on the screening model calling connect_to_caller.
+    # On a live call (2026-12-18 13:15) the person said "oui" over the end of an 11 s
+    # introduction and the model called decline_transfer: the line went dead on
+    # someone who had said yes. The transcript is now checked in code as well.
+
+    def _listen(self, consult: Any) -> None:
+        on = getattr(consult, "on", None)
+        if on is None:
+            return
+        on("agent_state_changed", self._on_assistant_state)
+        on("user_state_changed", self._on_person_state)
+        on("user_input_transcribed", self._on_person_words)
+
+    def _on_assistant_state(self, ev: Any) -> None:
+        speaking = getattr(ev, "new_state", None) == "speaking"
+        if speaking and self._intro_at is None:
+            self._intro_at = time.monotonic()
+        self._assistant_speaking = speaking
+
+    def _on_person_state(self, ev: Any) -> None:
+        if getattr(ev, "new_state", None) == "speaking":
+            self._speech_at = time.monotonic()
+            self._speech_overlapped = self._assistant_speaking
+
+    def _on_person_words(self, ev: Any) -> None:
+        if not getattr(ev, "is_final", False) or self.done() or self._merged:
+            return
+        answer = recipient_answer(getattr(ev, "transcript", ""))
+        if answer == "no":
+            self._answer = "no"
+            return
+        if answer != "yes":
+            return
+        started = self._speech_at if self._speech_at is not None else time.monotonic()
+        if self._intro_at is None or started < self._intro_at + INTRO_HEARD_SECONDS:
+            logger.info("a yes before the introduction was heard; the assistant decides")
+            return
+        self._answer = "yes"
+        if self._speech_overlapped:
+            # Said over the assistant: maybe "oui... oui..." while listening. Remember
+            # it; a decline_transfer from the model now connects instead.
+            logger.info("the person said yes while the assistant was speaking")
+            return
+        logger.info("transfer accepted by voice")
+        self._start_accept()
+
+    @function_tool(flags=ToolFlag.IGNORE_ON_ENTER)
+    async def decline_transfer(self, reason: str) -> str | None:
+        """Handles the case when the human agent explicitly declines to connect to the caller.
+
+        Args:
+            reason: A short explanation of why the human agent declined to connect to the caller
+        """
+        if self.done() or self._merged:
+            return None
+        if self._answer == "yes":
+            logger.info("decline overridden: the person said yes (%s)", reason[:80])
+            await self.connect_to_caller()
+            return None
+        if self._answer != "no" and not self._asked_again:
+            self._asked_again = True
+            logger.info("decline without a clear no; asking once more (%s)", reason[:80])
+            return ASK_AGAIN
+        await super().decline_transfer(reason)
+        return None
 
     async def _merge_calls(self) -> None:
         async with self._merge_lock:

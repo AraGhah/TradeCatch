@@ -28,6 +28,7 @@ picks up counts as an answer. Without a trunk both are a SIP REFER ("blind").
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
@@ -205,6 +206,63 @@ def sip_failure_hint(code: int | None) -> str:
     return ""
 
 
+# -- what the person who picked up said ------------------------------------
+
+# Said as "yes" in either language. "pas de problème" / "no problem" are yes too, so they
+# are rewritten before the refusal words are looked for.
+_YES_IDIOMS = re.compile(
+    r"\b(?:pas de probleme|pas de trouble|pas de souci|sans probleme|pourquoi pas|"
+    r"no problem|no worries|why not)\b"
+)
+_YES_WORDS = re.compile(
+    r"\b(?:oui|ouais|ouin|ouep|yes|yeah|yep|yup|ok|okay|d accord|parfait|correct|certain|"
+    r"certainement|bien sur|absolument|sure|of course|absolutely|go ahead|vas y|allez y|"
+    r"envoie|envoyez|passe(?:z)? (?:le|la|les) moi|transfere(?:z)? (?:le|la|les)|"
+    r"connecte(?:z)?|connect|put (?:him|her|them|it) through|"
+    r"je (?:le|la|les) prends|je prends l appel|i ll take (?:it|the call)|i can take (?:it|the call))\b"
+)
+_NO_WORDS = re.compile(
+    r"\b(?:non|no|nope|nah|pas|peux pas|peut pas|can t|cannot|can not|busy|occupee?|"
+    r"rappel\w*|call (?:\w+ )?back|plus tard|later|wrong number|mauvais numero|"
+    r"not now|refuse|decline)\b"
+)
+# A recording, not a person: these never count as an answer either way.
+_RECORDING_WORDS = re.compile(
+    r"\b(?:message|messagerie|boite vocale|voicemail|voice mail|bip|beep|tone|tonalite|"
+    r"laissez|leave|absent|joindre|reach|unavailable)\b"
+)
+# A question back ("oui, c'est qui ?") is not an acceptance; the assistant answers it.
+_QUESTION_WORDS = re.compile(r"\b(?:qui|quoi|pourquoi|comment|who|what|why|how)\b")
+_MAX_YES_WORDS = 10
+_MAX_NO_WORDS = 20
+
+
+def _plain_words(text: str | None) -> str:
+    """Lowercase words without accents or punctuation: "D'accord !" -> "d accord"."""
+    folded = unicodedata.normalize("NFKD", (text or "").lower())
+    plain = "".join(c for c in folded if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[a-z0-9]+", plain))
+
+
+def recipient_answer(text: str | None) -> str | None:
+    """What the person who picked up the transfer said: "yes", "no", or None if unclear.
+
+    Deliberately narrow. Only a short, plain acceptance ("oui", "ouais, passe-le-moi",
+    "yes", "OK") is a yes, so a voicemail greeting or a question never connects a caller.
+    Anything else is left to the screening assistant.
+    """
+    words = _plain_words(text)
+    if not words or _RECORDING_WORDS.search(words):
+        return None
+    words = _YES_IDIOMS.sub("ok", words)
+    count = len(words.split())
+    if count <= _MAX_NO_WORDS and _NO_WORDS.search(words):
+        return "no"
+    if count <= _MAX_YES_WORDS and _YES_WORDS.search(words) and not _QUESTION_WORDS.search(words):
+        return "yes"
+    return None
+
+
 def classify_tool_error(message: str) -> TransferFailure:
     """Map the reason LiveKit's warm-transfer task gave for ending without a connection."""
     text = (message or "").lower()
@@ -278,8 +336,9 @@ Do this, in order:
 1. When someone answers, say in one or two short sentences that you are calling from \
 {business}'s phone line, that a caller is on hold, and why (use the details above; never invent \
 any). Then ask them to say "yes" or press 1 if they can take the call now.
-2. If they clearly accept (they say yes, OK, put them through, or press 1), call connect_to_caller \
-immediately and say nothing more.
+2. If they clearly accept (they say yes, oui, ouais, OK, d'accord, put them through, or press 1), \
+call connect_to_caller immediately and say nothing more. A yes counts even when they said it \
+while you were still speaking.
 3. If they refuse, are busy, say it is a wrong number, or ask to be called back, call \
 decline_transfer with a short reason.
 4. If you hear a voicemail greeting, a recorded message, a beep, "leave a message" or an automated \

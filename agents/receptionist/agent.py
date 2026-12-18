@@ -84,8 +84,10 @@ from routing import (
     call_id_from_room,
     caller_number,
     dialed_number,
+    env_transfer_lines,
     own_transfer_leg,
     plan_transfer,
+    with_env_lines,
 )
 from tool_results import (
     format_availability,
@@ -126,6 +128,7 @@ from voice import (
     call_voice,
     cascade_settings,
     delivery_settings,
+    STT_LANGUAGES as STT_PIN_LANGUAGES,
     pin_stt_enabled,
     stt_extra,
     stt_language,
@@ -215,9 +218,10 @@ l'équipe vous confirme"), carry on, and never end the call because of it."""
 # the caller for up to the whole transfer budget.
 MAX_TRANSFER_ROUNDS = 2
 # The caller asked for a person: how long the model has to call the transfer tool itself
-# before the agent does it, and how long after that it is tried once more.
-PERSON_REQUEST_GRACE_SECONDS = 1.5
-PERSON_REQUEST_ATTEMPTS = 2
+# before code starts the transfer.
+PERSON_REQUEST_GRACE_SECONDS = 0.5
+# At most this long waiting for a lookup or backend run that may be the tool call.
+PERSON_REQUEST_MAX_WAIT_SECONDS = 3.0
 # The same sentence reaches the agent twice (final transcript, conversation item).
 PERSON_REQUEST_DEDUPE_SECONDS = 8.0
 # How long the report of a finished transferred conversation waits for the call's own.
@@ -278,6 +282,21 @@ CONFIRM_WAIT_SECONDS = 1.5
 SLOT_READBACK_TURNS = 6
 
 
+class _CodeRunContext:
+    """What transfer_call needs from a tool's RunContext, for a transfer code starts.
+
+    Code has no tool call: the floor is taken by interrupting the model first, and a
+    screened transfer runs in place (`_transfer_from_code`) instead of as an AgentTask.
+    """
+
+    def __init__(self, session: Any) -> None:
+        self.session = session
+
+    @contextlib.asynccontextmanager
+    async def foreground(self):
+        yield self
+
+
 class ReceptionistAgent(Agent):
     def __init__(
         self,
@@ -300,7 +319,9 @@ class ReceptionistAgent(Agent):
             cfg is None and client and getattr(client, "config_retryable", False)
             and call.number and sip_identity
         )
-        if self._retry_config:
+        # The operator's transfer numbers for this line (AGENT_TRANSFER_NUMBERS).
+        self._env_lines = env_transfer_lines(os.environ, call.number)
+        if self._retry_config or (cfg is None and self._env_lines and sip_identity):
             self._base_instructions = RECHECK_INSTRUCTIONS
         self._transfer_settings = with_business_settings(
             transfers or transfer_settings(os.environ), cfg
@@ -310,6 +331,9 @@ class ReceptionistAgent(Agent):
         # When the caller last asked for a person out loud and no transfer has started yet.
         self._person_asked_at: float | None = None
         self.person_request_grace = PERSON_REQUEST_GRACE_SECONDS
+        # True while code (not a tool call) runs a transfer: a screened transfer then
+        # runs in place, since LiveKit can await its task only inside a tool call.
+        self._transfer_from_code = False
         # When a person took the call, for the length of their conversation.
         self._connected_at: float | None = None
         self._report_sent = asyncio.Event()
@@ -917,59 +941,61 @@ class ReceptionistAgent(Agent):
             return
         if not self._sip_identity or not wants_person(text):
             return
-        if not self._has_config and not self._retry_config:
-            return
         now = time.monotonic()
         asked = self._person_asked_at
         if asked is not None and now - asked < PERSON_REQUEST_DEDUPE_SECONDS:
-            return
-        settings = self._transfer_settings
-        if settings.mode == "off" or self._transfer_rounds >= MAX_TRANSFER_ROUNDS:
-            return  # nothing can ring: the model offers a callback by its own rules
-        plan = plan_transfer(
-            self._cfg,
-            "emergency" if self._call.emergency else "caller_request",
-            business_number=self._call.number,
-            caller=self._call.from_e164,
-        )
-        if not plan.targets and not self._retry_config:
             return
         self._person_asked_at = now
         logger.info("caller asked for a person")
         self._spawn(self._ensure_transfer(now))
 
     async def _ensure_transfer(self, asked_at: float) -> None:
-        """The model gets a moment to call the tool itself; then it is made to.
+        """The model gets a short moment to call the transfer tool itself; then code
+        starts the transfer, and the caller is told what really happened.
 
-        LiveKit runs a screened transfer only inside a tool call, so code cannot start
-        one directly: it asks for a reply whose only allowed tool is the transfer.
+        This used to ask the model again with a forced tool_choice. gpt-live ignored it
+        on a live call (2026-12-18 13:11): it said "je vous transfère maintenant" three
+        times and nothing was ever dialed. Code now runs the same transfer_call the tool
+        does, so a request heard in the transcript always reaches the phone line, or the
+        caller hears why it cannot.
         """
-        tool = "transfer_emergency" if self._call.emergency else "transfer_to_human"
-        for _ in range(PERSON_REQUEST_ATTEMPTS):
-            await asyncio.sleep(self.person_request_grace)
-            while self._operation_pending():  # the model may be calling it right now
-                await asyncio.sleep(0.25)
-            if self._person_asked_at != asked_at or self._closing or self._transferring:
-                return
-            if not self._caller_present():
-                return
-            logger.warning("caller asked for a person and no transfer started; starting it")
-            with contextlib.suppress(Exception):
-                await self.session.interrupt()
-            if self._person_asked_at != asked_at:
-                return
-            self.session.generate_reply(
-                instructions=(
-                    f"The caller asked to speak with a person. Call {tool} now. Say nothing "
-                    "yourself: the tool makes the announcement."
-                ),
-                tool_choice={"type": "function", "function": {"name": tool}},
+        reason: Literal["caller_request", "emergency"] = (
+            "emergency" if self._call.emergency else "caller_request"
+        )
+        await asyncio.sleep(self.person_request_grace)
+        waited = 0.0
+        # The model may be calling the tool right now; never wait on it for long.
+        while self._operation_pending() and waited < PERSON_REQUEST_MAX_WAIT_SECONDS:
+            await asyncio.sleep(0.25)
+            waited += 0.25
+        if self._person_asked_at != asked_at or self._closing or self._transferring:
+            return  # taken up (by the tool), withdrawn, or the call is ending
+        if self._keep_job_alive or not self._caller_present():
+            return
+        logger.warning("caller asked for a person and the model did not start it; starting it")
+        with contextlib.suppress(Exception):
+            await self.session.interrupt()
+        if self._person_asked_at != asked_at or self._transferring:
+            return
+        self._transfer_from_code = True
+        try:
+            result = await self.transfer_call(_CodeRunContext(self.session), reason)
+        except Exception:
+            logger.exception("transfer started by code failed")
+            self._log_transfer("transfer_failed", level=logging.ERROR, failure="provider_error")
+            result = failure_message(
+                TransferFailure("provider_error"),
+                emergency=reason == "emergency",
+                attempts=0,
+                can_retry=False,
             )
-            # A forced reply needs longer than the model's own first chance.
-            await asyncio.sleep(self.person_request_grace * 3)
-        if self._person_asked_at == asked_at and not self._transferring and not self._closing:
-            self._person_asked_at = None
-            self._log_transfer("transfer_failed", level=logging.ERROR, failure="not_started")
+        finally:
+            self._transfer_from_code = False
+        if self._keep_job_alive or self._closing or not self._caller_present():
+            return  # connected to a person (the agent has left), or nobody to tell
+        # The words are the model's; what happened is not. The result says it plainly
+        # (no answer, no line, transfers off...) and asks for a callback offer.
+        self.session.generate_reply(instructions=result)
 
     def _request_language(self, wanted: str, source: str) -> None:
         if self._closing or self._transferring:
@@ -2356,6 +2382,11 @@ class ReceptionistAgent(Agent):
                     self._retry_config = False
             finally:
                 self._transferring = False
+        # The operator's numbers for this line (AGENT_TRANSFER_NUMBERS): what rings when
+        # the profile has no line or never loaded, and backups after its own lines.
+        cfg = with_env_lines(cfg, self._env_lines)
+        if cfg is not None and self._env_lines:
+            logger.info("transfer numbers from the environment for this line: %d", len(self._env_lines))
         if not cfg or not self._sip_identity:
             self._log_transfer("transfer_failed", level=logging.ERROR, failure="no_config")
             return (
@@ -2589,11 +2620,9 @@ class ReceptionistAgent(Agent):
             )
         task: ScreenedTransfer | DirectTransfer
         model = getattr(self.session, "llm", None)
-        screen_in_place = (
-            settings.mode == "warm"
-            and isinstance(model, RealtimeModel)
-            and not model.capabilities.manual_function_calls
-        )
+        realtime_in_place = isinstance(model, RealtimeModel) and not model.capabilities.manual_function_calls
+        # Code-started transfers have no tool call to await LiveKit's task in.
+        screen_in_place = settings.mode == "warm" and (realtime_in_place or self._transfer_from_code)
         if settings.mode == "bridge":
             task = DirectTransfer(
                 target=target,
@@ -2603,12 +2632,21 @@ class ReceptionistAgent(Agent):
             )
         else:
             consult = None
-            if screen_in_place:
+            if screen_in_place and realtime_in_place:
                 # The duplex caller model can stay on hold, but it cannot reliably
                 # start a second conversation before the recipient says hello.
                 voice = cascade_settings(os.environ)
+                # The person is addressed in the call's language. "multi" mishears short
+                # French answers on phone audio (live_eval/stt_bench.py), and a lost
+                # "oui" is a lost transfer.
+                spoken = self.heard_language() or self._call.language
                 consult = {
-                    "stt": inference.STT(voice.stt, language=voice.stt_language),
+                    "stt": inference.STT(
+                        voice.stt,
+                        language=stt_language(spoken)
+                        if spoken in STT_PIN_LANGUAGES
+                        else voice.stt_language,
+                    ),
                     "llm": inference.LLM(voice.llm),
                     "tts": _backup_voice(receptionist_name(self._cfg), self._call.language),
                     "vad": self.session.vad,

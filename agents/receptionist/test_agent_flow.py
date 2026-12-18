@@ -1755,6 +1755,14 @@ class FakeScreened:
     def __await__(self):
         return self._run().__await__()
 
+    in_place = False
+
+    async def screen_in_place(self, caller):
+        """How a transfer started by code (no tool call) runs the screening."""
+        self.in_place = True
+        self.caller = caller
+        await self._run()
+
     async def _run(self):
         if type(self).hang:
             await self._gate.wait()

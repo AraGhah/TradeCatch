@@ -130,6 +130,58 @@ def backup_lines(cfg: Mapping[str, Any]) -> list[str]:
     return list(dict.fromkeys([*([str(first)] if first else []), *listed]))[:MAX_BACKUP_LINES]
 
 
+ENV_TRANSFER_NUMBERS = "AGENT_TRANSFER_NUMBERS"
+
+
+def env_transfer_lines(env: Mapping[str, str], business_number: str | None) -> list[str]:
+    """Transfer numbers the operator set for this business line in the environment.
+
+    AGENT_TRANSFER_NUMBERS="+14382314700=+14389957350|+15145550199,+1438...=+1514..."
+    One entry per business line (the number the caller dialed), its numbers in the
+    order to ring them. Keyed by the line, never global: one agent answers every
+    business, and a caller must never be put through to another business's phone.
+    Malformed entries and numbers are ignored; the destination checks in
+    plan_transfer still apply to every number returned.
+    """
+    line = (business_number or "").strip()
+    if not line:
+        return []
+    for entry in re.split(r"[,;\s]+", env.get(ENV_TRANSFER_NUMBERS) or ""):
+        key, sep, numbers = entry.partition("=")
+        if not sep or key.strip() != line:
+            continue
+        found = [n.strip() for n in numbers.split("|") if _E164.match(n.strip())]
+        return list(dict.fromkeys(found))[: MAX_BACKUP_LINES + 1]
+    return []
+
+
+def with_env_lines(
+    cfg: Mapping[str, Any] | None, lines: list[str]
+) -> dict[str, Any] | None:
+    """The business profile with the environment's transfer numbers added.
+
+    The profile's own lines ring first (each business sets them in its dashboard);
+    the environment's fill in when it has none, and otherwise follow as backups.
+    Without a profile at all (TradeCatch did not answer), the environment's numbers
+    are the plan on their own and ring at any hour, since the business hours are unknown.
+    """
+    if not lines:
+        return dict(cfg) if cfg is not None else None
+    merged: dict[str, Any] = dict(cfg) if cfg is not None else {"transferHours": "always"}
+    rest = list(lines)
+    if not merged.get("transferE164"):
+        merged["transferE164"] = rest.pop(0)
+    backups = backup_lines(merged)
+    for number in rest:
+        if number != merged["transferE164"] and number not in backups:
+            backups.append(number)
+    if backups:
+        merged["backupTransferE164s"] = backups[:MAX_BACKUP_LINES]
+        if not merged.get("backupTransferE164"):
+            merged["backupTransferE164"] = backups[0]
+    return merged
+
+
 def own_transfer_leg(
     caller: str | None, dialed: str | None, caller_id: str | None = None
 ) -> bool:

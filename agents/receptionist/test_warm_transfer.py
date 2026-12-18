@@ -365,6 +365,9 @@ class AcceptingTests(ScreenedCase):
 class RefusalTests(ScreenedCase):
     async def test_a_contractor_who_declines_returns_the_caller(self):
         await self.originate()
+        # No clear "no" was heard: the assistant asks once more before hanging up.
+        self.assertEqual(await self.task.decline_transfer(reason="on another job"), W.ASK_AGAIN)
+        self.assertFalse(self.task.done())
         await self.task.decline_transfer(reason="on another job")
         self.assertTrue(self.task.done())
         self.assertEqual(self.task.failure.kind, "declined")
@@ -396,6 +399,131 @@ class RefusalTests(ScreenedCase):
         self.task.abort("caller_left")
         self.task.abort("provider_error")
         self.assertEqual(self.task.failure.kind, "caller_left")
+
+
+class FakeConsult(FakeRoom):
+    """The screening AgentSession's events, as LiveKit emits them."""
+
+    def assistant(self, state):
+        self.emit("agent_state_changed", SimpleNamespace(new_state=state))
+
+    def person(self, state):
+        self.emit("user_state_changed", SimpleNamespace(new_state=state))
+
+    def words(self, transcript, final=True):
+        self.emit("user_input_transcribed", SimpleNamespace(transcript=transcript, is_final=final))
+
+
+class SpokenAnswerTests(ScreenedCase):
+    """Saying yes must never hang up on the person (live call 2026-12-18 13:15)."""
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.clock = [100.0]
+        self._saved_time = W.time
+        W.time = SimpleNamespace(monotonic=lambda: self.clock[0])
+        await self.originate()
+        self.consult = FakeConsult("consult")
+        self.task._listen(self.consult)
+
+    async def asyncTearDown(self):
+        W.time = self._saved_time
+        await super().asyncTearDown()
+
+    def at(self, seconds):
+        self.clock[0] = 100.0 + seconds
+
+    def introduce(self, start=0.7, end=12.0):
+        self.at(start)
+        self.consult.assistant("speaking")
+        self.intro_end = end
+
+    def finish_intro(self):
+        self.at(self.intro_end)
+        self.consult.assistant("listening")
+
+    async def test_the_live_failure_a_yes_over_the_end_of_the_introduction_connects(self):
+        # 13:15:43 "Allô ?" at pickup, an 11 s introduction, "oui" over its last second,
+        # then the model called decline_transfer and the line went dead.
+        self.at(0.4)
+        self.consult.person("speaking")
+        self.consult.words("Allô ?")
+        self.consult.person("listening")
+        self.introduce(start=3.1, end=14.5)
+        self.at(13.1)
+        self.consult.person("speaking")
+        self.consult.words("Oui.")
+        await self.settle()
+        self.assertFalse(self.task.done())  # said over the assistant: not yet
+        self.finish_intro()
+        result = await self.task.decline_transfer(reason="no clear answer")
+        await self.settle()
+        self.assertIsNone(result)
+        self.assertTrue(self.task.connected)
+        self.assertEqual(len(self.job.moves), 1)
+
+    async def test_a_yes_after_the_introduction_connects_without_the_model(self):
+        self.introduce()
+        self.finish_intro()
+        self.at(13.0)
+        self.consult.person("speaking")
+        self.consult.words("Ouais, passe-le-moi")
+        await self.settle()
+        self.assertTrue(self.task.connected)
+        self.assertEqual(len(self.job.moves), 1)
+
+    async def test_answering_the_phone_with_oui_allo_does_not_connect(self):
+        self.at(0.2)
+        self.consult.person("speaking")
+        self.introduce(start=0.7)
+        self.at(1.0)
+        self.consult.words("Oui ?")
+        await self.settle()
+        self.assertFalse(self.task.done())
+        self.assertEqual(self.job.moves, [])
+
+    async def test_interim_transcripts_and_unclear_words_do_nothing(self):
+        self.introduce()
+        self.finish_intro()
+        self.at(13.0)
+        self.consult.person("speaking")
+        self.consult.words("oui", final=False)
+        self.consult.words("Oui, c'est qui ?")
+        await self.settle()
+        self.assertFalse(self.task.done())
+
+    async def test_a_clear_no_declines_at_once(self):
+        self.introduce()
+        self.finish_intro()
+        self.at(13.0)
+        self.consult.person("speaking")
+        self.consult.words("Non, je peux pas, je suis sur un chantier")
+        await self.task.decline_transfer(reason="busy")
+        self.assertTrue(self.task.done())
+        self.assertEqual(self.task.failure.kind, "declined")
+        self.assertEqual(self.job.moves, [])
+
+    async def test_a_no_after_a_yes_said_over_the_assistant_wins(self):
+        self.introduce()
+        self.at(5.0)
+        self.consult.person("speaking")
+        self.consult.words("oui")  # listening, not accepting
+        self.finish_intro()
+        self.at(13.0)
+        self.consult.person("speaking")
+        self.consult.words("Non, rappelle-le plus tard")
+        await self.task.decline_transfer(reason="call back later")
+        self.assertEqual(self.task.failure.kind, "declined")
+        self.assertEqual(self.job.moves, [])
+
+    async def test_a_voicemail_greeting_never_connects(self):
+        self.introduce()
+        self.at(2.4)
+        self.consult.person("speaking")
+        self.consult.words("Oui bonjour, vous êtes bien chez Jean, laissez-moi un message")
+        await self.task.voicemail_detected()
+        self.assertEqual(self.task.failure.kind, "voicemail")
+        self.assertEqual(self.job.moves, [])
 
 
 class DeadlineTests(ScreenedCase):
