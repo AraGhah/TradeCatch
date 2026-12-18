@@ -117,12 +117,38 @@ The model has two transfer tools, `transfer_to_human(department?)` and
   the call critical).
 * **Logs.** Structured events `transfer_requested`, `transfer_accepted`,
   `transfer_failed`, `transfer_timeout`, `transfer_fallback_started`,
-  `transfer_fallback_completed`, with an allow-list of fields (call id, reason,
+  `transfer_fallback_completed`, `transfer_ended`, `callback_requested`, with an allow-list of fields (call id, reason,
   mechanism, line label, failure kind, SIP code, attempt, `answer_confirmed`). No
   phone numbers, keys or caller speech.
 * **Prompt.** The agent appends its own `TRANSFER_POLICY` to the business's
   instructions, so the tool names and rules are right even if the backend prompt is
   older than the agent.
+
+* **A request is never left hanging.** The model is told to call the tool at once. Behind
+  it, `transfer_request.py` recognizes a request for a person in the caller's own words
+  (French and English); when no transfer has started 1.5 s later the agent makes the model
+  call the tool. "Laissez faire" / "never mind" cancels it.
+* **Loops.** A transfer leg shows the business's number. If an employee's phone forwards
+  it back to the business, the agent recognizes its own number as the caller
+  (`routing.own_transfer_leg`), hangs up and the transfer moves on.
+* **Callback.** After a failed transfer, or whenever the caller asks, `request_callback`
+  keeps when it suits them and why. It is sent with the call report.
+* **Record.** The report lists every line rung (`transfer.attempts`: outcome, SIP code,
+  seconds). When the two people hang up, a second report adds how long they talked
+  (`talkSeconds`, event `transfer_ended`).
+
+### What each business chooses
+
+The owner's dashboard settings arrive with the call's config and can only narrow what the
+operator allows below:
+
+| Config field | Meaning |
+| --- | --- |
+| `transferMode` | `warm` (default): summary, then the person accepts. `cold`: their phone rings straight into the caller's room (`cold_transfer.py`), with hold music, no summary and no screening. A voicemail that answers a cold transfer counts as connected, so it is never reported as `answerConfirmed`. |
+| `backupTransferE164s` | Up to three further numbers, rung in order. |
+| `transferHours` | `always` or `business_hours`. |
+| `transferRingSeconds` | Ring time per number, kept within 10 to 60 s. |
+| `transferConfirmSeconds` | Warm only: time to accept after picking up, 15 to 120 s. |
 
 `AGENT_TRANSFER_MODE` picks the mechanism (default `auto`):
 
@@ -135,11 +161,13 @@ The model has two transfer tools, `transfer_to_human(department?)` and
 
 If the first line fails and the owner configured another one, the next is tried
 (emergency: emergency line, then the general line; a department: its line, then the
-general line; then the owner's secondary transfer number, sent as `backupTransferE164`.
+general line; then the owner's backup numbers in order, sent as `backupTransferE164s`
+(an older backend sends one, `backupTransferE164`).
 The general and backup lines ring only when the owner's hours rule lets them). A phone-system failure (bad credentials, geographic
 permission, provider outage) stops after the first attempt, because a second number
 would fail the same way. A whole attempt is bounded: ring time + confirmation time,
-and the total is capped by `AGENT_TRANSFER_BUDGET_SECONDS`.
+and the total is capped by `AGENT_TRANSFER_BUDGET_SECONDS`. A business that rings longer
+than the default gets enough total time for one backup line.
 
 Why a keypress: for the SIP layer a voicemail greeting is an *answered* call
 (`wait_until_answered` returns), so the contractor has to do something a recording
