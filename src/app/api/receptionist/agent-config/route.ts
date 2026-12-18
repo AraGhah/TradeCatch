@@ -50,6 +50,14 @@ export async function GET(request: NextRequest) {
       (c) => c.enabled && digits(c.phoneNumberE164) === digits(number),
     );
   let config = findConfig();
+  // An instance that started while another request was loading the profiles skips
+  // that load and holds an empty set (refresh() never awaits another request's
+  // load). On 2026-12-18 15:11 a real line was then answered 404 and the call ran
+  // on the agent's defaults. A miss is checked against its own fresh load first.
+  if (!config) {
+    await runtime.refresh(true);
+    config = findConfig();
+  }
 
   // The cached profile set can be ~30 s old on this instance. A business that
   // just switched its receptionist off must not have it answer another call,

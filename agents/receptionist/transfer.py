@@ -470,9 +470,18 @@ def announcement_language(language: str | None) -> str:
     return "fr"
 
 
-def transfer_announcement(language: str | None, emergency: bool) -> str:
-    """The fixed sentence for this call's language."""
-    return TRANSFER_ANNOUNCEMENTS[(announcement_language(language), bool(emergency))]
+def transfer_announcement(
+    language: str | None, emergency: bool, already_announced: bool = False
+) -> str:
+    """The fixed sentence for this call's language. When the receptionist has just said
+    "je vous transfère" itself, only the request to hold is left to say."""
+    code = announcement_language(language)
+    if already_announced:
+        return HOLD_ONLY[code]
+    return TRANSFER_ANNOUNCEMENTS[(code, bool(emergency))]
+
+
+HOLD_ONLY = {"fr": "Donnez-moi une petite seconde.", "en": "Please give me a second."}
 
 
 def hold_line(language: str | None, emergency: bool) -> str:

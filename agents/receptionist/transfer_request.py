@@ -148,6 +148,39 @@ def offers_transfer(agent_text: str | None) -> bool:
     return "?" in raw and bool(_OFFER.search(_words(raw)))
 
 
+# The receptionist saying it IS putting the caller through ("Bien sûr, je vous transfère à
+# quelqu'un de l'équipe."). On 2026-12-18 15:10 the model said exactly that and never
+# called the tool: the caller waited in silence. Code holds the receptionist to its word.
+_ANNOUNCE = re.compile(
+    r"\b(?:je vous (?:transfere|passe|connecte|mets? en (?:contact|relation|communication|ligne))|"
+    r"je vais vous (?:transferer|passer|connecter|mettre en (?:contact|relation|communication|ligne))|"
+    r"je transfere (?:votre appel|l appel)|"
+    r"i m (?:transferring|connecting) you|i am (?:transferring|connecting) you|"
+    r"i ll (?:transfer|connect) you|i will (?:transfer|connect) you|let me (?:transfer|connect) you|"
+    r"i ll put you through|transferring (?:you|your call) now)\b"
+)
+# "Si vous voulez, je vous transfère", "I can't transfer you", "once ..., I'll connect you".
+_ANNOUNCE_BEFORE = re.compile(
+    r"\b(?:si|if|quand|lorsque|when|once|des que|as soon as|pas|not|never|jamais|"
+    r"can t|cannot|unable|impossible|pourrais|could|would)\b"
+)
+_ANNOUNCE_BEFORE_WORDS = 5
+
+
+def announces_transfer(agent_text: str | None) -> bool:
+    """The receptionist told the caller, as a statement, that it is transferring them now.
+    A question is an offer (offers_transfer); a negation or a condition is not a promise."""
+    raw = (agent_text or "").strip()
+    if not raw or "?" in raw:
+        return False
+    words = _words(raw)
+    for match in _ANNOUNCE.finditer(words):
+        before = " ".join(words[: match.start()].split()[-_ANNOUNCE_BEFORE_WORDS:])
+        if not _ANNOUNCE_BEFORE.search(before):
+            return True
+    return False
+
+
 def accepts_offer(text: str | None) -> bool:
     """A short yes to that offer ("Oui, s'il vous plaît", "Yes please")."""
     words = _words(text)

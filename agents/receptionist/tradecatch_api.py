@@ -33,6 +33,8 @@ BOOK_ATTEMPTS = 2
 AVAILABILITY_ATTEMPTS = 2
 AVAILABILITY_BUDGET_SECONDS = 12.0
 RETRY_PAUSE_SECONDS = 1.0
+# Before the one extra read of a 404 settings answer (a cold server's empty cache).
+NOT_FOUND_RETRY_PAUSE_SECONDS = 0.5
 # The longest a caller waits in silence on one booking-type tool, retries included.
 LIVE_TOOL_BUDGET_SECONDS = 10.0
 # A retry needs at least this long to be worth making.
@@ -63,6 +65,8 @@ class TradeCatchClient:
         }
         self._session = session
         self._retry_pause = retry_pause
+        # HTTP status of the last settings read that got an answer (None: no answer).
+        self._config_status: int | None = None
         # This client is scoped to one call. Only transient failures may be
         # checked again if the caller later asks for a person.
         self.config_retryable = False
@@ -155,12 +159,31 @@ class TradeCatchClient:
     async def fetch_business_config(
         self, number: str, caller: str | None = None
     ) -> dict[str, Any] | None:
+        """The business's settings for the dialed number, read once more after a 404.
+
+        A Worker instance that starts while another request is loading the profiles
+        answers from an empty cache: 404 for a line that exists. On 2026-12-18 15:11 that
+        answered a real call with the default settings ("Bonjour, ici Lucie" instead of
+        the business's Sophie). The second read asks for the same number only, so it can
+        never return another business's settings.
+        """
+        config = await self._read_business_config(number, caller)
+        if config is None and self._config_status == 404:
+            logger.warning("agent-config returned 404; reading it once more")
+            await asyncio.sleep(min(self._retry_pause, NOT_FOUND_RETRY_PAUSE_SECONDS))
+            config = await self._read_business_config(number, caller)
+        return config
+
+    async def _read_business_config(
+        self, number: str, caller: str | None = None
+    ) -> dict[str, Any] | None:
         """Keep a slow first read alive while retrying within the original ring budget.
 
         Two serial four-second timeouts lose every response that takes five seconds.
         Only overlap reads of this exact number and caller. A 4xx never starts a retry.
         """
         self.config_retryable = False
+        self._config_status = None
         timeout = _seconds("AGENT_CONFIG_TIMEOUT_SECONDS", CONFIG_TIMEOUT_SECONDS)
         budget = 2 * timeout + self._retry_pause
         params = {"number": number, **({"from": caller} if caller else {})}
@@ -178,6 +201,7 @@ class TradeCatchClient:
                 if done:
                     result = first.result()
                     if result is not None and result[0] < 500:
+                        self._config_status = result[0]
                         return self._parse_config(*result)
                     pending.clear()
                     await asyncio.sleep(self._retry_pause)
@@ -195,6 +219,7 @@ class TradeCatchClient:
                     # load and see an empty cache. Let the original read finish.
                     if task is retry and result[0] == 404 and first in pending and first not in done:
                         continue
+                    self._config_status = result[0]
                     return self._parse_config(*result)
         except TimeoutError:
             pass

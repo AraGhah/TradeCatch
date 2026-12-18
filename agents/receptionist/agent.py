@@ -114,7 +114,13 @@ from transfer import (
     transfer_settings,
     with_business_settings,
 )
-from transfer_request import accepts_offer, cancels_request, offers_transfer, wants_person
+from transfer_request import (
+    accepts_offer,
+    announces_transfer,
+    cancels_request,
+    offers_transfer,
+    wants_person,
+)
 from vad_settings import describe as describe_vad, vad_load_options
 from tuning import (
     cascade_turn_handling,
@@ -228,6 +234,11 @@ PERSON_REQUEST_MAX_WAIT_SECONDS = 3.0
 PERSON_REQUEST_DEDUPE_SECONDS = 8.0
 # A yes counts as accepting the receptionist's offer of a transfer for this long.
 TRANSFER_OFFER_SECONDS = 30.0
+# The receptionist said "je vous transfère" itself: the tool call of that same reply gets
+# this long to start before code starts the transfer it promised.
+ANNOUNCED_TRANSFER_GRACE_SECONDS = 1.0
+# ...and the hold line then only asks for a second, instead of announcing it twice.
+ANNOUNCED_TRANSFER_RECENT_SECONDS = 10.0
 # How long the report of a finished transferred conversation waits for the call's own.
 REPORT_WAIT_SECONDS = 8.0
 # How long the "please hold" line may take before ringing starts anyway.
@@ -340,6 +351,8 @@ class ReceptionistAgent(Agent):
         self._transfer_from_code = False
         # When the receptionist last offered to put the caller through to a person.
         self._transfer_offered_at: float | None = None
+        # When the receptionist last told the caller it was transferring them.
+        self._transfer_announced_at: float | None = None
         # When a person took the call, for the length of their conversation.
         self._connected_at: float | None = None
         self._report_sent = asyncio.Event()
@@ -970,7 +983,25 @@ class ReceptionistAgent(Agent):
         logger.info("caller asked for a person")
         self._spawn(self._ensure_transfer(now))
 
-    async def _ensure_transfer(self, asked_at: float) -> None:
+    def _honor_transfer_announcement(self, text: str | None) -> None:
+        """The receptionist said "je vous transfère" (a statement, not an offer): the
+        transfer must happen. On 2026-12-18 15:10 the model said "Bien sûr, je vous
+        transfère à quelqu'un de l'équipe." for a garbled request it did not act on, and the
+        caller waited in silence until they hung up."""
+        if not announces_transfer(text):
+            return
+        now = time.monotonic()
+        self._transfer_announced_at = now
+        if self._closing or self._transferring or self._keep_job_alive or not self._sip_identity:
+            return
+        asked = self._person_asked_at
+        if asked is not None and now - asked < PERSON_REQUEST_DEDUPE_SECONDS:
+            return  # a request of the caller's is already being honored
+        self._person_asked_at = now
+        logger.info("the receptionist announced a transfer")
+        self._spawn(self._ensure_transfer(now, grace=ANNOUNCED_TRANSFER_GRACE_SECONDS))
+
+    async def _ensure_transfer(self, asked_at: float, grace: float | None = None) -> None:
         """The model gets a short moment to call the transfer tool itself; then code
         starts the transfer, and the caller is told what really happened.
 
@@ -983,7 +1014,7 @@ class ReceptionistAgent(Agent):
         reason: Literal["caller_request", "emergency"] = (
             "emergency" if self._call.emergency else "caller_request"
         )
-        await asyncio.sleep(self.person_request_grace)
+        await asyncio.sleep(self.person_request_grace if grace is None else grace)
         waited = 0.0
         # The model may be calling the tool right now; never wait on it for long.
         while self._operation_pending() and waited < PERSON_REQUEST_MAX_WAIT_SECONDS:
@@ -1310,6 +1341,7 @@ class ReceptionistAgent(Agent):
             self._agent_turn_at = now
             self._unanswered_nudges = 0
             self._transfer_offered_at = now if offers_transfer(item.text_content) else None
+            self._honor_transfer_announcement(item.text_content)
             self._check_booking_claim(item.text_content)
         if speaker and self._call.turns_total and self._call.turns_total % MEMO_EVERY_TURNS == 0:
             # Long call: restate what is known, so it survives the model's context limit.
@@ -2626,10 +2658,16 @@ class ReceptionistAgent(Agent):
         A speech-to-speech voice without a separate voice still needs the model.
         """
         session = context.session
+        announced = self._transfer_announced_at
+        already = (
+            announced is not None
+            and time.monotonic() - announced < ANNOUNCED_TRANSFER_RECENT_SECONDS
+        )
         try:
             if getattr(session, "tts", None) is not None:
                 speech = session.say(
-                    transfer_announcement(language, emergency), allow_interruptions=False
+                    transfer_announcement(language, emergency, already_announced=already),
+                    allow_interruptions=False,
                 )
             else:
                 model = getattr(session, "llm", None)

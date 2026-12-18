@@ -140,11 +140,26 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("instructions", config)
 
     async def test_config_for_an_unknown_number_is_none(self):
-        self.statuses = [404]
+        self.statuses = [404, 404]
         self.assertIsNone(await self.client.fetch_business_config("+19995550000"))
-        # Final: an unknown number is never retried into some other answer.
-        self.assertEqual(len(self.requests), 1)
+        # Read once more (a cold server's empty cache), the same number only; then final.
+        self.assertEqual(len(self.requests), 2)
+        self.assertEqual({r["query"]["number"] for r in self.requests}, {"+19995550000"})
         self.assertFalse(self.client.config_retryable)
+
+    async def test_a_cold_server_404_is_read_again(self):
+        # 2026-12-18 15:11: a real line got 404 from a server whose profiles were still
+        # loading, and the call was answered with the default settings ("Lucie").
+        self.statuses = [404]
+        self.payload = {"config": {"instructions": "hi", "receptionistName": "Sophie"}}
+        config = await self.client.fetch_business_config("+14382314700")
+        self.assertEqual(config["receptionistName"], "Sophie")
+        self.assertEqual(len(self.requests), 2)
+
+    async def test_other_refusals_are_not_read_again(self):
+        self.statuses = [401]
+        self.assertIsNone(await self.client.fetch_business_config("+14382314700"))
+        self.assertEqual(len(self.requests), 1)
 
     async def test_slow_config_can_finish_while_the_retry_is_pending(self):
         reads = []

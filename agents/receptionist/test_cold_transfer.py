@@ -239,6 +239,49 @@ class PersonRequestTests(FlowCase):
         await self.ask("Oui, s'il vous plaît.")
         self.assertEqual(len(FakeScreened.made), 1)
 
+    def receptionist_says(self, text):
+        self.agent._on_item(SimpleNamespace(item=SimpleNamespace(
+            type="message", role="assistant", text_content=text,
+        )))
+
+    async def test_a_transfer_the_receptionist_announces_is_carried_out(self):
+        # 2026-12-18 15:10: "Concernant avec votre personne" (a garbled request), the model
+        # said "Bien sûr, je vous transfère à quelqu'un de l'équipe." and dialed nobody.
+        said = []
+
+        def say(text, allow_interruptions=True, **_):
+            said.append(text)
+            return self.session.handle_factory()
+
+        self.session.tts = object()
+        self.session.say = say
+        FakeScreened.script = ["connected"]
+        grace, A.ANNOUNCED_TRANSFER_GRACE_SECONDS = A.ANNOUNCED_TRANSFER_GRACE_SECONDS, 0.02
+        try:
+            self.receptionist_says("Bien sûr, je vous transfère à quelqu’un de l’équipe.")
+            await self.settle()
+        finally:
+            A.ANNOUNCED_TRANSFER_GRACE_SECONDS = grace
+        self.assertEqual(len(FakeScreened.made), 1)
+        self.assertTransfer(self.agent._call.transfer, {"completed": True})
+        # Already announced: only the request to hold is left to say, not a second announcement.
+        self.assertEqual(said, ["Donnez-moi une petite seconde."])
+
+    async def test_an_offer_or_a_refusal_is_not_an_announcement(self):
+        FakeScreened.script = ["connected"]
+        grace, A.ANNOUNCED_TRANSFER_GRACE_SECONDS = A.ANNOUNCED_TRANSFER_GRACE_SECONDS, 0.02
+        try:
+            for text in (
+                "Voulez-vous que je vous transfère à quelqu'un ?",
+                "Je ne peux pas vous transférer pour le moment.",
+                "Si vous voulez, je vous transfère à Marc.",
+            ):
+                self.receptionist_says(text)
+            await self.settle()
+        finally:
+            A.ANNOUNCED_TRANSFER_GRACE_SECONDS = grace
+        self.assertEqual(FakeScreened.made, [])
+
     async def test_a_plain_yes_without_an_offer_transfers_nobody(self):
         FakeScreened.script = ["connected"]
         await self.ask("Oui, s'il vous plaît.")

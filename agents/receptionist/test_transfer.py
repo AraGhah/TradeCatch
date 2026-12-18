@@ -52,6 +52,37 @@ class TransferOfferTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(accepts_offer(text))
 
+    def test_an_announcement_is_a_promise_to_transfer_now(self):
+        from transfer_request import announces_transfer
+
+        for text in (
+            "Bien sûr, je vous transfère à quelqu’un de l’équipe.",
+            "Je vais vous transférer à un technicien.",
+            "D'accord, je vous mets en contact avec Marc.",
+            "Of course, I'm transferring you now. Please give me a second.",
+            "Sure, I'll connect you with someone from the team.",
+            "Je vous transfère maintenant, ne quittez pas.",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(announces_transfer(text))
+        for text in (
+            "Voulez-vous que je vous transfère à quelqu'un ?",
+            "Je ne peux pas vous transférer pour le moment.",
+            "Si vous voulez, je vous transfère à Marc.",
+            "I can't transfer you right now, but I can take a message.",
+            "If you'd like, I'll connect you with Marc.",
+            "Je n'ai pas pu vous transférer.",
+            "Quelle est votre adresse?",
+            None,
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(announces_transfer(text))
+
+    def test_after_its_own_announcement_the_hold_line_only_asks_for_a_second(self):
+        self.assertEqual(transfer_announcement("fr", False, already_announced=True), "Donnez-moi une petite seconde.")
+        self.assertEqual(transfer_announcement("en", True, already_announced=True), "Please give me a second.")
+
+
 TRUNK = {"LIVEKIT_SIP_OUTBOUND_TRUNK": "ST_abc123XYZ"}
 
 
