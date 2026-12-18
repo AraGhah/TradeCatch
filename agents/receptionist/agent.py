@@ -153,6 +153,12 @@ Never state prices, availability or hours, and never say anything is
 booked or confirmed. If anyone is in danger, tell the caller to hang up and call 911.
 Never say you will transfer the call: no transfer is available."""
 
+RECHECK_INSTRUCTIONS = """The business settings were slow to load. Do not promise a transfer,
+booking or delivery. If the caller asks to speak to a person, call transfer_to_human now to
+check the line again before answering. For emergencies call transfer_emergency. If anyone is
+in danger first tell them to hang up and call 911. Never ask for a destination number.
+If the check fails, offer to take a message and explain that delivery is unconfirmed."""
+
 # Appended to every business's instructions, after the backend's text, so the
 # tool names and the rules are right even before the backend is redeployed.
 TRANSFER_POLICY = """# HUMAN TRANSFERS (these rules override anything above about transfers)
@@ -290,6 +296,12 @@ class ReceptionistAgent(Agent):
         self._call = call
         self._client = client
         self._sip_identity = sip_identity
+        self._retry_config = bool(
+            cfg is None and client and getattr(client, "config_retryable", False)
+            and call.number and sip_identity
+        )
+        if self._retry_config:
+            self._base_instructions = RECHECK_INSTRUCTIONS
         self._transfer_settings = with_business_settings(
             transfers or transfer_settings(os.environ), cfg
         )
@@ -903,7 +915,9 @@ class ReceptionistAgent(Agent):
             return
         if self._closing or self._transferring or self._keep_job_alive:
             return
-        if not self._has_config or not self._sip_identity or not wants_person(text):
+        if not self._sip_identity or not wants_person(text):
+            return
+        if not self._has_config and not self._retry_config:
             return
         now = time.monotonic()
         asked = self._person_asked_at
@@ -918,7 +932,7 @@ class ReceptionistAgent(Agent):
             business_number=self._call.number,
             caller=self._call.from_e164,
         )
-        if not plan.targets:
+        if not plan.targets and not self._retry_config:
             return
         self._person_asked_at = now
         logger.info("caller asked for a person")
@@ -1364,6 +1378,7 @@ class ReceptionistAgent(Agent):
             listener.cancel()
 
     def _on_close(self, ev: Any) -> None:
+        self._closing = True
         self._stop_language_detection()
         summary = self._latency.summary()
         if summary is not None:
@@ -2317,23 +2332,43 @@ class ReceptionistAgent(Agent):
             language=self._call.language,
             mechanism=self._transfer_settings.mode,
         )
-        if not self._has_config or not self._sip_identity:
+        if self._keep_job_alive:
+            return "The caller is already connected to a person. Say nothing more."
+        if self._transferring:
+            return "A transfer is already in progress. Say nothing more."
+
+        cfg = self._cfg if self._has_config else None
+        settings = self._transfer_settings
+        if self._retry_config and self._client and self._sip_identity and self._caller_present():
+            # Recover routing only. Never enable booking or bypass a caller
+            # policy discovered after the fallback greeting.
+            self._transferring = True
+            try:
+                async with self._working(context):
+                    fresh = await self._client.fetch_business_config(
+                        self._call.number, self._call.from_e164 or "anonymous"
+                    )
+                if fresh and fresh.get("answering") is not False and "callerPolicy" not in fresh:
+                    cfg = fresh
+                    settings = with_business_settings(settings, fresh)
+                    logger.info("recovered transfer settings after initial config failure")
+                elif not self._client.config_retryable:
+                    self._retry_config = False
+            finally:
+                self._transferring = False
+        if not cfg or not self._sip_identity:
             self._log_transfer("transfer_failed", level=logging.ERROR, failure="no_config")
             return (
                 "Transfers are unavailable on this call. Apologize briefly and "
                 "take the caller's details for a callback."
                 + (" Tell them to hang up and call 911 if anyone is in danger." if emergency else "")
             )
-        if self._keep_job_alive:
-            return "The caller is already connected to a person. Say nothing more."
-        if self._transferring:
-            return "A transfer is already in progress. Say nothing more."
-        if not self._caller_present():
+        if self._closing or not self._caller_present():
             self._log_transfer("transfer_failed", failure="caller_left")
             return "The caller has already left the call. Say nothing more."
 
         plan = plan_transfer(
-            self._cfg,
+            cfg,
             reason,
             department,
             business_number=self._call.number,
@@ -2355,7 +2390,6 @@ class ReceptionistAgent(Agent):
             self._log_fallback(emergency)
             return plan.refusal or "No transfer is possible. Offer a callback."
 
-        settings = self._transfer_settings
         if settings.mode == "off":
             # A configuration problem, not a business rule: make it loud in the logs.
             logger.error("transfer requested but unavailable: %s", settings.problem)
