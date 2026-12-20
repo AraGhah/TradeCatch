@@ -433,6 +433,65 @@ class EnvTransferNumberTests(PersonRequestTests.__base__):
         self.assertEqual(FakeScreened.made, [])
         self.assertIn("Transfers are unavailable", reply)
 
+    def essential_profile(self):
+        """What TradeCatch serves for a plan without live transfer: no lines, and a False."""
+        cfg = {
+            **CFG,
+            "transferAllowed": False,
+            "transferE164": None,
+            "backupTransferE164": None,
+            "backupTransferE164s": [],
+            "emergencyTransferE164": None,
+            "departments": [],
+        }
+        return self.make_agent(cfg)
+
+    async def test_a_plan_without_transfer_never_rings_the_environment_numbers(self):
+        self.essential_profile()
+        reply = await self.agent.transfer_call(ctx_for(self.session), "caller_request")
+        self.assertEqual(FakeScreened.made, [])
+        self.assertIn("does not offer live transfers", reply)
+        self.assertIn("calls them back", reply)
+
+    async def test_a_plan_without_transfer_refuses_emergencies_with_the_911_instruction(self):
+        self.essential_profile()
+        reply = await self.agent.transfer_call(ctx_for(self.session), "emergency")
+        self.assertEqual(FakeScreened.made, [])
+        self.assertIn("911", reply)
+        self.assertIn("urgent callback", reply)
+
+    async def test_a_plan_without_transfer_leaves_the_receptionist_answer_alone(self):
+        # "Je veux parler à quelqu'un" on Essential: the model offers a callback; code
+        # must not cut it off to start a transfer that can only be refused.
+        self.essential_profile()
+        self.agent._honor_person_request("Je veux parler à une vraie personne.")
+        self.agent._honor_person_request("Can I speak to a real person?")
+        await self.settle()
+        self.assertEqual(FakeScreened.made, [])
+        self.assertEqual(self.session.interrupts, 0)
+        self.assertEqual(self.session.replies, [])
+        self.assertIsNone(self.agent._person_asked_at)
+
+    async def test_a_transfer_wrongly_announced_on_a_plan_without_it_is_corrected(self):
+        # The model breaks its instructions and says "je vous transfère": nothing rings,
+        # and the caller is told the truth instead of waiting in silence.
+        self.essential_profile()
+        grace, A.ANNOUNCED_TRANSFER_GRACE_SECONDS = A.ANNOUNCED_TRANSFER_GRACE_SECONDS, 0.02
+        try:
+            self.agent._honor_transfer_announcement("Bien sûr, je vous transfère à quelqu'un.")
+            await self.settle()
+        finally:
+            A.ANNOUNCED_TRANSFER_GRACE_SECONDS = grace
+        self.assertEqual(FakeScreened.made, [])
+        self.assertEqual(len(self.session.replies), 1)
+        self.assertIn("Never say you are transferring", self.session.replies[0])
+
+    async def test_a_professional_profile_keeps_the_environment_backups(self):
+        self.make_agent({**CFG, "transferAllowed": True})
+        FakeScreened.script = ["no_answer", "no_answer", "no_answer"]
+        await self.agent.transfer_call(ctx_for(self.session), "caller_request")
+        self.assertEqual(self.dialed(), [CFG["transferE164"], "+15145550199"])
+
 
 class AfterTransferTests(FlowCase):
     transfers = WARM

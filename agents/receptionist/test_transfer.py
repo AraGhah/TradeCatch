@@ -452,6 +452,48 @@ class EnvTransferLinesTests(unittest.TestCase):
         self.assertEqual(plan.targets, ())
         self.assertIn("business_line", plan.rejected)
 
+    def test_a_plan_without_transfer_gets_no_environment_numbers(self):
+        essential = {"transferAllowed": False, "transferE164": None}
+        cfg = with_env_lines(essential, ["+14389957350", "+15145550199"])
+        self.assertEqual(cfg, essential)
+        for reason in ("caller_request", "emergency"):
+            with self.subTest(reason=reason):
+                plan = plan_transfer(cfg, reason, business_number=self.LINE)
+                self.assertEqual(plan.targets, ())
+                self.assertIn("does not offer live transfers", plan.refusal)
+
+    def test_a_stale_line_is_never_dialed_once_the_plan_forbids_transfer(self):
+        # Defence in depth: even if a line slipped through, False wins.
+        stale = {
+            "transferAllowed": False,
+            "transferE164": "+14185550123",
+            "emergencyTransferE164": "+14185550124",
+            "departments": [{"name": "Service", "phoneE164": "+14185550125"}],
+            "transferHours": "always",
+        }
+        for reason, department in (("caller_request", None), ("caller_request", "Service"), ("emergency", None)):
+            with self.subTest(reason=reason, department=department):
+                self.assertEqual(plan_transfer(stale, reason, department).targets, ())
+        self.assertIn("911", plan_transfer(stale, "emergency").refusal)
+
+    def test_only_an_explicit_false_forbids(self):
+        from routing import transfer_permitted
+
+        self.assertTrue(transfer_permitted(None))
+        self.assertTrue(transfer_permitted({}))
+        self.assertTrue(transfer_permitted({"transferAllowed": True}))
+        # Anything but the boolean False counts as a missing field: the profile's own
+        # lines (already trimmed to the plan by TradeCatch) still decide.
+        self.assertTrue(transfer_permitted({"transferAllowed": None}))
+        self.assertFalse(transfer_permitted({"transferAllowed": False}))
+
+    def test_a_professional_profile_still_gets_environment_backups(self):
+        cfg = with_env_lines(
+            {"transferAllowed": True, "transferE164": "+14185550123"}, ["+14389957350"]
+        )
+        plan = plan_transfer(cfg, "caller_request", business_number=self.LINE)
+        self.assertEqual([t.number for t in plan.targets], ["+14185550123", "+14389957350"])
+
     def test_no_environment_numbers_change_nothing(self):
         self.assertIsNone(with_env_lines(None, []))
         self.assertEqual(with_env_lines({"transferE164": "+14185550123"}, []), {"transferE164": "+14185550123"})

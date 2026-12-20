@@ -173,6 +173,13 @@ export type ReceptionistConfig = {
   transferTimeoutSeconds?: number;
   /** Explicit opt-in to voicemail + email while no live transfer line exists. */
   allowVoicemailOnly?: boolean;
+  /**
+   * Set only by `applyVoicePlanLimits`: whether the subscription plan (and the
+   * call-transfer launch flag) lets this business's calls reach a person. Unset
+   * for configs built without a plan (founder env configs, demos, tests), which
+   * keep their previous behaviour. Never read from saved settings or JSON.
+   */
+  transferEntitled?: boolean;
   /** Owner setting: what the voice agent does when a transfer is not answered. */
   failedTransferAction?: "take_message" | "urgent_lead" | "voicemail";
   faqs: FaqEntry[];

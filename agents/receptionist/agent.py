@@ -87,6 +87,7 @@ from routing import (
     env_transfer_lines,
     own_transfer_leg,
     plan_transfer,
+    transfer_permitted,
     with_env_lines,
 )
 from tool_results import (
@@ -964,6 +965,11 @@ class ReceptionistAgent(Agent):
             self._person_asked_at = None
             return
         if self._closing or self._transferring or self._keep_job_alive:
+            return
+        if self._has_config and not transfer_permitted(self._cfg):
+            # The plan has no live transfer: the model already offers a callback
+            # (its instructions say so). Starting a transfer from code would only
+            # cut that answer off to say the same thing again.
             return
         now = time.monotonic()
         offered = self._transfer_offered_at
