@@ -1,10 +1,10 @@
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
-import { CallDemoPlayer } from "@/components/call-demo/CallDemoPlayer";
 import type { CallUi } from "@/components/call-demo/copy";
 import { callDemoData } from "@/components/call-demo/data";
+import { HeroCallChooser } from "@/components/call-demo/HeroCallChooser";
 import { HeroDemoSwitch } from "@/components/call-demo/HeroDemoSwitch";
-import { HERO_SCENARIO } from "@/components/call-demo/scenarios";
+import { heroScenarios } from "@/components/call-demo/scenarios";
 import {
   WorkflowPhone,
   type WorkflowPhoneCopy,
@@ -14,8 +14,10 @@ import {
  * What TradeCatch does, shown on a phone, two ways. First and by default, a
  * phone call: the receptionist answers, talks with the customer, checks the
  * calendar and books the job (or, before booking is verified, prepares the
- * request), and the call ends as a summary on the contractor's dashboard. It
- * plays silently; the visitor can turn on the recording. Second, the text
+ * request), and the call ends as a summary on the contractor's dashboard. Once
+ * live transfer is switched on, the visitor can also pick a second call, marked
+ * Professional only, where the receptionist hands the caller to the owner
+ * (`HERO_SCENARIOS`). It plays silently; the visitor can turn on the recording. Second, the text
  * follow-up that complements it: a call missed while the contractor is on a
  * job, texted back, followed to a visit and a notification.
  *
@@ -42,10 +44,16 @@ export function TradeCatchProductPreview({
   const c = useTranslations("callDemo");
   const locale = useLocale();
   const ui = c.raw("ui") as CallUi;
-  const call = callDemoData((key) => c.raw(key), locale, HERO_SCENARIO, {
-    booking: showScheduling,
-    transfer: showTransfer,
-  });
+  const flags = { booking: showScheduling, transfer: showTransfer };
+  // One entry per call the visitor may pick (the transfer call only once the
+  // operator has switched live transfer on), each labelled, with the plan it
+  // needs when that is Professional.
+  const calls = heroScenarios(flags).map((s) => ({
+    id: s.id,
+    label: ui.scenarios[s.label],
+    badge: s.professional ? ui.professionalOnly : undefined,
+    data: callDemoData((key) => c.raw(key), locale, s.id, flags),
+  }));
 
   // Booking is promised only once the operator has verified scheduling.
   // Before that, the same conversation ends with a request the owner
@@ -114,7 +122,7 @@ export function TradeCatchProductPreview({
         label={ui.workflowLabel}
         tabs={[ui.tabCall, ui.tabSms]}
         notes={[ui.example, ui.exampleSms]}
-        call={<CallDemoPlayer data={call} ui={ui} notices />}
+        call={<HeroCallChooser label={ui.scenarioLabel} options={calls} ui={ui} />}
         sms={<WorkflowPhone copy={copy} booked={booked} />}
       />
 

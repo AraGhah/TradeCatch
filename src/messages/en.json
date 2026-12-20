@@ -5716,6 +5716,12 @@
       "audioNote": "Voices generated from the script, with the receptionist’s voice. Fictional business and customer.",
       "professional": "Professional plan",
       "professionalShort": "Pro",
+      "professionalOnly": "Professional only",
+      "scenarioLabel": "Choose a call",
+      "scenarios": {
+        "service": "Service request",
+        "transfer": "Transfer to your team"
+      },
       "agentName": "Lucie",
       "agentRole": "Receptionist",
       "speakerCaller": "Customer",

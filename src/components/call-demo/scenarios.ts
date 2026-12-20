@@ -88,8 +88,39 @@ export type ScenarioSpec = {
 export const SCENARIO_IDS = ["plumbing", "electrical", "heating"] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
-/** The scenario the hero phone plays: a booked appointment. */
-export const HERO_SCENARIO: ScenarioId = "heating";
+/**
+ * The calls a visitor can pick on the hero phone, in order. The first one is
+ * the default (what the server renders). Adding a call here is all it takes to
+ * offer it: the chooser, its label and the player read this list.
+ */
+export type HeroScenario = {
+  id: ScenarioId;
+  /** Key of its label in `callDemo.ui.scenarios`. */
+  label: "service" | "transfer";
+  /**
+   * Offered only once this launch flag is on, so the site never demonstrates
+   * a feature the product does not run. Its recording then shows the feature.
+   */
+  requires?: "booking" | "transfer";
+  /** Sold only with Professional: the chooser says so. */
+  professional?: boolean;
+};
+
+export const HERO_SCENARIOS: readonly HeroScenario[] = [
+  { id: "heating", label: "service" },
+  { id: "electrical", label: "transfer", requires: "transfer", professional: true },
+];
+
+/** The hero calls to offer for the launch flags in force (never empty). */
+export function heroScenarios(flags: {
+  booking: boolean;
+  transfer: boolean;
+}): HeroScenario[] {
+  return HERO_SCENARIOS.filter((s) => !s.requires || flags[s.requires]);
+}
+
+/** The call the hero phone plays first: the service call (booked once scheduling is verified). */
+export const HERO_SCENARIO: ScenarioId = HERO_SCENARIOS[0]!.id;
 
 /** Ring before the receptionist answers, and the pick-up, in the audio. */
 export const RING_MS = 1600;
