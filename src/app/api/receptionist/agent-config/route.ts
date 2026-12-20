@@ -59,6 +59,18 @@ export async function GET(request: NextRequest) {
     config = findConfig();
   }
 
+  // The cloned voice (Receptionist Plus), or the standard voice whenever it is
+  // not entitled, not activated, revoked, or anything at all goes wrong
+  // (resolveAgentVoice never rejects). It depends only on which business owns
+  // the number, so it is read while the line state is checked instead of
+  // after: one database round trip less before the receptionist can speak.
+  const voiceFor = (configId: string) =>
+    resolveAgentVoice(configId, {
+      getOrganization: (id) => getSaasStore().getOrganization(id),
+      voices: getVoiceService(),
+    });
+  const early = config ? { id: config.id, voice: voiceFor(config.id) } : null;
+
   // The cached profile set can be ~30 s old on this instance. A business that
   // just switched its receptionist off must not have it answer another call,
   // so a tenant line is confirmed against the database on every call — and a
@@ -116,12 +128,10 @@ export async function GET(request: NextRequest) {
       { status: 404 },
     );
   }
-  // The cloned voice (Receptionist Plus), or the standard voice whenever it is
-  // not entitled, not activated, revoked, or anything at all goes wrong.
-  const voice = await resolveAgentVoice(config.id, {
-    getOrganization: (id) => getSaasStore().getOrganization(id),
-    voices: getVoiceService(),
-  });
+  // A refresh above may have handed the number to another config: only the
+  // voice read for this very config may be used.
+  const voice =
+    early?.id === config.id ? await early.voice : await voiceFor(config.id);
   // With `from` (the agent sends "anonymous" for a withheld caller ID), the
   // owner's personal-contacts policy is decided here. Only this call's
   // decision goes back; the list never leaves the server.
