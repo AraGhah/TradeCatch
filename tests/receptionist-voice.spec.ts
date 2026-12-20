@@ -126,6 +126,14 @@ async function stubSpeech(page: Page, options: { supported?: boolean } = {}) {
 
 async function demoSection(page: Page, path: string) {
   await page.goto(path);
+  // The fixed consent banner can intercept clicks on the taller French demo.
+  const reject = page.getByRole("button", {
+    name: path.startsWith("/fr/") ? "Refuser les non essentiels" : "Reject non-essential",
+    exact: true,
+  });
+  await reject.click();
+  await expect(reject).toBeHidden();
+
   const section = page.locator("#try-it");
   await section.scrollIntoViewIfNeeded();
   await expect(section).toBeVisible();
