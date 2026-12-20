@@ -1,7 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { freshIp } from "./support/admin-session";
-import { waitForElementHydration } from "./support/hydration";
 
 /**
  * Voice mode of the website demo. Headless Chromium has no microphone and no
@@ -24,6 +23,10 @@ const test = base.extend({
     await provide({ "x-forwarded-for": freshIp() });
   },
 });
+
+// These tests exercise the conversation, not the entrance animation. Keeping
+// the controls stationary avoids racing scroll-triggered transitions on CI.
+test.use({ reducedMotion: "reduce" });
 
 async function stubSpeech(page: Page, options: { supported?: boolean } = {}) {
   await page.addInitScript(
@@ -126,14 +129,56 @@ async function demoSection(page: Page, path: string) {
   const section = page.locator("#try-it");
   await section.scrollIntoViewIfNeeded();
   await expect(section).toBeVisible();
-  await waitForElementHydration(page, "#try-it [role='group'] button");
+  await expect(section.getByRole("group").getByRole("button").first()).toBeEnabled();
   return section;
+}
+
+async function startCall(page: Page, name: RegExp) {
+  const button = page.locator("#try-it").getByRole("button", { name });
+  // Distinguish a lost activation from an HTTP failure or a later voice turn.
+  // This is the real demo endpoint, not a mocked response.
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === "/api/receptionist/demo" &&
+        res.request().method() === "POST" &&
+        res.request().postDataJSON()?.action === "start",
+    ),
+    button.click(),
+  ]);
+  expect(response.ok(), `Demo start returned HTTP ${response.status()}`).toBe(true);
 }
 
 const spoken = (page: Page) =>
   page.evaluate(() => window.__spoken.map((s) => s.text).join(" | "));
 
 test.describe("receptionist demo: speak with your voice", () => {
+  test("the scenario cannot start until hydration enables the controls", async ({ page }) => {
+    await stubSpeech(page);
+    // Delay Next's client scripts, not the HTML or the real demo endpoint.
+    // A cold browser must never offer a clickable but unhydrated call button.
+    let releaseScripts!: () => void;
+    const scriptsReady = new Promise<void>((resolve) => {
+      releaseScripts = resolve;
+    });
+    await page.route("**/_next/static/**/*.js*", async (route) => {
+      await scriptsReady;
+      await route.continue();
+    });
+    const scenario = page.locator("#try-it").getByRole("button", {
+      name: /Pendant les heures d.ouverture/,
+    });
+    try {
+      await page.goto("/fr/receptionniste", { waitUntil: "commit" });
+      await expect(scenario).toBeDisabled();
+    } finally {
+      releaseScripts();
+    }
+    await expect(scenario).toBeEnabled({ timeout: 15_000 });
+    await startCall(page, /Pendant les heures d.ouverture/);
+    await expect(page.locator("#try-it").getByRole("log")).toContainText("Plomberie Nord (démo)");
+  });
+
   test("English: the receptionist greets out loud and listens for each answer", async ({
     page,
   }) => {
@@ -149,7 +194,7 @@ test.describe("receptionist demo: speak with your voice", () => {
         "My name is Marie Tremblay",
       );
     });
-    await section.getByRole("button", { name: /During business hours/ }).click();
+    await startCall(page, /During business hours/);
 
     const log = section.getByRole("log");
     await expect(log).toContainText("Nord Plumbing (demo)");
@@ -194,7 +239,7 @@ test.describe("receptionist demo: speak with your voice", () => {
       window.__micError = "not-allowed";
     });
 
-    await section.getByRole("button", { name: /During business hours/ }).click();
+    await startCall(page, /During business hours/);
     await expect(section.getByRole("status").filter({ hasText: "The microphone is blocked" })).toBeVisible();
     await expect(
       section.getByRole("button", { name: "Start speaking" }),
@@ -212,7 +257,7 @@ test.describe("receptionist demo: speak with your voice", () => {
 
     await section.locator("label", { hasText: /^Type$/ }).click();
     await expect(section.getByRole("radio", { name: "Type" })).toBeChecked();
-    await section.getByRole("button", { name: /During business hours/ }).click();
+    await startCall(page, /During business hours/);
     const log = section.getByRole("log");
     await expect(log).toContainText("Nord Plumbing (demo)");
 
@@ -242,7 +287,7 @@ test.describe("receptionist demo: speak with your voice", () => {
     await page.evaluate(() => {
       window.__heard.push("I smell gas in my house");
     });
-    await section.getByRole("button", { name: /During business hours/ }).click();
+    await startCall(page, /During business hours/);
 
     // The receptionist tells the caller to dial 9-1-1, out loud and in the log.
     await expect.poll(() => spoken(page)).toContain("9-1-1");
@@ -260,9 +305,7 @@ test.describe("receptionist demo: speak with your voice", () => {
     await page.evaluate(() => {
       window.__heard.push("j'ai un évier qui coule depuis hier");
     });
-    await section
-      .getByRole("button", { name: /Pendant les heures d.ouverture/ })
-      .click();
+    await startCall(page, /Pendant les heures d.ouverture/);
     const log = section.getByRole("log");
     await expect(log).toContainText("j'ai un évier qui coule depuis hier");
     await expect(log).toContainText("votre nom");
@@ -283,7 +326,7 @@ test.describe("receptionist demo: speak with your voice", () => {
     await expect(section.getByText(/Voice is not available in this browser/)).toBeVisible();
     await expect(section.getByRole("radio")).toHaveCount(0);
 
-    await section.getByRole("button", { name: /During business hours/ }).click();
+    await startCall(page, /During business hours/);
     await expect(section.getByRole("button", { name: "Start speaking" })).toHaveCount(0);
     await section.getByRole("button", { name: /leaking since yesterday/i }).click();
     await expect(section.getByRole("log")).toContainText(

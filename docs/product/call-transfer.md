@@ -40,6 +40,13 @@ The emergency line and the departments are separate. The emergency line rings at
 - 911, premium numbers, the business's own TradeCatch number, the caller's number and a phone that
   forwards to TradeCatch are refused or skipped.
 - One transfer at a time. A transfer that an employee's phone forwards back is hung up.
+- Professional only. TradeCatch sends the voice agent `transferAllowed` with each business's config,
+  decided from the plan and `LAUNCH_ENABLE_CALL_TRANSFER` (`applyVoicePlanLimits`). When it is
+  `false` the agent refuses every transfer, emergencies included (it tells the caller to call 911 if
+  anyone is in danger and takes an urgent callback), and ignores `AGENT_TRANSFER_NUMBERS` for that
+  line, even if the owner saved numbers before a downgrade. A config without the field (founder env
+  configs, or a web app older than the agent) keeps the previous behaviour. A caller who asks for a
+  person on Essential is offered a callback; nothing interrupts that answer.
 
 ## What is recorded
 
@@ -49,13 +56,19 @@ with any callback request. The callback also appears in the owner's email and ne
 
 ## Before switching it on
 
-1. Deploy the web app first, then the voice agent (`agents/receptionist/README.md`). Either order is
-   safe, but an older web app ignores the attempts and callback a newer agent sends.
+1. Deploy the voice agent first, then the web app (`agents/receptionist/README.md`). Either order is
+   safe: a newer agent with an older web app behaves as before (no `transferAllowed`), and an older
+   agent ignores the field. Only once both are out is a plan without transfer kept away from the
+   `AGENT_TRANSFER_NUMBERS` lines. An older web app ignores the attempts and callback a newer agent
+   sends.
 2. Make real calls in French and in English for each case: accepted, no answer, voicemail, declined,
    backup number, direct transfer.
 3. Read the public copy that turns on with the flag: `src/messages/launch/call-transfer.{en,fr}.json`
    (FAQ, terms of service, emergency disclaimer, receptionist page, one-pager) and the `aWhenTransfer`
-   answers in the industry pages. While the flag is off the site keeps saying calls are not transferred.
+   answers in the industry pages. With the flag on, the home page hero also offers a second call to
+   watch, "Transfer to your team", marked Professional only (`HERO_SCENARIOS` in
+   `src/components/call-demo/scenarios.ts`, recordings `electrical-transfer`). While the flag is off
+   the site keeps saying calls are not transferred and the hero shows the service call only.
    The terms are legal text: have them reviewed.
 4. Set `LAUNCH_ENABLE_CALL_TRANSFER=1` and redeploy.
 

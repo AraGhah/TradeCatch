@@ -63,12 +63,42 @@ class TransferDecision:
     refusal: str | None = None
 
 
+def transfer_permitted(cfg: Mapping[str, Any] | None) -> bool:
+    """Whether TradeCatch lets this business's calls be handed to a person.
+
+    TradeCatch decides it from the subscription plan and the operator's launch flag
+    (`transferAllowed` in the business config). Only an explicit False forbids: a
+    config without the field comes from a backend that predates it, or from an
+    operator-owned line, and keeps the behaviour it always had. Nothing the caller,
+    the model or the agent's environment says can turn a False into a True.
+    """
+    return cfg is None or cfg.get("transferAllowed") is not False
+
+
+# What the model is told when the plan has no live transfer: a callback, never a
+# promise. The emergency wording keeps the 911 instruction the other refusals give.
+NOT_IN_PLAN = (
+    "This business does not offer live transfers to a person. Never say you are "
+    "transferring. Offer to take the caller's name, number and reason so the team "
+    "calls them back."
+)
+NOT_IN_PLAN_EMERGENCY = (
+    "This business does not offer live transfers, even for emergencies. Tell the "
+    "caller to hang up and call 911 if anyone is in danger, and take their details "
+    "for an urgent callback."
+)
+
+
 def pick_transfer(
     cfg: Mapping[str, Any],
     reason: str,
     department: str | None = None,
 ) -> TransferDecision:
     """Choose the number to transfer to, or explain why a transfer is not possible."""
+    if not transfer_permitted(cfg):
+        return TransferDecision(
+            None, NOT_IN_PLAN_EMERGENCY if reason == "emergency" else NOT_IN_PLAN
+        )
     if reason == "emergency":
         number = cfg.get("emergencyTransferE164") or cfg.get("transferE164")
         if number:
@@ -164,8 +194,10 @@ def with_env_lines(
     the environment's fill in when it has none, and otherwise follow as backups.
     Without a profile at all (TradeCatch did not answer), the environment's numbers
     are the plan on their own and ring at any hour, since the business hours are unknown.
+    A business whose plan has no live transfer (`transfer_permitted`) gets none of them:
+    its profile carries no line on purpose, and the environment must not fill one in.
     """
-    if not lines:
+    if not lines or not transfer_permitted(cfg):
         return dict(cfg) if cfg is not None else None
     merged: dict[str, Any] = dict(cfg) if cfg is not None else {"transferHours": "always"}
     rest = list(lines)

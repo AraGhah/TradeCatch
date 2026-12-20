@@ -109,6 +109,71 @@ describe("transfer settings reach the voice agent", () => {
     assert.deepEqual(out.backupTransferE164s, []);
   });
 
+  it("tells the agent, per plan and launch flag, whether a person may be reached", () => {
+    // Saved numbers stay in an Essential owner's settings after a downgrade (legacy
+    // data): the plan, never the saved settings, decides what the agent may ring.
+    const saved = { primaryTransferE164: MAIN, secondaryTransferE164: B1 };
+    const agentFor = (plan: "essential" | "professional") =>
+      buildAgentConfig(
+        buildProfileConfig(
+          {
+            organizationId: ORG,
+            phoneNumberE164: OWN,
+            activated: true,
+            settings: settings(saved, { emergencyTransferE164: B2 }),
+            updatedAt: "2026-12-17T00:00:00Z",
+          },
+          { client, capabilities: voiceCapabilitiesForPlan(plan) },
+        ),
+        OPEN,
+      );
+    const cases = [
+      { flagOn: true, plan: "professional", allowed: true },
+      { flagOn: true, plan: "essential", allowed: false },
+      { flagOn: false, plan: "professional", allowed: false },
+      { flagOn: false, plan: "essential", allowed: false },
+    ] as const;
+    for (const { flagOn, plan, allowed } of cases) {
+      if (flagOn) process.env.LAUNCH_ENABLE_CALL_TRANSFER = "1";
+      else delete process.env.LAUNCH_ENABLE_CALL_TRANSFER;
+      const out = agentFor(plan);
+      const label = `${plan}, flag ${flagOn ? "on" : "off"}`;
+      assert.equal(out.transferAllowed, allowed, label);
+      assert.equal(out.transferE164, allowed ? MAIN : null, label);
+      assert.equal(out.emergencyTransferE164, allowed ? B2 : null, label);
+      assert.deepEqual(out.backupTransferE164s, allowed ? [B1] : [], label);
+      assert.match(
+        out.instructions,
+        allowed ? /transfer_to_human/ : /Never offer to transfer/,
+        label,
+      );
+    }
+  });
+
+  it("sends no transferAllowed for a config built without a plan (agent keeps its old behaviour)", () => {
+    const out = buildAgentConfig(configFor({ primaryTransferE164: MAIN }), OPEN);
+    assert.equal("transferAllowed" in out, false);
+  });
+
+  it("cannot be granted by saved settings or config JSON", () => {
+    const sneaky = profileSettingsSchema.parse({
+      transferSettings: { primaryTransferE164: MAIN },
+      transferEntitled: true,
+      transferAllowed: true,
+    } as Record<string, unknown>);
+    const limited = buildProfileConfig(
+      {
+        organizationId: ORG,
+        phoneNumberE164: OWN,
+        activated: true,
+        settings: sneaky,
+        updatedAt: "2026-12-17T00:00:00Z",
+      },
+      { client, capabilities: voiceCapabilitiesForPlan("essential") },
+    );
+    assert.equal(buildAgentConfig(limited, OPEN).transferAllowed, false);
+  });
+
   it("stays off while transfers are not launched, and a backup number cannot be added", () => {
     delete process.env.LAUNCH_ENABLE_CALL_TRANSFER;
     assert.deepEqual(

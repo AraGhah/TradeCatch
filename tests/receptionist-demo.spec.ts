@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test.use({ reducedMotion: "reduce" });
+
 /**
  * Website ↔ AI receptionist: the interactive demo on the public page runs the
  * real conversation engine with no side effects.
@@ -8,18 +10,11 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function demoSection(page: Page, path: string) {
   await page.goto(path);
-  // The locale template swaps a plain <div> for a motion wrapper right after
-  // mount, which re-creates the page subtree once. Wait for it to settle so
-  // the test never holds a soon-to-be-detached element.
-  await page
-    .waitForFunction(() => {
-      const el = document.querySelector("#try-it");
-      return Boolean(el?.closest('div[style*="transform"]'));
-    }, undefined, { timeout: 10_000 })
-    .catch(() => undefined);
   const section = page.locator("#try-it");
   await section.scrollIntoViewIfNeeded();
   await expect(section).toBeVisible();
+  // The scenario buttons become enabled only when the demo is hydrated.
+  await expect(section.getByRole("group").getByRole("button").first()).toBeEnabled();
   return section;
 }
 

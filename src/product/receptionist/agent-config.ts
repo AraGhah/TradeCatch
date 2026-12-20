@@ -101,6 +101,13 @@ export type AgentConfig = {
   /** True when the business has an SMS number, so the agent may text the caller on request. */
   callerTexts: boolean;
   afterHours: boolean;
+  /**
+   * False when the plan (or the call-transfer launch flag) has no live transfer:
+   * the agent then refuses every transfer, including to numbers from its own
+   * environment. Absent for configs built without a plan (founder env configs),
+   * for which the agent keeps its previous behaviour.
+   */
+  transferAllowed?: boolean;
   /** Owner setting: when normal transfers may ring. */
   transferHours: "always" | "business_hours";
   /** Where "talk to a person" goes. Null when no live human is configured. */
@@ -461,6 +468,9 @@ export function buildAgentConfig(
     bookingEnabled,
     callerTexts,
     afterHours,
+    ...(config.transferEntitled === undefined
+      ? {}
+      : { transferAllowed: config.transferEntitled }),
     transferHours,
     transferE164: general,
     backupTransferE164: backup,

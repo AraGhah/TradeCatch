@@ -24,7 +24,7 @@ jobs:
           POSTGRES_PASSWORD: billing-ci-not-for-production
         ports: ["5432:5432"]
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d tc003_staging"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -135,3 +135,12 @@ jobs:
         run: npm run test:e2e
         env:
           NEXT_PUBLIC_SITE_URL: https://tradecatch.ca
+
+      - name: Upload failed E2E traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-traces
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
