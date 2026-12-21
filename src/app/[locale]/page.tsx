@@ -12,7 +12,6 @@ import { LossRecovery } from "@/components/home/LossRecovery";
 import { SignalFlow } from "@/components/home/SignalFlow";
 import { lossRecoveryCopy } from "@/components/home/loss-recovery-copy";
 import { TradeCatchCinematicHero } from "@/components/ui/tradecatch-cinematic-hero";
-import { WatchDemoButton } from "@/components/WatchDemoButton";
 import { launchFlagEnabled, schedulingVerified } from "@/lib/launch-flags";
 import { buildMetadata } from "@/lib/seo";
 
@@ -111,9 +110,6 @@ export default async function HomePage({
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <WatchDemoButton className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-navy px-[22px] py-[14px] text-[15px] font-semibold tracking-[-0.01em] text-white transition-colors hover:bg-navy-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange">
-                {t("proofExamples.demoCta")}
-              </WatchDemoButton>
               <CTAButton href="/how-it-works" variant="secondary">
                 {t("system.cta")}
               </CTAButton>
@@ -121,9 +117,7 @@ export default async function HomePage({
           </Container>
         </section>
 
-        {/* 3b. What it earns the business, with the main action. The demo
-            video that sat here lives on /receptionist; the hero phone is the
-            home page demonstration. */}
+        {/* 3b. What it earns the business, with the main action. */}
         <HomeBenefits id="benefits" />
 
         {/* 4. The two plans (full detail lives on /pricing) */}

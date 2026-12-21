@@ -15,7 +15,6 @@ export const PUBLIC_CLIENT_NAMESPACES = [
   "emailContact",
   "errors",
   "bookAudit",
-  "demoVideo",
   "demoMode",
   "onePager",
   "referrals",
