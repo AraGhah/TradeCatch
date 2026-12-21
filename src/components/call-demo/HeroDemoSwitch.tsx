@@ -1,6 +1,5 @@
 "use client";
 
-import { MessageSquareText, PhoneCall } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { stopDemoSound } from "./audio-bus";
 
@@ -44,20 +43,18 @@ export function HeroDemoSwitch({
     select(next);
     refs.current[next]?.focus();
   };
-  const icons = [PhoneCall, MessageSquareText];
 
   return (
     <div className="tc-hero-switch" data-touched={touched ? "" : undefined}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[rgb(var(--ink-rgb)/0.1)] pb-4">
         <div
           role="tablist"
           aria-label={label}
-          className="tc-seg relative inline-grid grid-cols-2 rounded-full border border-[rgb(var(--ink-rgb)/0.14)] bg-surface/90 p-1 shadow-[0_8px_20px_-16px_rgb(var(--ink-rgb)/0.5)] backdrop-blur-sm"
+          className="tc-seg relative grid w-full grid-cols-2 rounded-[11px] sm:inline-grid sm:w-auto bg-[rgb(var(--ink-rgb)/0.07)] p-[3px]"
           data-active={active}
         >
-          <span aria-hidden className="tc-seg-thumb absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-navy shadow-[0_6px_14px_-8px_rgb(var(--ink-rgb)/0.7)]" />
+          <span aria-hidden className="tc-seg-thumb absolute inset-y-[3px] left-[3px] w-[calc(50%-3px)] rounded-[8px] bg-surface shadow-[0_1px_2px_rgb(var(--ink-rgb)/0.12),0_4px_12px_-6px_rgb(var(--ink-rgb)/0.25)]" />
           {tabs.map((tab, i) => {
-            const Icon = icons[i]!;
             return (
               <button
                 key={tab}
@@ -72,22 +69,21 @@ export function HeroDemoSwitch({
                 tabIndex={active === i ? 0 : -1}
                 onClick={() => select(i)}
                 onKeyDown={onKeyDown}
-                className="tc-seg-option relative z-10 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-3.5"
+                className="tc-seg-option relative z-10 inline-flex min-h-10 items-center justify-center rounded-[8px] px-3.5 text-[13.5px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4"
               >
-                <Icon aria-hidden className="h-3.5 w-3.5" strokeWidth={2.3} />
                 {tab}
               </button>
             );
           })}
         </div>
-        <span className="text-[12.5px] text-secondary">{notes[active]}</span>
+        <span className="font-mono text-[11px] tracking-[0.06em] text-secondary uppercase">{notes[active]}</span>
       </div>
       <div
         id={`${base}-panel`}
         role="tabpanel"
         aria-labelledby={`${base}-tab-${active}`}
         key={active}
-        className="tc-seg-panel mt-3"
+        className="tc-seg-panel pt-5 sm:pt-6"
       >
         {active === 0 ? call : sms}
       </div>

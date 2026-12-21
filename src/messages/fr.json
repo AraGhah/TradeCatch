@@ -101,17 +101,18 @@
       "description": "TradeCatch répond à vos appels, converse avec vos clients, qualifie chaque demande et vous envoie un résumé clair."
     },
     "hero": {
-      "eyebrow": "La réceptionniste téléphonique des entrepreneurs",
-      "headline": "Chaque appel répondu.",
-      "highlight": "Chaque client pris en charge.",
-      "subheadline": "TradeCatch répond à votre ligne d’entreprise, converse avec chaque client en français ou en anglais, qualifie le travail et gère la demande. Vous recevez un résumé clair, pas un message vocal.",
-      "ctaPrimary": "Découvrir nos forfaits",
+      "eyebrow": "Réceptionniste téléphonique pour entrepreneurs",
+      "headline": "Restez sur le chantier.",
+      "highlight": "On s’occupe du téléphone.",
+      "subheadline": "TradeCatch répond à votre ligne d’affaires en français ou en anglais, comprend ce dont le client a besoin et prend la demande en charge comme vous le feriez. Après chaque appel, vous recevez un résumé clair, pas un message vocal à retourner.",
+      "ctaPrimary": "Voir les forfaits et les prix",
       "ctaSecondary": "Voir la démo",
+      "ctaContactLead": "Vous préférez qu’on vous le présente?",
       "ctaContact": "Réserver une démo gratuite",
-      "benefitsLabel": "Ce que fait TradeCatch",
-      "benefitReception": "Répond aux appels",
-      "benefitRequests": "Qualifie chaque client",
-      "benefitDashboard": "Résumé de chaque appel"
+      "benefitsLabel": "Le déroulement d’un appel",
+      "benefitReception": "Répond à chaque appel",
+      "benefitRequests": "Pose les bonnes questions",
+      "benefitDashboard": "Vous envoie le résumé"
     },
     "leaks": {
       "eyebrow": "Le problème",
@@ -5598,9 +5599,6 @@
     "notifyRequestBody": "Sam · Fuite de chauffe-eau · Préfère jeudi matin · 24 rue des Érables",
     "resultNote": "Récupéré pendant que vous travailliez",
     "composer": "Texto",
-    "noticeLeft": "Texto instantané",
-    "noticeBooked": "Agenda mis à jour",
-    "noticeRequest": "Détails envoyés",
     "voice": {
       "screenLabel": "Un appel répondu par votre réceptionniste, de la première sonnerie à votre tableau de bord",
       "summaryIntro": "Illustration avec une entreprise fictive : un client appelle, votre réceptionniste répond, converse avec lui et note le travail, l’urgence, son nom, son adresse et son numéro.",
@@ -5716,7 +5714,7 @@
       "audioNote": "Voix générées à partir du script, avec la voix de la réceptionniste. Entreprise et client fictifs.",
       "professional": "Forfait Professionnel",
       "professionalShort": "Pro",
-      "professionalOnly": "Professionnel seulement",
+      "professionalOnly": "Forfait Professionnel seulement",
       "scenarioLabel": "Choisir un appel",
       "scenarios": {
         "service": "Demande de service",
@@ -5751,8 +5749,6 @@
       "rowOutcome": "Résultat",
       "rowNext": "Prochaine étape",
       "chipTranscript": "Transcription complète",
-      "noticeLeft": "Chaque appel répondu",
-      "noticeRight": "Résumé dans votre tableau de bord",
       "dashTitle": "Appels",
       "dashLive": "Appel en cours",
       "dashDone": "Terminé",

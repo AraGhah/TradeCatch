@@ -94,8 +94,6 @@ export function TradeCatchProductPreview({
     resultTo: booked ? t("resultBooked") : t("resultRequest"),
     resultNote: t("resultNote"),
     composer: t("composer"),
-    noticeLeft: t("noticeLeft"),
-    noticeRight: booked ? t("noticeBooked") : t("noticeRequest"),
     pause: t("pause"),
     play: t("play"),
   };
@@ -103,21 +101,8 @@ export function TradeCatchProductPreview({
   return (
     <figure
       aria-label={t("label")}
-      className={cn(
-        "relative isolate m-0 overflow-hidden rounded-[var(--radius-xl)] border border-[rgb(var(--ink-rgb)/0.12)] bg-paper-deep/55 px-3 pt-4 pb-3 sm:px-6",
-        className,
-      )}
+      className={cn("tc-stage relative isolate m-0 rounded-[var(--radius-xl)] px-4 pt-4 pb-5 sm:px-7 sm:pt-5 sm:pb-7", className)}
     >
-      {/* Drafting grid, faded toward the edges, and a warm glow behind the phone. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 [background-image:linear-gradient(to_right,rgb(var(--ink-rgb)/0.055)_1px,transparent_1px),linear-gradient(to_bottom,rgb(var(--ink-rgb)/0.055)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_at_center,#000,transparent_78%)]"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange/15 blur-3xl"
-      />
-
       <HeroDemoSwitch
         label={ui.workflowLabel}
         tabs={[ui.tabCall, ui.tabSms]}
