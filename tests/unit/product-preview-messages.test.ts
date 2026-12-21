@@ -34,10 +34,13 @@ for (const [locale, messages] of LOCALES) {
   });
 }
 
-test("the home page enables booking by launch flag and keeps transfers disabled", () => {
+test("the home page shows booking and transfer only by their launch flags", () => {
   const page = readFileSync(new URL("../../src/app/[locale]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /showScheduling=\{schedulingVerified\(\)\}/);
-  assert.match(page, /showTransfer=\{false\}/);
+  // The transfer call (Professional only) appears only once the operator has
+  // switched live transfer on; never from a constant or a client value.
+  assert.match(page, /showTransfer=\{launchFlagEnabled\("callTransfer"\)\}/);
+  assert.doesNotMatch(page, /showTransfer=\{true\}/);
 });
 
 test("the hero offers the phone call first and the SMS conversation second", () => {

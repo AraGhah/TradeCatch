@@ -126,6 +126,7 @@ export default defineConfig({
   },
   use: {
     baseURL: E2E_ORIGIN,
+    trace: "retain-on-failure",
     ...devices["Desktop Chrome"],
     // Local Windows worktrees may use a system Chrome when Playwright's own
     // browser bundle is unavailable; CI keeps its installed Playwright browser.

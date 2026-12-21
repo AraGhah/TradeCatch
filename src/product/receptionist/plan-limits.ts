@@ -64,7 +64,9 @@ export function applyVoicePlanLimits(
   config: ReceptionistConfig,
   caps: VoiceCapabilities,
 ): ReceptionistConfig {
-  let next = config;
+  // Stated explicitly so the voice agent can refuse a transfer even when its own
+  // environment knows a number for this line (AGENT_TRANSFER_NUMBERS).
+  let next: ReceptionistConfig = { ...config, transferEntitled: caps.transfer };
   if (!caps.phoneBooking && next.phoneBooking) {
     next = { ...next, phoneBooking: false };
   }

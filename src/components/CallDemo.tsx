@@ -455,7 +455,9 @@ export function CallDemo({
                   <button
                     key={s.id}
                     type="button"
-                    disabled={busy}
+                    // The SSR button must not accept input until the browser's
+                    // speech capabilities and the React handlers are ready.
+                    disabled={busy || !voice.ready}
                     onClick={() => void start(s.id)}
                     className={`flex flex-1 flex-col items-start gap-1 border border-[rgb(var(--ink-rgb)/0.15)] px-4 py-3 text-left hover:border-navy hover:bg-[rgb(var(--ink-rgb)/0.05)] disabled:opacity-60 ${FOCUS}`}
                   >

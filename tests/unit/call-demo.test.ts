@@ -20,6 +20,8 @@ import {
   audioKey,
   lineSpeakers,
   variantFor,
+  HERO_SCENARIOS,
+  heroScenarios,
 } from "../../src/components/call-demo/scenarios";
 import {
   buildTimeline,
@@ -154,6 +156,32 @@ for (const [locale, messages] of LOCALES) {
       assert.equal(HERO_SCENARIO, "heating");
       assert.equal(variantFor(HERO_SCENARIO, { booking: false, transfer: true }), "request");
       assert.equal(variantFor(HERO_SCENARIO, { booking: true, transfer: false }), "booked");
+    });
+
+    test("the hero offers the transfer call only once transfer is switched on, marked Professional", () => {
+      for (const booking of [false, true]) {
+        const off = heroScenarios({ booking, transfer: false });
+        assert.deepEqual(off.map((s) => s.id), ["heating"]);
+        const on = heroScenarios({ booking, transfer: true });
+        assert.deepEqual(on.map((s) => s.id), ["heating", "electrical"]);
+        const transfer = on[1]!;
+        assert.equal(transfer.professional, true);
+        // With the flag on, the chosen recording is the one that really transfers.
+        assert.equal(variantFor(transfer.id, { booking, transfer: true }), "transfer");
+        assert.ok(SCENARIOS[transfer.id].variants.transfer!.caps.includes("transfer"));
+      }
+      assert.equal(HERO_SCENARIOS[0]!.id, HERO_SCENARIO);
+      assert.equal(HERO_SCENARIOS[0]!.requires, undefined, "the default call must always be playable");
+    });
+
+    test("every hero choice has a label and the transfer call says it is starting, not done", () => {
+      const ui = (messages as typeof en).callDemo.ui;
+      assert.ok(ui.scenarioLabel && ui.professionalOnly);
+      for (const s of HERO_SCENARIOS) assert.ok(ui.scenarios[s.label], s.label);
+      const data = callDemoData(rawFor(messages), locale, "electrical", { booking: false, transfer: true });
+      const announce = straight(data.scenario.lines[6]!).toLowerCase();
+      assert.match(announce, /transferring you now|je vous transfère maintenant/);
+      assert.doesNotMatch(announce, /you are (now )?connected|vous êtes (maintenant )?en ligne/);
     });
   });
 }

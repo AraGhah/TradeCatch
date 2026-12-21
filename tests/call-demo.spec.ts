@@ -141,3 +141,57 @@ for (const viewport of [
     });
   });
 }
+
+/**
+ * The hero's choice of call. The transfer call is offered only when the server
+ * runs with LAUNCH_ENABLE_CALL_TRANSFER=1, so this file is run once with the
+ * flag and once without; each run checks the state it was given.
+ */
+const TRANSFER_ON = ["1", "true"].includes((process.env.LAUNCH_ENABLE_CALL_TRANSFER ?? "").trim().toLowerCase());
+
+for (const lang of ["en", "fr"] as const) {
+  test(`CALLDEMO-08 ${lang}: the transfer call is offered only with the flag, marked Professional only`, async ({ page }) => {
+    await trackAudio(page);
+    await page.goto(lang === "en" ? "/" : "/fr");
+    const { m, hero } = views(page, lang);
+    const chooser = hero.getByRole("group", { name: m.ui.scenarioLabel });
+    if (!TRANSFER_ON) {
+      await expect(hero.locator(".tc-rc")).toHaveCount(1);
+      await expect(chooser).toHaveCount(0);
+      await expect(hero.getByText(m.ui.professionalOnly)).toHaveCount(0);
+      return;
+    }
+    const service = chooser.getByRole("button", { name: m.ui.scenarios.service });
+    const transfer = chooser.getByRole("button", { name: new RegExp(m.ui.scenarios.transfer) });
+    await expect(service).toHaveAttribute("aria-pressed", "true");
+    await expect(transfer).toHaveAttribute("aria-pressed", "false");
+    await expect(transfer).toContainText(m.ui.professionalOnly);
+
+    // One recording at a time: the service call plays, then picking the transfer
+    // call stops it and nothing plays until the visitor asks again.
+    await hero.getByRole("button", { name: m.ui.listen }).click();
+    await expect.poll(() => playing(page)).toEqual([expect.stringMatching(new RegExp(`^/demo-audio/${lang}/heating-`))]);
+    await transfer.click();
+    await expect(transfer).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => playing(page)).toEqual([]);
+    await hero.getByRole("button", { name: m.ui.listen }).click();
+    await expect.poll(() => playing(page)).toEqual([`/demo-audio/${lang}/electrical-transfer.m4a`]);
+    await service.click();
+    await expect.poll(() => playing(page)).toEqual([]);
+  });
+}
+
+test("CALLDEMO-09: the call chooser fits a phone and has no axe violations", async ({ page }) => {
+  test.skip(!TRANSFER_ON, "the chooser exists only with LAUNCH_ENABLE_CALL_TRANSFER=1");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/fr");
+  const { m, hero } = views(page, "fr");
+  await hero.getByRole("button", { name: new RegExp(m.ui.scenarios.transfer) }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
+  const results = await new AxeBuilder({ page })
+    .include("figure")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+});

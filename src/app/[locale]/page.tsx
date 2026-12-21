@@ -12,7 +12,7 @@ import { LossRecovery } from "@/components/home/LossRecovery";
 import { SignalFlow } from "@/components/home/SignalFlow";
 import { lossRecoveryCopy } from "@/components/home/loss-recovery-copy";
 import { TradeCatchCinematicHero } from "@/components/ui/tradecatch-cinematic-hero";
-import { schedulingVerified } from "@/lib/launch-flags";
+import { launchFlagEnabled, schedulingVerified } from "@/lib/launch-flags";
 import { buildMetadata } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -51,7 +51,7 @@ export default async function HomePage({
       {/* One hero for every width; the sections below differ by screen size. */}
       <TradeCatchCinematicHero
         showScheduling={schedulingVerified()}
-        showTransfer={false}
+        showTransfer={launchFlagEnabled("callTransfer")}
       />
 
       <HomeMobile locale={locale} />
