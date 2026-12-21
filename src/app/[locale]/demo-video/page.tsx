@@ -1,11 +1,7 @@
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
-/**
- * The interactive multi-story demo is retired for launch: TradeCatch ships one
- * universal demo video (see WatchDemoButton). Old links go to the home page.
- * The experience itself stays in src/components/demo-video so it can return.
- */
+/** Keep retired demo URLs pointing to the localized home page. */
 export default async function DemoVideoPage({
   params,
 }: {

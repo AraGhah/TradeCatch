@@ -7,8 +7,6 @@ import { CTAButton } from "@/components/CTAButton";
 import { CallFlowDiagram, type FlowNode } from "@/components/CallFlowDiagram";
 import { CallSummaryCard } from "@/components/CallSummaryCard";
 import { CallDemo, type CallDemoCopy } from "@/components/CallDemo";
-import { WatchDemoButton } from "@/components/WatchDemoButton";
-import { StoryDemos } from "@/components/StoryDemos";
 import { formatPlanPrice, PLAN_PRICES } from "@/lib/plans";
 import { buildMetadata } from "@/lib/seo";
 
@@ -105,15 +103,10 @@ export default async function AiReceptionistPage({
                 </li>
               ))}
             </ul>
-            {/* Phones: one full-width column, so the three actions line up
-                instead of ending at three different widths. */}
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <CTAButton href="/book-audit" variant="ember" size="md">
                 {t("ctaPrimary")}
               </CTAButton>
-              <WatchDemoButton className="inline-flex items-center justify-center gap-2.5 rounded-[11px] border border-white/20 bg-transparent px-[22px] py-[14px] text-[15px] font-semibold tracking-[-0.01em] text-white transition-[translate,scale,background,border-color] duration-200 hover:translate-y-[-2px] hover:border-white/40 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97]">
-                {t("ctaDemo")}
-              </WatchDemoButton>
               <CTAButton href="#try-it" variant="ghost-ink" size="md">
                 {t("ctaTry")}
               </CTAButton>
@@ -183,9 +176,6 @@ export default async function AiReceptionistPage({
           </div>
         </Container>
       </section>
-
-      {/* The receptionist on the job: the one public demo video */}
-      <StoryDemos locale={locale} id="on-the-job" />
 
       {/* 2. What it handles on the call */}
       <section

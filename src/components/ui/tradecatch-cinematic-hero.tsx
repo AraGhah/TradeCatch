@@ -3,12 +3,10 @@ import {
   ClipboardList,
   LayoutDashboard,
   PhoneCall,
-  Play,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Container } from "@/components/Container";
 import { CTAButton } from "@/components/CTAButton";
-import { WatchDemoButton } from "@/components/WatchDemoButton";
 import { HeroEntrance } from "@/components/ui/hero-entrance";
 import { TradeCatchProductPreview } from "@/components/ui/tradecatch-product-preview";
 
@@ -60,10 +58,6 @@ export function TradeCatchCinematicHero({
                 {t("ctaPrimary")}
                 <ArrowRight aria-hidden className="h-4 w-4" />
               </CTAButton>
-              <WatchDemoButton className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] border-[1.5px] border-[rgb(var(--ink-rgb)/0.22)] bg-surface px-[26px] py-[15px] text-[16px] font-semibold tracking-[-0.01em] text-heading transition-colors hover:border-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange">
-                <Play aria-hidden className="h-4 w-4" fill="currentColor" />
-                {t("ctaSecondary")}
-              </WatchDemoButton>
             </div>
 
             <p className="mt-3 mb-0">

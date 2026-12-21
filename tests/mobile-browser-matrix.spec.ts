@@ -37,7 +37,7 @@ for (const [device, viewport] of Object.entries(viewports)) {
   test.describe(device, () => {
     test.use({ viewport, hasTouch: device !== "desktop" });
     for (const locale of ["en", "fr"] as const) {
-      test(`navigation, video, keyboard and form (${locale})`, async ({
+      test(`navigation, keyboard and form (${locale})`, async ({
         page,
       }, testInfo) => {
         test.setTimeout(90000);
@@ -73,61 +73,7 @@ for (const [device, viewport] of Object.entries(viewports)) {
         for (const href of hrefs)
           expect((await page.request.get(href)).ok(), href).toBe(true);
         expect(hrefs.length).toBeGreaterThan(0);
-        await page
-          .getByRole("button", {
-            name: fr
-              ? "Voir la démo"
-              : "Watch the demo",
-            exact: true,
-          })
-          .first()
-          .click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog).toBeVisible();
-        const video = dialog.locator("video");
-        await expect(video).toHaveAttribute("controls", "");
-        await expect(video).toHaveAttribute("playsinline", "");
-        await expect
-          .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.readyState),
-          )
-          .toBeGreaterThanOrEqual(1);
-        await video.evaluate(async (element: HTMLVideoElement) => {
-          element.muted = true;
-          await element.play();
-        });
-        await expect
-          .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.currentTime),
-          )
-          .toBeGreaterThan(0.3);
-        await video.evaluate((element: HTMLVideoElement) => {
-          element.pause();
-          element.currentTime = 5;
-        });
-        await expect
-          .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.currentTime),
-          )
-          .toBeGreaterThanOrEqual(4.5);
-        expect(
-          await video.evaluate((element: HTMLVideoElement) => element.paused),
-        ).toBe(true);
-        const track = dialog.locator("track[kind=captions]");
-        const captions = await page.request.get(
-          (await track.getAttribute("src"))!,
-        );
-        expect(captions.ok()).toBe(true);
-        expect(await captions.text()).toContain("WEBVTT");
-        await dialog.locator("summary").click();
-        await expect(dialog).toContainText(fr ? "fictive" : "fictional");
-        await dialog.getByRole("link").last().scrollIntoViewIfNeeded();
-        await expect.poll(fits).toBe(true);
-        await dialog.screenshot({
-          path: testInfo.outputPath(`video-${locale}.png`),
-        });
-        await page.keyboard.press("Escape");
-        await expect(dialog).toBeHidden();
+        await expect(page.locator("video")).toHaveCount(0);
 
         await page.goto(fr ? "/fr/reserver-audit" : "/book-audit");
         // Await the form's client draft effect, not just server-rendered inputs.
