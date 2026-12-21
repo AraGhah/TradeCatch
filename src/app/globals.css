@@ -766,6 +766,45 @@ body.demo-video-active {
 .tc-cd-lane[data-active] .tc-cd-bar {
   transform: scaleY(calc(var(--h, 0.5) * 0.8));
 }
+/* Sound on (CallControls): three bars, still when the call is paused. */
+.tc-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.tc-eq > span {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.35);
+  transform-origin: center;
+}
+.tc-eq[data-on] > span {
+  animation: tc-eq 0.9s ease-in-out infinite;
+}
+.tc-eq[data-on] > span:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.tc-eq[data-on] > span:nth-child(3) {
+  animation-delay: -0.6s;
+}
+@keyframes tc-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-eq[data-on] > span {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+}
 /* Call progress: orange up to where the call is (--p, set every frame). */
 .tc-cd-range {
   -webkit-appearance: none;
@@ -864,7 +903,7 @@ body.demo-video-active {
   }
 }
 
-/* Ambient light: a slow drift behind the hero and the closing band. Paused
+/* Ambient light: a slow drift behind the dark bands. Paused
    off screen by ScrollReveal (data-ambient="off"). */
 .tc-ambient {
   position: absolute;
@@ -875,19 +914,6 @@ body.demo-video-active {
 }
 .tc-ambient[data-ambient="off"] {
   animation-play-state: paused;
-}
-.tc-ambient-paper {
-  background:
-    radial-gradient(
-      34% 42% at 74% 46%,
-      rgb(228 118 43 / 0.11),
-      transparent 70%
-    ),
-    radial-gradient(
-      30% 38% at 18% 82%,
-      rgb(var(--ink-rgb) / 0.045),
-      transparent 70%
-    );
 }
 .tc-ambient-ink {
   background:
@@ -956,21 +982,23 @@ body.demo-video-active {
   }
 }
 
-/* Hero: the benefit the phone is showing gets an ember underline. */
-.tc-hero-cue svg {
+/* Hero: how a call goes, three steps on a hairline. The step the phone is
+   showing darkens and a line draws across its top, so the words beside the
+   phone follow the call. Driven by the phone's own state (:has), no script. */
+.tc-hero-cue {
+  color: var(--color-muted);
   transition: color 0.3s var(--ease-out);
 }
-.tc-hero-cue::after {
+.tc-hero-cue::before {
   content: "";
   position: absolute;
   inset-inline: 0;
-  bottom: -5px;
+  top: -1px;
   height: 2px;
-  border-radius: 2px;
-  background: var(--color-orange);
+  background: var(--color-heading);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.45s var(--ease-out);
+  transition: transform 0.6s var(--ease-out);
 }
 .tc-hero:has(
     .tc-wf[data-wf-live]:not([data-wf-hold]):is(
@@ -991,28 +1019,75 @@ body.demo-video-active {
         [data-wf-phase="text"]
       )
   )
-  [data-hero-cue="call"]::after,
+  [data-hero-cue="call"]::before,
 .tc-hero:has(.tc-wf[data-wf-live]:not([data-wf-hold])[data-wf-phase="card"])
-  [data-hero-cue="card"]::after,
+  [data-hero-cue="card"]::before,
 .tc-hero:has(.tc-wf[data-wf-live]:not([data-wf-hold])[data-wf-phase="notify"])
-  [data-hero-cue="notify"]::after {
+  [data-hero-cue="notify"]::before {
   transform: scaleX(1);
 }
-.tc-hero:has(
-    .tc-wf[data-wf-live]:not([data-wf-hold]):is(
-        [data-wf-phase="call"],
-        [data-wf-phase="text"]
-      )
-  )
-  [data-hero-cue="call"]
-  svg,
-.tc-hero:has(.tc-wf[data-wf-live]:not([data-wf-hold])[data-wf-phase="card"])
-  [data-hero-cue="card"]
-  svg,
-.tc-hero:has(.tc-wf[data-wf-live]:not([data-wf-hold])[data-wf-phase="notify"])
-  [data-hero-cue="notify"]
-  svg {
-  color: var(--color-ember-text);
+
+/* Hero stage: the panel the phones stand on. Flat paper, one hairline. */
+.tc-stage {
+  background: var(--color-paper-deep);
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
+}
+
+/* The phone (ui/device-frame.tsx): a thin graphite band around a black
+   bezel, side keys, and one soft shadow on the stage. */
+.tc-device {
+  background: #2a323c;
+  box-shadow:
+    0 48px 70px -42px rgb(var(--ink-rgb) / 0.6),
+    0 18px 30px -22px rgb(var(--ink-rgb) / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.tc-device-key {
+  position: absolute;
+  width: 2px;
+  border-radius: 2px;
+  background: #2a323c;
+}
+/* A call screen: the dark of a real phone in a call, not a gradient. */
+.tc-call-screen {
+  background-color: #0d131a;
+}
+
+/* Live captions on the call phone: the line being said is the brightest;
+   the ones before it step back, so the eye stays on the conversation. */
+.tc-wf[data-wf-live] .tc-rc-line .tc-rc-text {
+  transition: color 0.5s var(--ease-out);
+}
+.tc-wf[data-wf-live] .tc-rc-line:not([data-rc-current]) .tc-rc-text {
+  color: rgb(255 255 255 / 0.62);
+}
+
+/* The hero's call choices (call-demo/HeroCallChooser.tsx). */
+.tc-call-option {
+  border-color: rgb(var(--ink-rgb) / 0.14);
+  background: transparent;
+  transition:
+    border-color 0.24s var(--ease-out),
+    background-color 0.24s var(--ease-out),
+    box-shadow 0.24s var(--ease-out);
+}
+.tc-call-option[aria-pressed="true"] {
+  border-color: var(--color-heading);
+  background: var(--color-surface);
+  box-shadow: 0 10px 24px -18px rgb(var(--ink-rgb) / 0.45);
+}
+.tc-call-option-dot {
+  background: rgb(var(--ink-rgb) / 0.22);
+  transition: background-color 0.24s var(--ease-out);
+}
+.tc-call-option[aria-pressed="true"] .tc-call-option-dot {
+  background: var(--color-orange);
+}
+@media (hover: hover) {
+  .tc-call-option[aria-pressed="false"]:hover {
+    border-color: rgb(var(--ink-rgb) / 0.32);
+    background: rgb(255 255 255 / 0.5);
+  }
 }
 
 /* Seam: the problem section's line draws down into the system section. */
@@ -1060,7 +1135,7 @@ body.demo-video-active {
     display: none;
   }
 }
-/* Hero switch between the phone call and the SMS conversation: the navy
+/* Hero switch between the phone call and the SMS conversation: the white
    thumb slides under the chosen option, the new phone fades in. */
 .tc-seg-thumb {
   transition: transform 0.32s var(--ease-out);
@@ -1073,7 +1148,7 @@ body.demo-video-active {
   transition: color 0.25s var(--ease-out);
 }
 .tc-seg-option[aria-selected="true"] {
-  color: #fff;
+  color: var(--color-heading);
 }
 @media (hover: hover) {
   .tc-seg-option[aria-selected="false"]:hover {

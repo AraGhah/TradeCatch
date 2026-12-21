@@ -101,17 +101,18 @@
       "description": "TradeCatch answers your calls, talks with your customers, qualifies each request and sends you a clear summary."
     },
     "hero": {
-      "eyebrow": "The phone receptionist for contractors",
-      "headline": "Every call answered.",
-      "highlight": "Every customer handled.",
-      "subheadline": "TradeCatch answers your business line, talks with each caller in French or English, qualifies the job and manages the request. You get a clear summary, not a voicemail.",
-      "ctaPrimary": "Explore our plans",
+      "eyebrow": "Phone receptionist for contractors",
+      "headline": "Stay on the job.",
+      "highlight": "We’ll pick up the phone.",
+      "subheadline": "TradeCatch answers your business line in French or English, finds out what the customer needs and handles the request the way you would. After every call you get a clear summary, not a voicemail to return.",
+      "ctaPrimary": "See plans and pricing",
       "ctaSecondary": "Watch the demo",
+      "ctaContactLead": "Prefer a walkthrough with us?",
       "ctaContact": "Book a free demo",
-      "benefitsLabel": "What TradeCatch does",
-      "benefitReception": "Answers live calls",
-      "benefitRequests": "Qualifies every caller",
-      "benefitDashboard": "Summary on your dashboard"
+      "benefitsLabel": "How a call goes",
+      "benefitReception": "Answers every call",
+      "benefitRequests": "Asks the right questions",
+      "benefitDashboard": "Sends you the summary"
     },
     "leaks": {
       "eyebrow": "The problem",
@@ -5598,9 +5599,6 @@
     "notifyRequestBody": "Sam · Water heater leak · Prefers Thursday morning · 24 Maple Street",
     "resultNote": "Recovered automatically while you worked",
     "composer": "Text message",
-    "noticeLeft": "Instant text-back",
-    "noticeBooked": "Calendar updated",
-    "noticeRequest": "Details sent to you",
     "voice": {
       "screenLabel": "A call answered by your receptionist, from the first ring to your dashboard",
       "summaryIntro": "Illustration with a fictional business: a customer calls, your receptionist answers and talks with them, and captures the job, the urgency, their name, address and number.",
@@ -5716,7 +5714,7 @@
       "audioNote": "Voices generated from the script, with the receptionist’s voice. Fictional business and customer.",
       "professional": "Professional plan",
       "professionalShort": "Pro",
-      "professionalOnly": "Professional only",
+      "professionalOnly": "Professional plan only",
       "scenarioLabel": "Choose a call",
       "scenarios": {
         "service": "Service request",
@@ -5751,8 +5749,6 @@
       "rowOutcome": "Outcome",
       "rowNext": "Next step",
       "chipTranscript": "Full transcript",
-      "noticeLeft": "Every call answered",
-      "noticeRight": "Summary on your dashboard",
       "dashTitle": "Calls",
       "dashLive": "Live call",
       "dashDone": "Completed",
