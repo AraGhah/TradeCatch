@@ -7,8 +7,7 @@ import { schedulingVerified } from "../src/lib/launch-flags";
 /**
  * The home page benefits band that replaced the demo video section: four
  * outcome cards and one "Book a Free Demo" action, in both languages and at
- * phone, tablet and desktop widths. The video itself stays on /receptionist
- * (demo-and-pilot.spec.ts); the hero phone demo is covered by call-demo.spec.ts.
+ * phone, tablet and desktop widths. The hero phone demo is covered by call-demo.spec.ts.
  */
 const MESSAGES = { en, fr } as const;
 const HOME = { en: "/", fr: "/fr" } as const;

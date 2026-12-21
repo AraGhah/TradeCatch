@@ -12,138 +12,21 @@ async function rejectCookiesIfVisible(page: import("@playwright/test").Page) {
 }
 
 test.describe("first-demo journeys", () => {
-  test("the English demo button opens the one universal video with captions and an honest label", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await rejectCookiesIfVisible(page);
-
-    await page
-      .getByRole("button", { name: "Watch the demo", exact: true })
-      .first()
-      .click();
-
-    const dialog = page.getByRole("dialog", {
-      name: "Under the sink: the Receptionist answers",
-    });
-    await expect(dialog).toBeVisible();
-    const video = dialog.locator("video");
-    await expect(video).toHaveAttribute(
-      "src",
-      "/demo-video/stories/under-the-sink-en.mp4",
-    );
-    await expect(video).toHaveAttribute(
-      "poster",
-      "/demo-video/stories/under-the-sink-poster.jpg",
-    );
-    // Captions are a separate track the viewer can switch off, never burned in.
-    await expect(dialog.locator("track[kind='captions']")).toHaveAttribute(
-      "src",
-      "/demo-video/stories/captions/under-the-sink-en.vtt",
-    );
-
-    // The honesty label is visible without opening anything.
-    await expect(dialog).toContainText(
-      "A dramatization with a fictional business, not a customer story",
-    );
-
-    // The receptionist checks the calendar and books during the call, and the page says which plan does that.
-    await expect(dialog).toContainText("Booking is part of the Professional plan");
-    await expect(dialog).toContainText("On Essential, your team confirms the time");
-    await dialog.getByText("Transcript", { exact: true }).click();
-    await expect(dialog).toContainText("Let me check the calendar");
-    await expect(dialog).toContainText("Tomorrow at ten is open. You’re booked!");
-    await expect(dialog).not.toContainText("I’ve sent your request to the team");
-    await expect(dialog).not.toContainText("transfer");
-
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(
-      page.getByRole("button", { name: "Watch the demo", exact: true }).first(),
-    ).toBeFocused();
-  });
-
-  test("the video card on the receptionist page opens a labelled player that fits on screen (English)", async ({
-    page,
-  }) => {
-    // The home page no longer shows the video card; /receptionist keeps it.
-    await page.goto("/receptionist");
-    await rejectCookiesIfVisible(page);
-
-    const card = page.getByRole("button", {
-      name: /Watch the video.*Under the sink/,
-    });
-    await card.scrollIntoViewIfNeeded();
-    await card.click();
-
-    const dialog = page.getByRole("dialog", {
-      name: "Under the sink: the Receptionist answers",
-    });
-    await expect(dialog).toBeVisible();
-    const video = dialog.locator("video");
-
-    // Portrait player: 4:5, and the whole video fits on screen with its controls.
-    const box = await video.boundingBox();
-    const viewport = page.viewportSize()!;
-    expect(box).not.toBeNull();
-    expect(box!.width / box!.height).toBeCloseTo(0.8, 1);
-    expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
-
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(card).toBeFocused();
-  });
-
-  test("the same video plays in French with French captions and label", async ({
-    page,
-  }) => {
-    await page.goto("/fr/receptionniste");
-    await page
-      .getByRole("button", { name: "Refuser les non essentiels" })
-      .click({ timeout: 2_000 })
-      .catch(() => undefined);
-
-    const card = page.getByRole("button", {
-      name: /Regarder la vidéo.*Sous l’évier/,
-    });
-    await card.scrollIntoViewIfNeeded();
-    await card.click();
-
-    const dialog = page.getByRole("dialog", {
-      name: "Sous l'évier : la réceptionniste répond",
-    });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator("video")).toHaveAttribute(
-      "src",
-      "/demo-video/stories/under-the-sink-fr.mp4",
-    );
-    await expect(dialog.locator("track[kind='captions']")).toHaveAttribute(
-      "src",
-      "/demo-video/stories/captions/under-the-sink-fr.vtt",
-    );
-    await expect(dialog).toContainText(
-      "Une mise en scène avec une entreprise fictive, pas un témoignage de client",
-    );
-  });
-
-  test("the receptionist page offers the single video and no other cut", async ({
-    page,
-  }) => {
-    await page.goto("/receptionist");
-    await rejectCookiesIfVisible(page);
-    await expect(
-      page.getByRole("button", { name: /Watch the video.*Under the sink/ }),
-    ).toBeVisible();
-    for (const retired of ["After hours", "On the ladder"]) {
+  for (const path of ["/", "/fr", "/receptionist", "/fr/receptionniste"]) {
+    test(path + " no longer offers the demo video", async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(
-        page.getByRole("button", { name: new RegExp(`Watch the video.*${retired}`) }),
+        page.getByRole("button", {
+          name: /Watch the demo|Voir la démo|Watch the video|Regarder la vidéo/i,
+        }),
       ).toHaveCount(0);
-    }
-    await expect(
-      page.getByRole("button", { name: "Watch the missed-call demo" }),
-    ).toHaveCount(0);
-  });
+      await expect(page.locator("#on-the-job, video")).toHaveCount(0);
+      if (path.includes("recept")) {
+        await expect(page.locator("#try-it")).toBeVisible();
+      }
+    });
+  }
 
   test("the retired interactive demo page sends visitors home", async ({
     request,
@@ -153,31 +36,6 @@ test.describe("first-demo journeys", () => {
     expect(new URL(response.headers()["location"]!, "http://x").pathname).toBe(
       "/",
     );
-  });
-
-  test("the demo video, its caption tracks and poster are served in both languages", async ({
-    request,
-  }) => {
-    const poster = await request.get(
-      "/demo-video/stories/under-the-sink-poster.jpg",
-    );
-    expect(poster.status()).toBe(200);
-    expect(poster.headers()["content-type"]).toContain("image/jpeg");
-    for (const locale of ["en", "fr"] as const) {
-      const mp4 = await request.get(
-        `/demo-video/stories/under-the-sink-${locale}.mp4`,
-        { headers: { range: "bytes=0-1" } },
-      );
-      expect([200, 206]).toContain(mp4.status());
-      expect(mp4.headers()["content-type"]).toContain("video/mp4");
-
-      const vtt = await request.get(
-        `/demo-video/stories/captions/under-the-sink-${locale}.vtt`,
-      );
-      expect(vtt.status()).toBe(200);
-      expect(vtt.headers()["content-type"]).toContain("text/vtt");
-      expect(await vtt.text()).toContain("WEBVTT");
-    }
   });
 
   test("cookie rejection persists while the locale switch remains loop-free", async ({

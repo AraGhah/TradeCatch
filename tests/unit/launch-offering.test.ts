@@ -13,7 +13,6 @@ import {
   featuresForPlan,
   orgHasFeature,
 } from "../../src/product/saas/entitlements";
-import { STORY_IDS } from "../../src/components/demo-video/stories";
 import { getSaasStore } from "../../src/product/saas/runtime";
 import {
   requestMagicLink,
@@ -138,12 +137,6 @@ describe("public copy", () => {
         assert.ok(!claim.test(text), `${lang} ${path}: ${text.slice(0, 80)}`);
       }
     }
-  });
-});
-
-describe("demo video", () => {
-  it("ships one universal story", () => {
-    assert.deepEqual([...STORY_IDS], ["under-the-sink"]);
   });
 });
 

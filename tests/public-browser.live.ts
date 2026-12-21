@@ -54,42 +54,7 @@ for (const viewport of [
               .toBe(true);
           }
         }
-        await page
-          .getByRole("button", {
-            name: fr
-              ? "Voir la démo"
-              : "Watch the demo",
-            exact: true,
-          })
-          .first()
-          .click();
-        const dialog = page.getByRole("dialog");
-        const video = dialog.locator("video");
-        await video.evaluate(async (element: HTMLVideoElement) => {
-          element.muted = true;
-          await element.play();
-        });
-        await expect
-          .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.currentTime),
-          )
-          .toBeGreaterThan(0.3);
-        await video.evaluate((element: HTMLVideoElement) => {
-          element.pause();
-          element.currentTime = 5;
-        });
-        await expect.soft
-          .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.currentTime),
-          )
-          .toBeGreaterThanOrEqual(4.5);
-        const captions = await page.request.get(
-          (await dialog.locator("track[kind=captions]").getAttribute("src"))!,
-        );
-        expect(captions.ok()).toBe(true);
-        expect(await captions.text()).toContain("WEBVTT");
-        await page.keyboard.press("Escape");
-        await expect(dialog).toBeHidden();
+        await expect(page.locator("video")).toHaveCount(0);
         await page.goto(fr ? "/fr/reserver-audit" : "/book-audit");
         await expect
           .poll(() =>
