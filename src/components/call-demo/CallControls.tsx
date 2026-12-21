@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { LoaderCircle, Pause, Play, RotateCcw, VolumeX } from "lucide-react";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 import { fill, type CallUi } from "./copy";
@@ -57,7 +57,7 @@ export function CallControls({
   return (
     // cn() does not merge utilities: the caller gives the width, or it is full.
     <div className={className ?? "w-full"}>
-      <div className="flex items-center gap-1 rounded-full border border-[rgb(var(--ink-rgb)/0.14)] bg-surface p-1 shadow-[0_10px_24px_-18px_rgb(var(--ink-rgb)/0.5)]">
+      <div className="flex items-center gap-1 rounded-full border border-[rgb(var(--ink-rgb)/0.12)] bg-surface p-1 shadow-[0_8px_20px_-16px_rgb(var(--ink-rgb)/0.4)]">
         <button
           type="button"
           onClick={playing ? player.pause : player.play}
@@ -114,7 +114,12 @@ export function CallControls({
           {player.loading ? (
             <LoaderCircle aria-hidden className="tc-wf-spin h-4 w-4" strokeWidth={2.4} />
           ) : player.sound ? (
-            <Volume2 aria-hidden className="h-4 w-4" strokeWidth={2.2} />
+            // Sound on: three bars that move while the voices play.
+            <span aria-hidden data-on={playing ? "" : undefined} className="tc-eq">
+              <span />
+              <span />
+              <span />
+            </span>
           ) : (
             <VolumeX aria-hidden className="h-4 w-4" strokeWidth={2.2} />
           )}

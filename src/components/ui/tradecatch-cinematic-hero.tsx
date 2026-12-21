@@ -1,20 +1,28 @@
-import {
-  ArrowRight,
-  ClipboardList,
-  LayoutDashboard,
-  PhoneCall,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Container } from "@/components/Container";
 import { CTAButton } from "@/components/CTAButton";
 import { HeroEntrance } from "@/components/ui/hero-entrance";
 import { TradeCatchProductPreview } from "@/components/ui/tradecatch-product-preview";
 
+/** The three steps of a call, keyed to the phone's chapters (data-wf-phase). */
+const STEPS = [
+  { key: "benefitReception", cue: "call" },
+  { key: "benefitRequests", cue: "card" },
+  { key: "benefitDashboard", cue: "notify" },
+] as const;
+
 /**
- * The home page hero: what TradeCatch does, in words on one side and as a live
- * call handled by the receptionist on the other. One hero for every screen size, so
- * the page has a single h1. Compact on purpose: no scroll pinning, and the
- * headline and both actions are on screen as soon as the page loads.
+ * The home page hero. Words on a narrow column, the call on a wide stage: the
+ * demonstration is what the visitor looks at, the copy says why it matters.
+ * One hero for every screen size, so the page has a single h1, and the
+ * headline and the actions are on screen as soon as the page loads.
+ *
+ * On a wide screen the left column runs the height of the stage: the words
+ * at the top, and at the bottom the three steps of a call, level with the
+ * phone's controls. The step the phone is showing darkens as the call plays
+ * (globals.css, `.tc-hero-cue`); on a phone the screen itself tells the same
+ * story, so the steps are left out there.
  */
 export function TradeCatchCinematicHero({
   showScheduling = false,
@@ -24,71 +32,75 @@ export function TradeCatchCinematicHero({
   showTransfer?: boolean;
 }) {
   const t = useTranslations("home.hero");
-  const benefits = [
-    { icon: PhoneCall, label: t("benefitReception"), cue: "call" },
-    { icon: ClipboardList, label: t("benefitRequests"), cue: "card" },
-    { icon: LayoutDashboard, label: t("benefitDashboard"), cue: "notify" },
-  ];
 
   return (
-    <section className="tc-hero relative isolate overflow-hidden border-b border-[rgb(var(--ink-rgb)/0.08)] bg-paper pt-[clamp(24px,4vw,56px)] pb-[clamp(32px,4.5vw,64px)] text-heading">
-      {/* A slow warm light behind the phone; paused once off screen. */}
-      <span aria-hidden data-ambient className="tc-ambient tc-ambient-paper" />
+    <section className="tc-hero relative isolate overflow-hidden border-b border-[rgb(var(--ink-rgb)/0.08)] bg-paper pt-[clamp(28px,4.4vw,60px)] pb-[clamp(36px,5vw,72px)] text-heading">
       <Container>
-        <div className="mx-auto grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-          <div className="mx-auto w-full max-w-[36rem] min-w-0 text-center lg:mx-0 lg:text-left">
-            <p className="m-0 text-[14px] font-bold text-ember-text">
+        <div className="grid gap-y-10 lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)] lg:gap-x-12 xl:gap-x-16">
+          <div className="flex min-w-0 flex-col lg:pt-[clamp(4px,2vw,28px)]">
+            <p className="m-0 flex items-center gap-3 font-mono text-[11.5px] font-medium tracking-[0.08em] text-secondary uppercase">
+              <span
+                aria-hidden
+                className="h-px w-6 shrink-0 bg-[rgb(var(--ink-rgb)/0.4)]"
+              />
               {t("eyebrow")}
             </p>
 
-            <h1 className="mt-3 font-heading text-[clamp(2.1rem,4.4vw,3.75rem)] leading-[1.04] font-extrabold tracking-[-0.038em] text-heading">
+            <h1 className="mt-5 mb-0 font-heading text-[clamp(2.45rem,4.6vw,3.7rem)] leading-[1.02] font-extrabold tracking-[-0.045em] text-balance text-heading">
               {t("headline")}{" "}
-              {/* The underline marks what happens to the caller. */}
-              <span className="underline decoration-orange decoration-[0.09em] underline-offset-[0.13em] [text-decoration-skip-ink:none]">
+              {/* The promise, in a lighter weight: the same voice, a step back. */}
+              <span className="mt-1 block font-medium tracking-[-0.04em] text-secondary">
                 {t("highlight")}
               </span>
             </h1>
 
-            <p className="mx-auto mt-5 mb-0 max-w-[32em] text-[clamp(16px,1.35vw,18px)] leading-[1.55] text-secondary lg:mx-0">
+            <p className="mt-6 mb-0 max-w-[31rem] text-[clamp(16px,1.3vw,18px)] leading-[1.6] text-secondary">
               {t("subheadline")}
             </p>
 
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center lg:justify-start">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7">
               <CTAButton href="/pricing" variant="ember" size="lg">
                 {t("ctaPrimary")}
                 <ArrowRight aria-hidden className="h-4 w-4" />
               </CTAButton>
             </div>
 
-            <p className="mt-3 mb-0">
+            <p className="mt-5 mb-0 text-[14.5px] text-secondary lg:mb-12">
+              {t("ctaContactLead")}{" "}
               <CTAButton
                 href="/book-audit"
                 variant="link"
-                className="min-h-8 text-[15px]"
+                className="min-h-8 text-[14.5px]"
               >
                 {t("ctaContact")}
               </CTAButton>
             </p>
 
-            <ul
+            <ol
               aria-label={t("benefitsLabel")}
-              className="m-0 mt-5 flex list-none flex-wrap justify-center gap-x-5 gap-y-2 border-t border-[rgb(var(--ink-rgb)/0.12)] p-0 pt-4 lg:justify-start"
+              className="m-0 hidden list-none grid-cols-3 border-t border-[rgb(var(--ink-rgb)/0.14)] p-0 lg:mt-auto lg:grid lg:pt-0"
             >
-              {/* Each benefit lights up while the phone shows it (CSS :has). */}
-              {benefits.map(({ icon: Icon, label, cue }) => (
+              {STEPS.map(({ key, cue }, i) => (
                 <li
-                  key={label}
+                  key={key}
                   data-hero-cue={cue}
-                  className="tc-hero-cue relative flex items-center gap-2 text-[14px] font-medium text-secondary"
+                  className="tc-hero-cue relative pt-4 pr-4"
                 >
-                  <Icon aria-hidden className="h-4 w-4 text-heading" />
-                  {label}
+                  <span
+                    aria-hidden
+                    className="block font-mono text-[11px] tracking-[0.08em]"
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="mt-1.5 block text-[14.5px] leading-snug font-semibold">
+                    {t(key)}
+                  </span>
                 </li>
               ))}
-            </ul>
+            </ol>
           </div>
 
-          <HeroEntrance className="mx-auto w-full max-w-[540px] min-w-0">
+          <HeroEntrance className="min-w-0">
             <TradeCatchProductPreview
               showScheduling={showScheduling}
               showTransfer={showTransfer}

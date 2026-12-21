@@ -1,22 +1,17 @@
 "use client";
 
 import {
-  BatteryFull,
   CalendarCheck,
   Check,
   ClipboardList,
-  FileText,
   LayoutDashboard,
   LoaderCircle,
   Phone,
   PhoneCall,
   PhoneForwarded,
   PhoneIncoming,
-  Signal,
   Siren,
-  Sparkles,
   UserRound,
-  Wifi,
 } from "lucide-react";
 import {
   useEffect,
@@ -26,6 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
+import { DEVICE_WIDTH, DeviceFrame, DeviceStatusBar } from "@/components/ui/device-frame";
 import { fill, type CallUi, type ScenarioCopy } from "./copy";
 import { PROFESSIONAL_CAPS, type Speaker, type VariantSpec } from "./scenarios";
 import { clock, loudness, wordsSaid, type CallState } from "./timeline";
@@ -39,20 +35,18 @@ const BARS = [
 /** How far back in the recording each bar looks, ms (the newest is on the right). */
 const BAR_STEP = 38;
 
-/** The transcript list's bottom padding (pb-1.5), kept under the newest line. */
+/** Room kept under the newest caption once the list scrolls, px. */
 const LIST_PAD = 6;
 
-const NOTICE =
-  "tc-wf-notice absolute z-10 hidden items-center gap-2.5 rounded-[var(--radius-md)] border border-[rgb(var(--ink-rgb)/0.12)] bg-surface py-2 pr-3.5 pl-2.5 shadow-[0_18px_36px_-20px_rgb(var(--ink-rgb)/0.42)] sm:flex";
-
+/** One colour per voice: the receptionist in ember, the customer in white, the owner in green. */
 const TONE: Record<Speaker, string> = {
   agent: "bg-orange",
-  caller: "bg-[#9cc7ff]",
+  caller: "bg-white/80",
   owner: "bg-[#4ade80]",
 };
 const TONE_TEXT: Record<Speaker, string> = {
   agent: "text-orange",
-  caller: "text-[#9cc7ff]",
+  caller: "text-white/70",
   owner: "text-[#4ade80]",
 };
 
@@ -73,17 +67,14 @@ export function CallPhone({
   ui,
   scenario,
   spec,
-  notices = false,
   className,
-  sizeClass = "[--wf-phone:min(100%,304px)] sm:[--wf-phone:320px] lg:[--wf-phone:336px]",
+  sizeClass = DEVICE_WIDTH,
   children,
 }: {
   player: CallPlayer;
   ui: CallUi;
   scenario: ScenarioCopy;
   spec: VariantSpec;
-  /** The floating notices beside the phone (the hero has room for them). */
-  notices?: boolean;
   className?: string;
   /** Sets --wf-phone, the phone's width. */
   sizeClass?: string;
@@ -138,8 +129,9 @@ export function CallPhone({
     });
   }, [player, tl, scenario.lines, live, reduced]);
 
-  // Slide the transcript so the newest line sits on the card below it. A
-  // transform only: no re-render, no layout change.
+  // Captions build down from the top, under the voices; once the newest line
+  // would pass the bottom, the list slides up to keep it in view. A transform
+  // only: no re-render, no layout change.
   useLayoutEffect(() => {
     const node = list.current;
     if (!node) return;
@@ -151,12 +143,14 @@ export function CallPhone({
       const slot =
         state.line >= 0 ? node.querySelector<HTMLElement>(`[data-rc-line="${state.line}"]`) : null;
       const bottom = slot ? slot.offsetTop + slot.offsetHeight : 0;
-      node.style.transform = `translateY(${Math.max(0, node.offsetHeight - LIST_PAD - bottom)}px)`;
+      const view = node.parentElement?.clientHeight ?? 0;
+      node.style.transform = `translateY(${-Math.max(0, bottom + LIST_PAD - view)}px)`;
     };
     place();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(place);
     observer.observe(node);
+    if (node.parentElement) observer.observe(node.parentElement);
     return () => observer.disconnect();
   }, [live, state.line]);
 
@@ -199,55 +193,40 @@ export function CallPhone({
           ))}
         </ol>
       </div>
-      <div className={cn("relative flex w-full justify-center sm:py-3", sizeClass)}>
-        {/* Phone body: navy shell, side keys, glass screen. */}
-        <div data-motion="phone" className="relative w-[var(--wf-phone)] shrink-0">
-          <span aria-hidden className="absolute top-[118px] -left-[3px] h-9 w-[3px] rounded-l-sm bg-navy-light" />
-          <span aria-hidden className="absolute top-[166px] -left-[3px] h-14 w-[3px] rounded-l-sm bg-navy-light" />
-          <span aria-hidden className="absolute top-[150px] -right-[3px] h-20 w-[3px] rounded-r-sm bg-navy-light" />
-
-          <div className="rounded-[48px] bg-[linear-gradient(150deg,#2a3746_0%,var(--color-navy)_38%,#05090e_100%)] p-[9px] shadow-[0_44px_70px_-34px_rgb(var(--ink-rgb)/0.62),0_14px_28px_-18px_rgb(var(--ink-rgb)/0.4),inset_0_0_0_1px_rgb(255_255_255/0.08)]">
-            <div
-              ref={screen}
-              aria-hidden
-              className="relative isolate flex aspect-[9/19] flex-col overflow-hidden rounded-[39px] bg-[radial-gradient(130%_80%_at_50%_0%,#1d2b3a_0%,var(--color-navy)_52%,#070c12_100%)] text-white sm:aspect-[9/17.4]"
-            >
-              <StatusBar dark={!summary} />
+      <div className={cn("relative flex w-full justify-center sm:py-2", sizeClass)}>
+        <DeviceFrame screenRef={screen} darkScreen={!summary} screenClassName="tc-call-screen text-white">
+              <DeviceStatusBar time="9:41" dark={!summary} />
 
               {/* 1. The call rings, and the receptionist picks up. */}
               <Beat
                 on={ringing}
-                className="tc-wf-call tc-wf-first absolute inset-0 z-20 flex flex-col bg-[radial-gradient(120%_70%_at_50%_0%,#1d2b3a_0%,var(--color-navy)_55%,#070c12_100%)] px-4 pt-[58px] pb-7"
+                className="tc-wf-call tc-wf-first tc-call-screen absolute inset-0 z-20 flex flex-col px-5 pt-[64px] pb-8"
               >
-                <p className="m-0 text-center text-[12.5px] text-white/70">{ui.incoming}</p>
-                <div className="relative mx-auto mt-5 flex h-[92px] w-[92px] items-center justify-center">
-                  <span className={cn("tc-wf-ring absolute inset-0 rounded-full border border-orange/60", state.stage === "ring" && "is-ringing")} />
-                  <span className={cn("tc-wf-ring tc-wf-ring-late absolute inset-0 rounded-full border border-orange/40", state.stage === "ring" && "is-ringing")} />
-                  <span className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full bg-white/10 ring-1 ring-white/15">
-                    <UserRound className="h-9 w-9 text-white/85" strokeWidth={1.6} />
+                <p className="m-0 text-center leading-tight">
+                  <span className="block text-[12.5px] text-white/60">{ui.incoming}</span>
+                  <span className="mt-3 block text-[24px] font-bold tracking-[-0.02em] tabular-nums">{scenario.phone}</span>
+                  <span className="mt-1.5 block truncate text-[13px] text-white/60">
+                    {ui.line} · {scenario.business}
+                  </span>
+                </p>
+                <div className="relative mx-auto mt-9 flex h-[88px] w-[88px] items-center justify-center">
+                  <span className={cn("tc-wf-ring absolute inset-0 rounded-full border border-white/25", state.stage === "ring" && "is-ringing")} />
+                  <span className={cn("tc-wf-ring tc-wf-ring-late absolute inset-0 rounded-full border border-white/15", state.stage === "ring" && "is-ringing")} />
+                  <span className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full bg-white/[0.08]">
+                    <UserRound className="h-8 w-8 text-white/80" strokeWidth={1.5} />
                   </span>
                 </div>
-                <p className="m-0 mt-4 text-center leading-tight">
-                  <span className="block text-[20px] font-extrabold tracking-[-0.02em] tabular-nums">{scenario.phone}</span>
-                  <span className="mt-1.5 block text-[13px] text-white/70">{ui.line}</span>
-                </p>
-                <p className="m-0 mt-3 flex justify-center">
-                  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/85 ring-1 ring-white/10">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange" />
-                    {scenario.business}
-                  </span>
-                </p>
 
                 <div className="relative mt-auto h-[92px]">
                   <Beat on={state.stage === "ring"} className="tc-wf-fade tc-wf-first absolute inset-x-0 bottom-0 flex flex-col items-center gap-2.5">
-                    <span className="tc-wf-answer flex h-14 w-14 items-center justify-center rounded-full bg-green text-navy">
+                    <span className="tc-wf-answer flex h-14 w-14 items-center justify-center rounded-full bg-green text-white">
                       <Phone className="h-6 w-6" strokeWidth={2} />
                     </span>
-                    <span className="text-[12.5px] font-semibold text-white/85">{ui.answering}</span>
+                    <span className="text-[12.5px] font-medium text-white/75">{ui.answering}</span>
                   </Beat>
                   <Beat on={state.stage === "answer"} className="tc-wf-pop absolute inset-x-0 bottom-4 flex justify-center">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-orange px-4 py-2.5 text-[13px] font-bold text-navy shadow-[0_14px_30px_-14px_rgb(228_118_43/0.8)]">
-                      <PhoneCall className="h-4 w-4" strokeWidth={2.4} />
+                    <span className="inline-flex items-center gap-2 rounded-[12px] bg-white/[0.08] px-4 py-2.5 text-[13px] font-semibold text-white">
+                      <PhoneCall className="h-4 w-4 text-orange" strokeWidth={2.2} />
                       {ui.answered}
                     </span>
                   </Beat>
@@ -255,10 +234,10 @@ export function CallPhone({
               </Beat>
 
               {/* 2. The live call: who is speaking, what was said, what is captured. */}
-              <div className="flex min-h-0 flex-1 flex-col px-3 pb-6">
-                <div className="flex items-center gap-2.5 rounded-[18px] bg-white/[0.06] px-2.5 py-2 ring-1 ring-white/[0.06]">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10">
-                    <UserRound className="h-[18px] w-[18px] text-white/85" strokeWidth={1.9} />
+              <div className="flex min-h-0 flex-1 flex-col px-3.5 pb-6">
+                <div className="flex items-center gap-2.5 border-b border-white/[0.08] px-0.5 pt-1 pb-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08]">
+                    <UserRound className="h-[18px] w-[18px] text-white/80" strokeWidth={1.8} />
                   </span>
                   <p className="m-0 min-w-0 flex-1 leading-tight">
                     <span className="flex items-center gap-1.5">
@@ -284,7 +263,7 @@ export function CallPhone({
                         )}
                       />
                       <span className="truncate">{status}</span>
-                      <span ref={timer} className="ml-auto shrink-0 tabular-nums">
+                      <span ref={timer} className="ml-auto shrink-0 font-mono text-[11px] tabular-nums">
                         {finalLength}
                       </span>
                     </span>
@@ -292,7 +271,7 @@ export function CallPhone({
                 </div>
 
                 {/* Both voices: the one speaking follows the recording's loudness. */}
-                <div className="mt-2 space-y-1 rounded-[16px] bg-white/[0.04] px-2.5 py-1.5">
+                <div className="mt-2 space-y-0.5 px-0.5">
                   <Lane label={speakerName(agentLane)} tone={agentLane} lane="agent" active={live && !ended && (state.speaking === "agent" || state.speaking === "owner")} />
                   <Lane
                     label={state.hold ? ui.onHold : ui.speakerCaller}
@@ -302,9 +281,9 @@ export function CallPhone({
                   />
                 </div>
 
-                {/* The transcript, newest line at the bottom. */}
-                <div className="relative mt-1.5 min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_26px)]">
-                  <ol ref={list} className="tc-rc-list absolute inset-x-0 bottom-0 m-0 flex list-none flex-col gap-1.5 px-0.5 pt-3 pb-1.5">
+                {/* The transcript, as live captions from the top. */}
+                <div className="relative mt-1.5 min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_14px)]">
+                  <ol ref={list} className="tc-rc-list absolute inset-x-0 top-0 m-0 flex list-none flex-col gap-2.5 px-0.5 pt-3.5 pb-1.5">
                     {scenario.lines.map((text, index) => (
                       <Line
                         key={index}
@@ -341,7 +320,7 @@ export function CallPhone({
                 </div>
 
                 {/* Room for the notification, which lands above the card. */}
-                <div className="mt-[104px] rounded-[18px] border border-[rgb(var(--ink-rgb)/0.1)] bg-surface p-3 shadow-[0_14px_28px_-20px_rgb(var(--ink-rgb)/0.45)]">
+                <div className="mt-[104px] rounded-[14px] border border-[rgb(var(--ink-rgb)/0.1)] bg-surface p-3 shadow-[0_14px_28px_-22px_rgb(var(--ink-rgb)/0.4)]">
                   <div className="flex items-center gap-2.5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-orange">
                       <PhoneIncoming className="h-4 w-4" strokeWidth={2.2} />
@@ -350,7 +329,7 @@ export function CallPhone({
                       <span className="block text-[13.5px] font-extrabold">{ui.summaryTitle}</span>
                       <span className="block truncate text-[11px] text-muted">{ui.summaryBy}</span>
                     </p>
-                    <span className="shrink-0 rounded-full bg-paper-deep px-2 py-0.5 text-[11px] font-semibold tabular-nums text-secondary">
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-secondary">
                       {finalLength}
                     </span>
                   </div>
@@ -370,24 +349,21 @@ export function CallPhone({
                       </div>
                     ))}
                   </dl>
-                  <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-1.5 p-0">
-                    <li className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--ink-rgb)/0.12)] bg-paper px-2 py-0.5 text-[10.5px] font-medium text-secondary">
-                      <FileText className="h-3 w-3 text-ember-text" strokeWidth={2.2} />
-                      {ui.chipTranscript}
-                    </li>
+                  <p className="m-0 mt-2.5 flex items-center justify-between gap-2 border-t border-[rgb(var(--ink-rgb)/0.08)] pt-2 text-[10.5px] font-medium text-secondary">
+                    <span>{ui.chipTranscript}</span>
+                    {/* A call that used a Professional feature (transfer) says so. */}
                     {pro ? (
-                      <li className="inline-flex items-center gap-1 rounded-full bg-navy px-2 py-0.5 text-[10.5px] font-semibold text-white">
-                        <Sparkles className="h-3 w-3 text-orange" strokeWidth={2.2} />
+                      <span className="rounded-[5px] border border-[rgb(var(--ink-rgb)/0.18)] px-1.5 py-px font-mono text-[9.5px] font-semibold tracking-[0.06em] text-heading uppercase">
                         {ui.professional}
-                      </li>
+                      </span>
                     ) : null}
-                  </ul>
+                  </p>
                 </div>
               </Beat>
 
               {/* The contractor's alert, dropped in from the top. */}
               <Beat on={summary} className="tc-wf-drop absolute inset-x-2.5 top-[86px] z-40">
-                <div className="flex items-start gap-2.5 rounded-[18px] border border-[rgb(var(--ink-rgb)/0.08)] bg-surface/95 p-2.5 text-heading shadow-[0_18px_32px_-18px_rgb(var(--ink-rgb)/0.55)] backdrop-blur-sm">
+                <div className="flex items-start gap-2.5 rounded-[16px] border border-[rgb(var(--ink-rgb)/0.08)] bg-surface p-2.5 text-heading shadow-[0_18px_32px_-18px_rgb(var(--ink-rgb)/0.5)]">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-navy text-orange">
                     <Check className="h-5 w-5" strokeWidth={3} />
                   </span>
@@ -402,32 +378,7 @@ export function CallPhone({
                 </div>
               </Beat>
 
-              {/* Glass sheen and home indicator. */}
-              <span className="pointer-events-none absolute inset-0 z-50 rounded-[39px] bg-[linear-gradient(115deg,rgb(255_255_255/0.14)_0%,rgb(255_255_255/0)_32%)]" />
-              <span
-                className={cn(
-                  "absolute bottom-2 left-1/2 z-50 h-[5px] w-28 -translate-x-1/2 rounded-full transition-colors duration-500",
-                  summary ? "bg-navy/80" : "bg-white/70",
-                )}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Floating notices. They repeat the screen, so they are decoration,
-            and they sit over its status bar and home bar, never its text. */}
-        {notices ? (
-          <>
-            <Beat aria-hidden on={state.stage !== "ring"} className={cn(NOTICE, "tc-wf-rise top-[20px] left-[max(0px,calc(50%-var(--wf-phone)/2-40px))]")}>
-              <PhoneCall className="h-4 w-4 text-ember-text" strokeWidth={2.2} />
-              <span className="max-w-[112px] text-[12.5px] leading-tight font-bold text-heading">{ui.noticeLeft}</span>
-            </Beat>
-            <Beat aria-hidden on={summary} className={cn(NOTICE, "tc-wf-rise right-[max(0px,calc(50%-var(--wf-phone)/2-40px))] bottom-0")}>
-              <LayoutDashboard className="h-4 w-4 text-signal-text" strokeWidth={2.1} />
-              <span className="max-w-[112px] text-[12.5px] leading-tight font-bold text-heading">{ui.noticeRight}</span>
-            </Beat>
-          </>
-        ) : null}
+        </DeviceFrame>
       </div>
       {children}
     </div>
@@ -472,9 +423,11 @@ function Lane({
 }
 
 /**
- * A transcript line. While it is being said its words appear as they are
- * spoken (--rc-shown, set every frame); screen readers get the whole story
- * from the summary instead.
+ * A transcript line, set like live captions: the speaker's name over what
+ * they said, every line from the left edge. While it is being said its words
+ * appear as they are spoken (--rc-shown, set every frame) and it is the
+ * brightest line; earlier lines step back (globals.css). Screen readers get
+ * the whole story from the summary instead.
  */
 function Line({
   index,
@@ -492,24 +445,16 @@ function Line({
   current: boolean;
 }) {
   const words = text.split(/\s+/);
-  const caller = who === "caller";
   return (
     <li
       data-rc-line={index}
       data-rc-current={current ? "" : undefined}
       data-wf-beat
       data-on={on ? "true" : "false"}
-      className={cn("tc-wf-rise tc-rc-line flex flex-col", caller ? "items-end" : "items-start")}
+      className="tc-wf-rise tc-rc-line flex flex-col"
     >
-      <span className={cn("mb-0.5 inline-flex items-center gap-1 px-1 text-[10px] font-semibold", TONE_TEXT[who])}>{label}</span>
-      <p
-        className={cn(
-          "m-0 max-w-[90%] rounded-[15px] px-2.5 py-1.5 text-[12px] leading-[1.38] text-white",
-          who === "agent" && "rounded-tl-[5px] bg-white/[0.1]",
-          who === "owner" && "rounded-tl-[5px] bg-[#4ade80]/15",
-          caller && "rounded-tr-[5px] bg-[#9cc7ff]/15",
-        )}
-      >
+      <span className={cn("mb-0.5 text-[10px] font-semibold tracking-[0.04em] uppercase", TONE_TEXT[who])}>{label}</span>
+      <p className="tc-rc-text m-0 text-[12.5px] leading-[1.42] text-white">
         {words.map((word, i) => (
           <span key={i} className="tc-rc-word" style={{ "--rc-i": i } as CSSProperties}>
             {word}
@@ -521,8 +466,7 @@ function Line({
   );
 }
 
-const CARD =
-  "flex h-full flex-col rounded-[16px] bg-surface px-3 py-2.5 text-heading shadow-[0_12px_24px_-16px_rgb(0_0_0/0.6)]";
+const CARD = "flex h-full flex-col rounded-[14px] bg-surface px-3 py-2.5 text-heading";
 
 function Tick({ on }: { on: boolean }) {
   return (
@@ -657,39 +601,10 @@ function ActionCard({
  * Something that enters at its moment. Hidden beats keep their space, so
  * nothing on the screen reflows while the call plays.
  */
-function Beat({
-  on,
-  className,
-  children,
-  "aria-hidden": ariaHidden,
-}: {
-  on: boolean;
-  className?: string;
-  children: ReactNode;
-  "aria-hidden"?: boolean;
-}) {
+function Beat({ on, className, children }: { on: boolean; className?: string; children: ReactNode }) {
   return (
-    <div data-wf-beat data-on={on ? "true" : "false"} aria-hidden={ariaHidden} className={className}>
+    <div data-wf-beat data-on={on ? "true" : "false"} className={className}>
       {children}
-    </div>
-  );
-}
-
-function StatusBar({ dark }: { dark: boolean }) {
-  return (
-    <div
-      className={cn(
-        "relative z-50 flex h-[46px] shrink-0 items-center justify-between px-7 pt-1 text-[13px] font-semibold transition-colors duration-500",
-        dark ? "text-white" : "text-heading",
-      )}
-    >
-      <span>9:41</span>
-      <span className="absolute top-[11px] left-1/2 h-[25px] w-[92px] -translate-x-1/2 rounded-full bg-[#05090e]" />
-      <span className="flex items-center gap-1">
-        <Signal className="h-3.5 w-3.5" strokeWidth={2.4} />
-        <Wifi className="h-3.5 w-3.5" strokeWidth={2.4} />
-        <BatteryFull className="h-4 w-4" strokeWidth={2} />
-      </span>
     </div>
   );
 }
