@@ -3,7 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { allows } from "@/product/security/permissions";
 import { z } from "zod";
 import { authorizeAdminRequest } from "@/lib/admin-auth";
-import { toDemoBusinessProfile } from "@/product/demo/business-service";
+import {
+  businessFeaturesPatchSchema,
+  toDemoBusinessProfile,
+} from "@/product/demo/business-service";
+import { getReceptionistRuntime } from "@/product/receptionist/runtime";
 import { getSaasStore } from "@/product/saas/runtime";
 import { requireTenantContext } from "@/product/saas/tenant";
 import { schedulingFailure } from "@/product/scheduling/http";
@@ -29,15 +33,7 @@ const patchSchema = z
     language: z.enum(["en", "fr"]).optional(),
     subscriptionPlan: z.enum(PLAN_IDS).optional(),
     accountStatus: z.enum(["active", "suspended"]).optional(),
-    features: z
-      .object({
-        aiReceptionist: z.boolean().optional(),
-        appointmentBooking: z.boolean().optional(),
-        callTransfer: z.boolean().optional(),
-        missedCallRecovery: z.boolean().optional(),
-        quoteFollowups: z.boolean().optional(),
-      })
-      .optional(),
+    features: businessFeaturesPatchSchema.optional(),
   })
   .strict();
 
@@ -169,6 +165,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
   if (!updated) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // The receptionist switches (on/off, mode, live transfer) change what the
+  // voice line does, so the loaded configs are rebuilt now rather than at the next poll.
+  if (parsed.data.features) {
+    await getReceptionistRuntime()
+      .refresh(true)
+      .catch(() => undefined);
   }
 
   // One zone for the business: the calendar and the receptionist follow it.

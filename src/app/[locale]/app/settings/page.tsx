@@ -2,7 +2,12 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { PLAN_PRICES, formatPlanPrice } from "@/lib/plans";
 import { orgHasFeature } from "@/product/saas/entitlements";
-import { describePlan } from "@/product/saas/plan-catalog";
+import {
+  describePlan,
+  effectiveReceptionistMode,
+  settingsCapabilitiesFor,
+} from "@/product/saas/plan-catalog";
+import { planDisplayName } from "@/lib/plan-names";
 import { requireTenantContext } from "@/product/saas/tenant";
 import { ApiKeyCreateButton } from "@/components/app/ApiKeyCreateButton";
 import { BusinessFeaturesForm } from "@/components/app/BusinessFeaturesForm";
@@ -51,6 +56,7 @@ export default async function AppSettingsPage({
   const settings = await getGrowthStore().getOrgSettings(organization.id);
   const appointments = orgHasFeature(organization.plan, "APPOINTMENT_BOOKING");
   const plan = describePlan(organization.plan);
+  const settingsCapabilities = settingsCapabilitiesFor(organization.plan);
   const gmailAccount = await getGmailStore()
     .getAccount(organization.id, auth.ctx.user.id)
     .catch(() => null);
@@ -161,6 +167,17 @@ export default async function AppSettingsPage({
         <BusinessFeaturesForm
           organizationId={organization.id}
           initial={organization.features}
+          capabilities={settingsCapabilities}
+          planName={plan.name}
+          upgradePlanName={
+            settingsCapabilities.liveTransferPlan
+              ? planDisplayName(settingsCapabilities.liveTransferPlan)
+              : null
+          }
+          receptionistMode={effectiveReceptionistMode(
+            organization.plan,
+            organization.features.receptionistMode,
+          )}
           canEdit={
             auth.ctx.membership.role === "owner" ||
             auth.ctx.membership.role === "admin" ||
