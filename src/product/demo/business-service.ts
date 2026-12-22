@@ -17,6 +17,20 @@ import {
   type DemoSeedSummary,
 } from "./types";
 import { PLAN_IDS } from "@/product/saas/entitlements";
+import { RECEPTIONIST_MODES } from "@/product/saas/plan-catalog";
+
+
+/** The business feature toggles a create or update may set. Shared with the business PATCH route. */
+export const businessFeaturesPatchSchema = z
+  .object({
+    aiReceptionist: z.boolean().optional(),
+    appointmentBooking: z.boolean().optional(),
+    callTransfer: z.boolean().optional(),
+    missedCallRecovery: z.boolean().optional(),
+    quoteFollowups: z.boolean().optional(),
+    receptionistMode: z.enum(RECEPTIONIST_MODES).optional(),
+  })
+  .strict();
 
 export const createDemoBusinessSchema = z
   .object({
@@ -43,15 +57,7 @@ export const createDemoBusinessSchema = z
       .enum(["active", "suspended"])
       .optional()
       .default("active"),
-    features: z
-      .object({
-        aiReceptionist: z.boolean().optional(),
-        appointmentBooking: z.boolean().optional(),
-        callTransfer: z.boolean().optional(),
-        missedCallRecovery: z.boolean().optional(),
-        quoteFollowups: z.boolean().optional(),
-      })
-      .optional(),
+    features: businessFeaturesPatchSchema.optional(),
     idempotencyKey: z.string().trim().min(8).max(120).optional(),
   })
   .strict();

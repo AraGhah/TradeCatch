@@ -23,6 +23,7 @@
  * sync only ever READS from Stripe (it can never charge or change a price).
  */
 import "../support/next-request-context";
+import { planCardCapabilityIds } from "../../src/lib/plan-marketing";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -60,7 +61,6 @@ import {
 import { createMemorySaasStore } from "../../src/product/saas/memory-store";
 import {
   CAPABILITIES,
-  PLAN_CATALOG,
   describePlan,
   getCapability,
 } from "../../src/product/saas/plan-catalog";
@@ -163,7 +163,7 @@ describe("PLAN-04 website and dashboard match", () => {
   it("PLAN-04 every pricing card line is something the dashboard says the plan includes", () => {
     for (const plan of PUBLIC_PLAN_IDS) {
       const dashboard = new Set(describePlan(plan).capabilityIds);
-      for (const id of PLAN_CATALOG[plan].cardCapabilities) {
+      for (const id of planCardCapabilityIds(plan)) {
         assert.ok(dashboard.has(id), `${plan} card shows ${id} but the dashboard does not list it`);
       }
     }

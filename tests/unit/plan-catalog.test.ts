@@ -28,6 +28,7 @@ import {
 } from "../../src/product/saas/plan-catalog";
 import {
   PLAN_DISPLAY_NAMES,
+  LAUNCH_GATED_FEATURES,
   PUBLIC_PLAN_IDS,
   orgHasFeature,
 } from "../../src/product/saas/entitlements";
@@ -139,7 +140,13 @@ describe("plan catalog", () => {
 
   it("the comparison table is derived from entitlements, never typed by hand", () => {
     const rows = comparisonRowsFromCatalog();
-    assert.equal(rows.length, CAPABILITIES.length);
+    // A launch-gated line that no sold plan has today is left out of the table.
+    assert.equal(
+      rows.length,
+      CAPABILITIES.filter((c) =>
+        PLAN_ORDER.some((plan) => capabilityAvailability(plan, c) === "included"),
+      ).length,
+    );
     for (const row of rows) {
       const capability = getCapability(row.capabilityId);
       assert.deepEqual(
@@ -223,6 +230,9 @@ describe("plan catalog", () => {
         )[capability.id];
         assert.ok(entry, `${code} missing plans.capabilities.${capability.id}`);
         assert.ok(entry.label.length > 0, `${code} ${capability.id} label`);
+        // A line backed by a launch-gated feature is shown only while its switch
+        // is on, so only it may name the feature.
+        if (LAUNCH_GATED_FEATURES[capability.feature]) continue;
         assert.doesNotMatch(
           entry.label,
           /transfer|transf[eé]r|voice clon|clonage|webhook|CRM/i,

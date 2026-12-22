@@ -27,6 +27,7 @@ import {
   isPlanId,
   isPublicPlanId,
   orgHasFeature,
+  soldPlanWith,
   type FeatureId,
   type PlanId,
   type PublicPlanId,
@@ -62,7 +63,7 @@ export const PLAN_CHANNEL: Record<PlanId, PlanChannel> = {
 /* Capabilities                                                               */
 /* -------------------------------------------------------------------------- */
 
-export type CapabilityGroup = "answering" | "dashboard" | "appointments";
+export type CapabilityGroup = "answering" | "dashboard" | "appointments" | "transfer";
 
 export type Capability = {
   /** Message key: plans.capabilities.<id> */
@@ -107,6 +108,9 @@ export const CAPABILITIES = [
   { id: "appointmentHistory", group: "appointments", feature: "APPOINTMENT_BOOKING" },
   { id: "appointmentStats", group: "appointments", feature: "APPOINTMENT_BOOKING" },
   { id: "schedulingRules", group: "appointments", feature: "APPOINTMENT_BOOKING" },
+  // Professional only: hand the caller to a real person on request. Backed by
+  // AI_CALL_TRANSFER, so it is shown only while the callTransfer launch switch is on.
+  { id: "liveTransfer", group: "transfer", feature: "AI_CALL_TRANSFER" },
 ] as const satisfies readonly Capability[];
 
 export type CapabilityId = (typeof CAPABILITIES)[number]["id"];
@@ -147,7 +151,20 @@ export type PlanDefinition = {
    * what it ADDS. The comparison table shows every line.
    */
   cardCapabilities: readonly CapabilityId[];
+  /**
+   * How the receptionist may answer customers on this plan. More than one mode
+   * means the business picks one in its dashboard settings; the first is the default.
+   */
+  receptionistModes: readonly ReceptionistMode[];
 };
+
+/** "voice": the receptionist answers the phone. "sms": it answers customers by text. */
+export const RECEPTIONIST_MODES = ["voice", "sms"] as const;
+export type ReceptionistMode = (typeof RECEPTIONIST_MODES)[number];
+
+export function isReceptionistMode(value: unknown): value is ReceptionistMode {
+  return (RECEPTIONIST_MODES as readonly unknown[]).includes(value);
+}
 
 export const PLAN_CATALOG: Record<PublicPlanId, PlanDefinition> = {
   essential: {
@@ -165,6 +182,8 @@ export const PLAN_CATALOG: Record<PublicPlanId, PlanDefinition> = {
       "dashboard",
       "accountCenter",
     ],
+    // Essential includes one receptionist mode, chosen by the business.
+    receptionistModes: ["voice", "sms"],
   },
   professional: {
     id: "professional",
@@ -180,12 +199,66 @@ export const PLAN_CATALOG: Record<PublicPlanId, PlanDefinition> = {
       "reminders",
       "calendarView",
       "schedulingRules",
+      "liveTransfer",
     ],
+    // Booking happens on the call, so Professional always answers by voice.
+    receptionistModes: ["voice"],
   },
 };
 
 export function isCapabilityIncluded(plan: PlanId, id: CapabilityId): boolean {
   return capabilityAvailability(plan, getCapability(id)) === "included";
+}
+
+/**
+ * The receptionist modes a plan offers. A legacy plan follows the public plan it
+ * is labelled with.
+ */
+export function receptionistModesFor(plan: PlanId): readonly ReceptionistMode[] {
+  return PLAN_CATALOG[publicPlanFor(plan)].receptionistModes;
+}
+
+/** True when the business chooses its receptionist mode itself (more than one is offered). */
+export function hasReceptionistModeChoice(plan: PlanId): boolean {
+  return receptionistModesFor(plan).length > 1;
+}
+
+/**
+ * The mode the receptionist really runs in: the saved choice when the plan offers
+ * it, otherwise the plan's default. A choice saved on another plan never leaks through.
+ */
+export function effectiveReceptionistMode(
+  plan: PlanId,
+  saved: unknown,
+): ReceptionistMode {
+  const modes = receptionistModesFor(plan);
+  return isReceptionistMode(saved) && modes.includes(saved) ? saved : modes[0]!;
+}
+
+/**
+ * What the company settings screen may offer a business on this plan, from the
+ * same tables the backend enforces:
+ * - receptionistModes: the modes it can pick from (one mode means no choice);
+ * - liveTransfer: "included" (toggle shown), "upgrade" (shown locked, with the
+ *   plan that has it) or "hidden" (no plan sold today has it).
+ */
+export type SettingsCapabilities = {
+  receptionistModes: readonly ReceptionistMode[];
+  liveTransfer: "included" | "upgrade" | "hidden";
+  liveTransferPlan: PublicPlanId | null;
+};
+
+export function settingsCapabilitiesFor(plan: PlanId): SettingsCapabilities {
+  const liveTransferPlan = soldPlanWith("AI_CALL_TRANSFER");
+  return {
+    receptionistModes: receptionistModesFor(plan),
+    liveTransfer: orgHasFeature(plan, "AI_CALL_TRANSFER")
+      ? "included"
+      : liveTransferPlan
+        ? "upgrade"
+        : "hidden",
+    liveTransferPlan,
+  };
 }
 
 /** The launch plans in display order with their price and definition. */

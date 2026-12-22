@@ -826,6 +826,10 @@
       {
         "title": "Propriété des données",
         "body": "Les dossiers clients et les journaux de conversation appartiennent à votre entreprise. Nous ne les vendons pas et ne les réutilisons pas pour d’autres clients."
+      },
+      {
+        "title": "Puis-je choisir entre une réceptionniste par texto et une réceptionniste vocale?",
+        "body": "Oui. Essentiel inclut un mode de réceptionniste, que vous choisissez vous-même dans les paramètres de votre tableau de bord : une réceptionniste par texto qui fait le suivi auprès des clients par message texte, ou une réceptionniste vocale qui répond à votre téléphone. Vous pouvez changer en tout temps. Professionnel répond toujours de vive voix, car il prend le rendez-vous pendant l'appel."
       }
     ],
     "cta": "Réserver une démo gratuite",
@@ -854,7 +858,22 @@
       "captured": "Client capté",
       "booked": "Rendez-vous pris"
     },
-    "schedulingNote": "La prise de rendez-vous est activée pour votre entreprise une fois qu’elle a été testée avec votre Google Agenda pendant l’installation."
+    "schedulingNote": "La prise de rendez-vous est activée pour votre entreprise une fois qu’elle a été testée avec votre Google Agenda pendant l’installation.",
+    "planExtras": {
+      "receptionistChoice": {
+        "title": "Votre réceptionniste, votre choix",
+        "items": [
+          "Un mode de réceptionniste inclus : réceptionniste par texto ou réceptionniste vocale (téléphone)",
+          "Vous choisissez le mode, et pouvez le changer en tout temps, dans les paramètres de votre tableau de bord"
+        ]
+      },
+      "liveTransfer": {
+        "title": "Exclusif à Professionnel",
+        "label": "Transfert d'appel vers un humain",
+        "description": "Transférez instantanément l'appel à une vraie personne lorsque le client demande à parler à quelqu'un.",
+        "exclusive": "Professionnel seulement"
+      }
+    }
   },
   "roiCalculator": {
     "meta": {
@@ -2726,6 +2745,31 @@
           "title": "Articles d’aide",
           "body": "De courts guides pour la configuration et les questions courantes."
         }
+      },
+      "receptionist": {
+        "heading": "Réceptionniste",
+        "modeIntro": "Votre forfait {plan} inclut un mode de réceptionniste. Choisissez comment elle répond à vos clients :",
+        "modes": {
+          "voice": {
+            "label": "Réceptionniste vocale",
+            "body": "Répond à vos appels téléphoniques, en français ou en anglais."
+          },
+          "sms": {
+            "label": "Réceptionniste par texto",
+            "body": "Répond aux clients par message texte. Les appels manqués reçoivent un texto tout de suite."
+          }
+        },
+        "fixedMode": {
+          "voice": "Avec le forfait {plan}, la réceptionniste répond à vos appels de vive voix.",
+          "sms": "Avec le forfait {plan}, la réceptionniste répond à vos clients par texto."
+        }
+      },
+      "liveTransfer": {
+        "heading": "Transfert d'appel vers un humain",
+        "toggle": "Transférer les appels à une vraie personne",
+        "body": "Quand un client demande à parler à quelqu'un, l'appel est acheminé vers votre équipe. Indiquez les numéros à faire sonner dans les paramètres de la réceptionniste.",
+        "lockedBadge": "{plan} seulement",
+        "locked": "Transférez instantanément l'appel à une vraie personne lorsque le client demande à parler à quelqu'un. Offert avec le forfait {plan}."
       }
     },
     "bookings": {
@@ -5140,6 +5184,10 @@
       },
       "schedulingRules": {
         "label": "Disponibilités, règles et temps tampons"
+      },
+      "liveTransfer": {
+        "label": "Transfert d'appel vers un humain",
+        "description": "Transférez instantanément l'appel à une vraie personne lorsque le client demande à parler à quelqu'un."
       }
     },
     "addOns": {

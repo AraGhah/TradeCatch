@@ -32,8 +32,8 @@ import {
 } from "@/lib/plans";
 import { buildMetadata } from "@/lib/seo";
 import {
-  CAPABILITIES,
-  capabilityAvailability,
+  hasReceptionistModeChoice,
+  isCapabilityIncluded,
   PLAN_ORDER,
   REFERRAL_MAX_REWARD_CENTS,
   REFERRAL_ESSENTIAL_REWARD_CENTS,
@@ -60,10 +60,37 @@ type TierCopy = {
   planInterest?: string;
 };
 
-/** Read from the entitlement catalog, so the rail cannot promise booking to a plan without it. */
-function booksAppointments(plan: PlanId): boolean {
-  const calendar = CAPABILITIES.find((c) => c.id === "googleCalendar")!;
-  return capabilityAvailability(plan, calendar) === "included";
+/** The plan-dependent copy under pricing.planExtras. */
+type PlanExtrasCopy = {
+  receptionistChoice: { title: string; items: string[] };
+  liveTransfer: { title: string; label: string; description: string; exclusive: string };
+};
+
+/**
+ * Read from the entitlement catalog, so a card can never promise booking or live
+ * transfer to a plan without it, nor offer the receptionist-mode choice to a plan
+ * that answers in one fixed mode.
+ */
+function planExtras(plan: PlanId, copy: PlanExtrasCopy) {
+  const transfer = isCapabilityIncluded(plan, "liveTransfer");
+  const groups: OfferFeatureGroup[] = [
+    ...(hasReceptionistModeChoice(plan)
+      ? [{ title: copy.receptionistChoice.title, items: copy.receptionistChoice.items }]
+      : []),
+    ...(transfer
+      ? [
+          {
+            title: copy.liveTransfer.title,
+            items: [`${copy.liveTransfer.label}: ${copy.liveTransfer.description}`],
+          },
+        ]
+      : []),
+  ];
+  return {
+    books: isCapabilityIncluded(plan, "googleCalendar"),
+    transfer,
+    groups,
+  };
 }
 
 export async function generateMetadata({
@@ -100,12 +127,14 @@ export default async function PricingPage({
 
   // Monthly and setup amounts always come from PLAN_PRICES so card copy cannot drift.
   const flow = t.raw("flow") as Record<"label" | "answered" | "captured" | "booked", string>;
+  const extrasCopy = t.raw("planExtras") as PlanExtrasCopy;
   const offers: TradeCatchOffer[] = (t.raw("tiers") as TierCopy[]).map((tier, index) => {
     const planId =
       LAUNCH_PLAN_IDS.find((id) => id === tier.planInterest) ??
       LAUNCH_PLAN_IDS[index] ??
       "essential";
     const amounts = PLAN_PRICES[planId];
+    const extras = planExtras(planId, extrasCopy);
     const priceNotes = [
       tier.reassuranceLine,
       !schedulingLive && planId === "professional" ? t("schedulingNote") : undefined,
@@ -134,11 +163,22 @@ export default async function PricingPage({
         stages: [
           { icon: "call", label: flow.answered, reached: true },
           { icon: "lead", label: flow.captured, reached: true },
-          { icon: "booking", label: flow.booked, reached: booksAppointments(planId) },
+          { icon: "booking", label: flow.booked, reached: extras.books },
+          // Live transfer is shown only on the plan that has it, tagged as exclusive.
+          ...(extras.transfer
+            ? [
+                {
+                  icon: "transfer" as const,
+                  label: extrasCopy.liveTransfer.label,
+                  note: extrasCopy.liveTransfer.exclusive,
+                  reached: true,
+                },
+              ]
+            : []),
         ],
       },
       includesPrevious: tier.includesPrevious,
-      groups: tier.groups,
+      groups: [...extras.groups, ...tier.groups],
       // The plan travels with the demo request so the lead stays attributable.
       cta: {
         label: tier.ctaLabel ?? t("cta"),

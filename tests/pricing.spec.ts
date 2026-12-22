@@ -56,7 +56,11 @@ test.describe("pricing page", () => {
     }
     const text = await main.innerText();
     expect(text).not.toMatch(/\$949\.99|\$1,499\.99|\$649\.99|\$799\.99|\$300\.00/);
-    expect(text).not.toMatch(/voice cloning|call transfer|free month/i);
+    expect(text).not.toMatch(/voice cloning|free month/i);
+    // Live call transfer is advertised only while its launch switch is on.
+    if (process.env.LAUNCH_ENABLE_CALL_TRANSFER !== "1") {
+      expect(text).not.toMatch(/call transfer/i);
+    }
   });
 
   test("the two plan cards are level, and only Professional reaches the booking step", async ({
@@ -215,7 +219,10 @@ test.describe("pricing page", () => {
     const text = await table.innerText();
     expect(text).toMatch(/Essential/);
     expect(text).toMatch(/Professional/);
-    expect(text).not.toMatch(/voice clon|transfer|bulk|CRM|multi-location/i);
+    expect(text).not.toMatch(/voice clon|bulk|CRM|multi-location/i);
+    if (process.env.LAUNCH_ENABLE_CALL_TRANSFER !== "1") {
+      expect(text).not.toMatch(/transfer/i);
+    }
   });
 
   for (const path of ["/pricing", "/fr/tarifs"]) {
