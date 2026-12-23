@@ -1,4 +1,5 @@
 import type { BucketSink, Observer } from "./observations";
+import { newRequestTiming, runWithRequestTiming, type RequestTiming } from "./request-timing";
 
 /**
  * The Worker entry point's side of request monitoring (KAN-28).
@@ -22,16 +23,32 @@ export async function observeRequest(deps: {
   schedule: (work: Promise<unknown>) => void;
   /** Writes the buffered counters. May reject; the rejection is absorbed. */
   flush: () => Promise<unknown>;
+  /** True for the monitor's own availability checks (see probe-token.ts). */
+  isSynthetic?: (request: Request) => boolean;
 }): Promise<Response> {
   const now = deps.now ?? Date.now;
   const started = now();
+  let timing: RequestTiming | undefined;
+  try {
+    timing = newRequestTiming();
+  } catch {
+    timing = undefined;
+  }
 
   const record = (status: number) => {
     try {
+      let synthetic = false;
+      try {
+        synthetic = Boolean(deps.isSynthetic?.(deps.request));
+      } catch {
+        synthetic = false;
+      }
       deps.observer.record({
         pathname: new URL(deps.request.url).pathname,
         status,
         durationMs: now() - started,
+        synthetic,
+        timing,
       });
     } catch {
       // never affects the request
@@ -52,7 +69,7 @@ export async function observeRequest(deps: {
 
   let response: Response;
   try {
-    response = await deps.handle();
+    response = timing ? await runWithRequestTiming(timing, deps.handle) : await deps.handle();
   } catch (error) {
     // The platform will answer 5xx for an uncaught exception; count it too.
     record(500);
@@ -74,7 +91,7 @@ export function createIngestSink(deps: {
   secret: string | undefined;
   fetchInternal: (request: Request) => Promise<Response>;
 }): BucketSink {
-  return async (rows) => {
+  return async (rows, routes) => {
     const secret = deps.secret?.trim();
     if (!secret) throw new Error("monitoring secret not configured");
     const response = await deps.fetchInternal(
@@ -85,7 +102,7 @@ export function createIngestSink(deps: {
           "content-type": "application/json",
           "user-agent": "TradeCatch-Worker-Monitor/1.0",
         },
-        body: JSON.stringify({ rows }),
+        body: JSON.stringify(routes.length ? { rows, routes } : { rows }),
       }),
     );
     await response.body?.cancel().catch(() => undefined);

@@ -78,7 +78,7 @@ describe("accepting counters", () => {
   it("stores valid rows and answers 202 without echoing them", async () => {
     const res = await post({ rows: [row(), row({ scope: "page", at: minute(1) })] });
     assert.equal(res.status, 202);
-    assert.deepEqual(await res.json(), { ok: true, accepted: 2 });
+    assert.deepEqual(await res.json(), { ok: true, accepted: 2, routes: 0 });
     const rows = await stored();
     assert.equal(rows.length, 2);
     assert.equal(rows.find((r) => r.scope === "api")?.s5xx, 1);
@@ -139,5 +139,69 @@ describe("when the database is down", () => {
     const text = await res.text();
     assert.doesNotMatch(text, /127\.0\.0\.1|ECONNREFUSED|topsecret|appdb|postgres/i);
     assert.equal(JSON.parse(text).error, "storage_unavailable");
+  });
+});
+
+describe("performance counters (fine histogram and per-route rows)", () => {
+  const fine = (counts: Record<number, number>) => Array.from({ length: 19 }, (_, i) => counts[i] ?? 0);
+  const route = (over: Record<string, unknown> = {}) => ({
+    at: minute(0),
+    route: "/api/businesses/:id/calls",
+    total: 4,
+    s2xx: 3,
+    s3xx: 0,
+    s4xx: 0,
+    s5xx: 1,
+    timeouts: 1,
+    fine: fine({ 7: 2, 12: 2 }),
+    durSumMs: 9_000,
+    durMaxMs: 3_900,
+    dbMs: 2_400,
+    dbQueries: 20,
+    dbConnects: 4,
+    extMs: 300,
+    extCalls: 1,
+    extTimeouts: 0,
+    ...over,
+  });
+
+  it("stores the fine histogram, duration totals and route rows", async () => {
+    const res = await post({
+      rows: [row({ fine: fine({ 0: 6, 2: 3, 4: 1 }), durSumMs: 1_234, durMaxMs: 300 })],
+      routes: [route()],
+    });
+    assert.equal(res.status, 202);
+    assert.deepEqual(await res.json(), { ok: true, accepted: 1, routes: 1 });
+    const [bucket] = await stored();
+    assert.equal(bucket.durMaxMs, 300);
+    assert.equal(bucket.fine?.[2], 3);
+    const routes = await getReliabilityStore().summarizeRoutes(new Date(NOW - 3_600_000).toISOString(), 10);
+    assert.equal(routes[0].route, "/api/businesses/:id/calls");
+    assert.equal(routes[0].dbConnects, 4);
+  });
+
+  it("refuses a route that could carry a customer value, and rows whose counts do not add up", async () => {
+    for (const bad of [
+      "/api/businesses/org_7f3c9a2e-1111-4bcd-8eee-123456789abc/calls",
+      "/api/x/jane@example.com",
+      "/api/x/+15145551234",
+      "/api/x/ABCDEF",
+      "api/no-leading-slash",
+      "/api/a/b/c/d/e/f/g",
+    ]) {
+      const res = await post({ rows: [row()], routes: [route({ route: bad })] });
+      assert.equal(res.status, 400, bad);
+    }
+    assert.equal((await post({ rows: [row()], routes: [route({ fine: fine({ 0: 99 }) })] })).status, 400);
+    assert.equal((await post({ rows: [row({ fine: fine({ 0: 99 }) })] })).status, 400);
+    assert.equal((await post({ rows: [row()], routes: [route({ extra: "x" })] })).status, 400, "no extra fields");
+    assert.equal((await post({ rows: [] })).status, 400, "an empty batch is refused");
+    assert.equal((await stored()).length, 0);
+  });
+
+  it("still accepts the counters of an older Worker (no fine histogram, no routes)", async () => {
+    assert.equal((await post({ rows: [row()] })).status, 202);
+    const [bucket] = await stored();
+    assert.equal(bucket.fine, undefined);
   });
 });

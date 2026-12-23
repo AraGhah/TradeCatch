@@ -14,6 +14,12 @@ import { createObserver } from "./src/product/reliability/observations";
 import { registerOutageLedgerNamespace } from "./src/product/reliability/outage-ledger";
 import { MonitorOutageLedger } from "./src/product/reliability/outage-ledger-object";
 import {
+  PROBE_HEADER,
+  probeToken,
+  sameToken,
+} from "./src/product/reliability/probe-token";
+import { installFetchTiming } from "./src/product/reliability/request-timing";
+import {
   createIngestSink,
   observeRequest,
 } from "./src/product/reliability/worker-observer";
@@ -79,6 +85,30 @@ function schedulerOrigin(env: TradeCatchWorkerEnv): string {
  */
 const requestObserver = createObserver();
 
+// Outbound provider calls made while a request is observed are timed (time to
+// response headers only; arguments, results and errors are untouched).
+installFetchTiming();
+
+/**
+ * The token the monitor's own availability checks carry (probe-token.ts),
+ * computed once per isolate. Until it is ready, nothing counts as a probe:
+ * at worst the first check of an isolate is counted as real traffic.
+ */
+let expectedProbeToken: string | undefined;
+let probeTokenStarted = false;
+function prepareProbeToken(env: TradeCatchWorkerEnv) {
+  if (probeTokenStarted) return;
+  probeTokenStarted = true;
+  void probeToken(monitoringSecret(env))
+    .then((token) => {
+      expectedProbeToken = token;
+    })
+    .catch(() => undefined);
+}
+function isMonitorProbe(request: Request): boolean {
+  return sameToken(request.headers.get(PROBE_HEADER), expectedProbeToken);
+}
+
 /** The secret the scheduler already uses for the monitoring routes, if any. */
 function monitoringSecret(env: TradeCatchWorkerEnv): string | undefined {
   try {
@@ -92,6 +122,7 @@ export default {
   fetch(request, env, ctx) {
     // Manual monitor runs (POST /api/monitoring/watch) reach the ledger too.
     registerOutageLedgerNamespace(env.MONITOR_OUTAGES);
+    prepareProbeToken(env);
     // The Next proxy answers CORS for everything it handles (src/proxy.ts).
     // This covers what never reaches it: the installation gate's refusals and
     // the fetch guard's 503, so an approved frontend can read the error.
@@ -107,6 +138,7 @@ export default {
     return observeRequest({
       observer: requestObserver,
       request,
+      isSynthetic: isMonitorProbe,
       handle: () =>
         guardWorkerFetch(request, () =>
           withPostgresRequestScope(async () => {
