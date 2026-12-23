@@ -24,8 +24,16 @@ type Overview = {
   clientErrors?: number;
   serverErrors?: number;
   errorRate?: number;
+  /** Estimates; `latency` carries the bounds and the measured average and maximum. */
   p50Ms?: number;
   p95Ms?: number;
+  latency?: {
+    samples: number;
+    reliable: boolean;
+    avgMs: number | null;
+    maxMs: number | null;
+    p95: { lowerMs: number; upperMs: number | null; estimateMs: number } | null;
+  };
   incidents?: {
     id: string;
     title: string;
@@ -253,9 +261,21 @@ export function MonitoringDesk({
             <dd>{Math.round((data?.errorRate || 0) * 100)}%</dd>
           </div>
           <div>
-            <dt className="text-navy/50">Median / p95 (within)</dt>
+            <dt className="text-navy/50">API median / p95 (estimated)</dt>
             <dd>
-              {data?.p50Ms ?? 0} ms / {data?.p95Ms ?? 0} ms
+              {data?.latency?.p95 ? (
+                <>
+                  ≈ {data?.p50Ms ?? 0} ms / ≈ {data.p95Ms ?? 0} ms
+                  <span className="block text-xs text-navy/60">
+                    p95 between {data.latency.p95.lowerMs} and{" "}
+                    {data.latency.p95.upperMs ?? "?"} ms · {data.latency.samples} requests
+                    {data.latency.avgMs === null ? "" : ` · average ${data.latency.avgMs} ms (measured)`}
+                    {data.latency.reliable ? "" : " · too few to rely on"}
+                  </span>
+                </>
+              ) : (
+                "No API traffic recorded"
+              )}
             </dd>
           </div>
         </dl>

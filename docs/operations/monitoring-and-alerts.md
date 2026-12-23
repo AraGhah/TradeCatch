@@ -44,7 +44,8 @@ and a dashboard that reads real data for each area.
   latency histogram, per minute) in memory and flushes it after the response via
   `ctx.waitUntil`, through an authenticated internal call. Counts only: no URLs,
   headers, bodies or customer data. The latency measured is time to response
-  headers, not to the last byte.
+  headers, not to the last byte. See "Latency measurement" below for the
+  histogram, the per-route breakdown and what is left out.
 * **The monitor** (`watch.ts`) runs in the existing every-minute cron. It starts
   alongside the other jobs, not after them (`MONITOR_ROUTES`), so a database
   that makes every job wait cannot delay or starve it (2026-11-24, see
@@ -80,7 +81,8 @@ Defaults live in `src/product/reliability/thresholds.ts`. All are tunable (see
 | API | Server-error rate, lower | High | at least 20 requests in 10 min and 10% 5xx |
 | API | Sign-in or permission failures (401/403) | Warning | at least 40 in 10 min and 40% of traffic |
 | API | Rate limiting (429) | Warning | at least 100 in 10 min and 10% of traffic |
-| API | Slow responses | Warning | p95 over 4 s, at least 30 requests in 10 min |
+| API | Slow responses (`api:latency`) | Warning | API requests only: at least 30 in 10 min, the p95 provably over 4 s, and at least 3 requests over 4 s; resolves only once enough requests are measured under it (or, with too little traffic, 60 min after last seen, marked unconfirmed) |
+| Website | Slow pages (`pages:latency`) | Warning | page requests only, same rule with its own thresholds (`pages.latency`) |
 | Database | Unavailable | Critical | 3 probe attempts of 2.5 s each; also a failed write probe |
 | Database | Slow | Warning | 5 consecutive probes over 1.5 s |
 | Receptionist | Genuine call failures (routing or agent errors) | High | at least 3 failed sessions in 15 min and 30% of calls |
@@ -147,8 +149,16 @@ up (that is normal); a single failed probe; anything counted only in a simulatio
   address, no traffic yet), it is *Not measured* and says why. It is never shown
   as healthy by default.
 * **Traffic.** Requests, server errors and rate, sign-in/permission failures,
-  rate-limited requests, p95 and median latency, from the recorded buckets. With no
-  recorded traffic the tiles show "—", not zero.
+  rate-limited requests, API p95 and median latency, from the recorded buckets.
+  The p95 tile shows an estimate ("≈") with the range it certainly falls in and
+  the number of requests; below 20 requests it says the sample is too small. With
+  no recorded traffic the tiles show "—", not zero.
+* **Performance by endpoint (last 24 hours).** One row per normalized API route:
+  requests, p95/p99 estimates with bounds, measured average and slowest time, 5xx
+  share, requests over 1 s and over the alert threshold, database time, queries
+  and new connections per request, provider time, calls and timeouts. Below it,
+  the hours with slow requests. Also at `GET /api/admin/monitoring/performance?hours=`
+  (administrators only).
 * **Alert emails.** Waiting, gave up, sent in 24 hours, and the failed deliveries
   with their short reason.
 * **Incidents.** Priority (Critical / High / Warning), state (**Active**,
@@ -164,6 +174,59 @@ Access: reading needs `admin.read`; acknowledging and resolving need
 `admin.manage` (super administrator only), are blocked cross-site when carried on
 a sign-in cookie, and are rate-limited per administrator. Support and read-only
 administrators can read incidents but not change them, and the page says so.
+
+## Latency measurement
+
+Added 2026-12-22 after the recurring "Abnormal response latency" warnings.
+What was wrong, with the production evidence (read-only queries, 2026-12-22):
+
+* **Upper bounds shown as values.** The histogram had bins of 100, 250, 500,
+  1,000, 2,500 and 5,000 ms. Any p95 between 2,501 and 5,000 ms was reported as
+  "at least 5000 ms" and crossed the 4,000 ms threshold; the open bin was reported
+  as a made-up "at least 10000 ms". 16 incidents since 2026-11-25 carried one of
+  those two texts.
+* **API latency mixed with pages and probes.** The rule read every scope. The
+  monitor's own `/api/health` probe was about 4,360 of the 4,511 "API" requests in
+  72 hours; real API traffic is a median of a handful of requests per 10 minutes,
+  so the rule only had enough data during a burst.
+* **The slow requests are real, and I/O-bound.** They were 2xx API calls in the
+  minutes after an administrator signed in (2026-12-22 18:05 UTC: password login,
+  then 1-5 s responses for 20 minutes). Each Worker request opens its own
+  database connections; from Quebec a new connection to the us-west-2 pooler took
+  590-1,140 ms against 82-155 ms per query, and a member request opened one set per
+  store module and resolved the session twice.
+
+What is measured now:
+
+* **Fine histogram.** Edges 50, 100, 150, 250, 350, 500, 750, 1,000, 1,500,
+  2,000, 2,500, 3,000, 4,000, 5,000, 7,500, 10,000, 15,000, 30,000 ms and over,
+  plus the exact sum and maximum of durations (columns `f0`..`f18`,
+  `dur_sum_ms`, `dur_max_ms`). Every old edge is a new edge, and 4,000 ms is an
+  edge, so "p95 over 4 s" is decided exactly. Percentiles are reported as an
+  interpolated estimate with the bin's bounds; averages and maxima are measured.
+  Rows written before this (or a minute shared with an older isolate) are read
+  with the coarse bins only, and then a p95 "between 2,500 and 5,000 ms" does not
+  alert.
+* **Scopes.** API latency uses API requests only; pages have their own rule.
+  Requests carrying the monitor's probe marker (`x-tradecatch-probe`, an HMAC of
+  a fixed label under the monitoring secret, so it cannot be forged to hide
+  traffic) are not counted at all; probes are measured in `tc_monitor_probes`.
+* **Per route.** API requests are also counted per normalized route
+  (`/api/businesses/:id/calls`): every path segment that is not a plain route
+  word becomes `:id`, by construction, and the ingest route refuses anything
+  else. With them: database time, queries and new connections (from the pool),
+  outbound fetch time, calls and timeouts (time to headers), and requests answered
+  408/504 or that saw a timeout. At most 200 route rows per minute per isolate;
+  past that, an overflow row. Table `tc_monitor_route_buckets`, pruned with the
+  buckets after 72 hours.
+* **Not counted:** prerendered pages served from static assets never reach the
+  Worker; counters of an isolate that is evicted before its next flush are lost
+  (at most about 30 s of traffic).
+
+Migration `064_monitoring_performance` (`src/product/reliability/performance.sql`)
+adds the columns and table. Additive and idempotent. Until it is applied the
+store keeps writing the older columns, skips route rows and logs
+`tradecatch.monitoring.performance_schema_missing`; nothing fails.
 
 ## Data, retention and cost
 
@@ -229,6 +292,9 @@ None of these has been done, and nothing has been deployed.
 * If an alert goes to several recipients and one fails, the retry may email the
   recipients who already received it (each attempt has its own idempotency key).
 * Latency is time to response headers, not to the end of a streamed body.
+* Database time per route adds up a request's queries, so concurrent queries can
+  exceed the request's own duration. Outbound provider time is time to response
+  headers.
 * The simulated-incident behaviour changed: simulated incidents no longer reach
   the notifier. One assertion in `tests/unit/reliability.test.ts` was updated for it.
 * Firefox, Safari and a real phone were not used; the browser tests ran in Chrome.
