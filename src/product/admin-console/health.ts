@@ -1,4 +1,6 @@
 import type { MonitorStatus, ReliabilityService } from "@/product/reliability/service";
+import type { LatencySummary } from "@/product/reliability/latency";
+import type { PerformanceDiagnostics } from "@/product/reliability/performance";
 import {
   diagnoseIncident,
   serviceVerification,
@@ -278,9 +280,10 @@ export type SystemHealth = {
     authErrors: number;
     rateLimited: number;
     errorRate: number;
-    /** Upper bound of the latency bin holding the median / 95th percentile ("finished within N ms"). */
+    /** Estimated median / 95th percentile (ms); `latency` carries the bounds and measured values. */
     p50Ms: number;
     p95Ms: number;
+    latency: LatencySummary;
     /** False until the Worker has recorded real traffic; zeros then mean "no data", not "fast". */
     trafficAvailable: boolean;
   };
@@ -297,6 +300,8 @@ export type SystemHealth = {
   /** Active incidents that affect every business vs. one business. */
   incidentScopes: Record<IncidentScope, number>;
   jobs: { pending: number; failed: number; dead: number; resolved: number };
+  /** Where request time goes, per API route, over the last 24 hours. */
+  performance: PerformanceDiagnostics;
   /** Counts over the filtered set, for the summary tiles. */
   totals: { openErrors: number; webhookFailures: number; failedOperations: number; openIncidents: number };
 };
@@ -325,7 +330,11 @@ export async function loadSystemHealth(
   );
   const allIncidents = await reliability.listIncidents(filter.organizationId);
   const operations = await reliability.listFailedOperations();
-  const [monitor, alerts] = await Promise.all([reliability.monitor(), reliability.alertStatus()]);
+  const [monitor, alerts, performance] = await Promise.all([
+    reliability.monitor(),
+    reliability.alertStatus(),
+    reliability.performance(),
+  ]);
   // Area status is platform-wide even when the table below is filtered to one business.
   const platformIncidents = filter.organizationId
     ? await reliability.listIncidents()
@@ -404,8 +413,10 @@ export async function loadSystemHealth(
       errorRate: overview.errorRate,
       p50Ms: overview.p50Ms,
       p95Ms: overview.p95Ms,
+      latency: overview.latency,
       trafficAvailable: overview.trafficAvailable,
     },
+    performance,
     errors: errors.slice(0, 100),
     webhookFailures: webhookFailures.slice(0, 50),
     failedOperations: failedOperations.slice(0, 100),

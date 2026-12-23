@@ -1,4 +1,12 @@
 import { incidentFingerprint } from "./fingerprint";
+import {
+  countSlowerThan,
+  describePercentile,
+  histogramOf,
+  percentileOf,
+  summarizeLatency,
+  type LatencySummary,
+} from "./latency";
 import { LATENCY_EDGES_MS } from "./observations";
 import type { MonitorThresholds } from "./thresholds";
 import type { BucketDelta, Priority } from "./types";
@@ -37,7 +45,6 @@ export type ProbeSample = {
 // Defined beside the recorder (which the Worker entry imports and must stay
 // tiny); re-exported so the rules and their tests keep one place to ask.
 export { LATENCY_EDGES_MS };
-const OPEN_BIN_REPORT_MS = 10_000;
 
 /** One (minute, scope) of request counts; `lat` has one counter per latency bin. */
 export type TrafficBucket = BucketDelta;
@@ -48,32 +55,27 @@ function within(at: string, now: Date, windowMs: number): boolean {
 }
 
 /**
- * A percentile read off the latency histogram. The histogram only knows which
- * bin a request fell in, so the answer is that bin's upper edge ("finished
- * within N ms"), never a made-up exact value.
+ * A percentile read off the latency histogram (see latency.ts). `upperMs` is
+ * the most it can be: the upper edge of the bin it fell in, or the slowest
+ * measured request when that is lower. In the open last bin with no measured
+ * maximum it is unknown, and the lower edge is returned with `open: true`
+ * (before this the open bin was reported as a made-up 10,000 ms).
  */
 export function percentileFromBuckets(
   buckets: TrafficBucket[],
   ratio: number,
-): { upperMs: number; samples: number } {
-  const lat = [0, 0, 0, 0, 0, 0, 0];
-  for (const bucket of buckets)
-    bucket.lat.forEach((count, index) => {
-      if (index < lat.length) lat[index] += count;
-    });
-  const samples = lat.reduce((sum, count) => sum + count, 0);
-  if (samples === 0) return { upperMs: 0, samples: 0 };
-  const target = samples * ratio;
-  let running = 0;
-  for (let index = 0; index < lat.length; index += 1) {
-    running += lat[index];
-    if (running >= target)
-      return { upperMs: index < LATENCY_EDGES_MS.length ? LATENCY_EDGES_MS[index] : OPEN_BIN_REPORT_MS, samples };
-  }
-  return { upperMs: OPEN_BIN_REPORT_MS, samples };
+): { upperMs: number; lowerMs: number; samples: number; open: boolean } {
+  const estimate = percentileOf(histogramOf(buckets), ratio);
+  if (!estimate) return { upperMs: 0, lowerMs: 0, samples: 0, open: false };
+  return {
+    upperMs: estimate.upperMs ?? estimate.lowerMs,
+    lowerMs: estimate.lowerMs,
+    samples: estimate.samples,
+    open: estimate.upperMs === null,
+  };
 }
 
-export function p95FromBuckets(buckets: TrafficBucket[]): { upperMs: number; samples: number } {
+export function p95FromBuckets(buckets: TrafficBucket[]) {
   return percentileFromBuckets(buckets, 0.95);
 }
 
@@ -85,8 +87,11 @@ export type TrafficSummary = {
   authErrors: number;
   rateLimited: number;
   errorRate: number;
+  /** Estimated median and 95th percentile (ms); see `latency` for the bounds. 0 with no traffic. */
   p50Ms: number;
   p95Ms: number;
+  /** Percentiles with their bounds, measured average and maximum, and sample counts. */
+  latency: LatencySummary;
 };
 
 /** Totals over the buckets of one scope inside the window ending at `now`. */
@@ -99,6 +104,7 @@ export function summarizeTraffic(
   const rows = buckets.filter((b) => b.scope === scope && within(b.at, now, windowMs));
   const requests = rows.reduce((total, b) => total + b.total, 0);
   const serverErrors = rows.reduce((total, b) => total + b.s5xx, 0);
+  const latency = summarizeLatency(rows);
   return {
     requests,
     success: rows.reduce((total, b) => total + b.s2xx + b.s3xx, 0),
@@ -107,8 +113,9 @@ export function summarizeTraffic(
     authErrors: rows.reduce((total, b) => total + b.s401 + b.s403, 0),
     rateLimited: rows.reduce((total, b) => total + b.s429, 0),
     errorRate: requests === 0 ? 0 : serverErrors / requests,
-    p50Ms: percentileFromBuckets(rows, 0.5).upperMs,
-    p95Ms: percentileFromBuckets(rows, 0.95).upperMs,
+    p50Ms: latency.p50?.estimateMs ?? 0,
+    p95Ms: latency.p95?.estimateMs ?? 0,
+    latency,
   };
 }
 
@@ -358,21 +365,138 @@ export function evaluateApiTraffic(
     });
   }
 
-  const latencyWindow = buckets.filter((b) => within(b.at, now, t.api.latency.windowMs));
-  const latencyTotal = sum(latencyWindow, (b) => b.total);
-  const p95 = p95FromBuckets(latencyWindow);
-  if (latencyTotal >= t.api.latency.minRequests && p95.upperMs >= t.api.latency.p95Ms) {
-    findings.push({
-      fingerprint: "api:latency",
-      service: "api",
+  findings.push(...evaluateLatency(buckets, now, LATENCY_RULES.api, t.api.latency));
+  return findings;
+}
+
+type LatencyRule = {
+  scope: TrafficBucket["scope"];
+  fingerprint: string;
+  service: string;
+  title: string;
+  noun: string;
+};
+
+/**
+ * One latency rule per kind of traffic. API latency is judged on API requests
+ * only: until this existed page renders were mixed in, so the "API" figure
+ * described neither. The monitor's own checks are not counted at all (the
+ * Worker leaves them out), so a quiet site is not judged on its probes.
+ */
+export const LATENCY_RULES = {
+  api: {
+    scope: "api",
+    fingerprint: "api:latency",
+    service: "api",
+    title: "Abnormal API response latency",
+    noun: "API requests",
+  },
+  page: {
+    scope: "page",
+    fingerprint: "pages:latency",
+    service: "website",
+    title: "Abnormal page response latency",
+    noun: "page requests",
+  },
+} as const satisfies Record<string, LatencyRule>;
+
+export const LATENCY_FINGERPRINTS: readonly string[] = Object.values(LATENCY_RULES).map(
+  (rule) => rule.fingerprint,
+);
+
+type LatencyLimits = MonitorThresholds["api"]["latency"];
+
+export type LatencyVerdict = {
+  /** "insufficient": too few requests in the window to judge either way. */
+  state: "slow" | "clear" | "insufficient";
+  requests: number;
+  slowRequests: number;
+  summary: LatencySummary;
+};
+
+/**
+ * Judges one kind of traffic over the window ending at `now`. Slow only when
+ * all of these hold:
+ *  - at least `minRequests` requests were measured (fewer is "insufficient":
+ *    neither an alert nor proof of recovery);
+ *  - the 95th percentile is provably slower than the threshold (its bin's
+ *    lower edge is at or above it; an estimate is never enough);
+ *  - at least `minSlowRequests` requests were themselves slower than the
+ *    threshold, so one or two stragglers in a small sample cannot alert.
+ * The request count is the number of measured requests the percentile was
+ * computed from, so the two always agree.
+ */
+export function latencyVerdict(
+  buckets: TrafficBucket[],
+  now: Date,
+  scope: TrafficBucket["scope"],
+  limits: LatencyLimits,
+): LatencyVerdict {
+  const rows = buckets.filter((b) => b.scope === scope && within(b.at, now, limits.windowMs));
+  const histogram = histogramOf(rows);
+  const summary = summarizeLatency(rows);
+  const requests = histogram.samples;
+  const slowRequests = countSlowerThan(histogram, limits.p95Ms).count;
+  if (requests < limits.minRequests) return { state: "insufficient", requests, slowRequests, summary };
+  const p95 = summary.p95;
+  const slow = Boolean(p95 && p95.lowerMs >= limits.p95Ms && slowRequests >= limits.minSlowRequests);
+  return { state: slow ? "slow" : "clear", requests, slowRequests, summary };
+}
+
+const formatMs = (value: number) => `${Math.round(value).toLocaleString("en-US")} ms`;
+
+export function evaluateLatency(
+  buckets: TrafficBucket[],
+  now: Date,
+  rule: LatencyRule,
+  limits: LatencyLimits,
+): Finding[] {
+  const verdict = latencyVerdict(buckets, now, rule.scope, limits);
+  if (verdict.state !== "slow") return [];
+  const { summary } = verdict;
+  const minutes = Math.round(limits.windowMs / 60_000);
+  const measured = [
+    summary.avgMs === null ? "" : `average ${formatMs(summary.avgMs)}`,
+    summary.maxMs === null ? "" : `slowest ${formatMs(summary.maxMs)}`,
+  ].filter(Boolean);
+  return [
+    {
+      fingerprint: rule.fingerprint,
+      service: rule.service,
       category: "latency",
       priority: "warning",
-      title: "Abnormal response latency",
-      summary: `95th percentile response time is at least ${p95.upperMs} ms over ${latencyTotal} requests (threshold ${t.api.latency.p95Ms} ms).`,
-      quietMs: t.api.latency.quietMs,
-    });
-  }
-  return findings;
+      title: rule.title,
+      summary:
+        `95th percentile response time ${describePercentile(summary.p95)} over ${verdict.requests} ${rule.noun} in the last ${minutes} minutes; ` +
+        `${verdict.slowRequests} took longer than ${formatMs(limits.p95Ms)} (threshold ${formatMs(limits.p95Ms)}).` +
+        (measured.length ? ` Measured: ${measured.join(", ")}.` : ""),
+      quietMs: limits.quietMs,
+    },
+  ];
+}
+
+/** Page latency: the same rule as the API's, on page requests, with its own thresholds. */
+export function evaluatePageTraffic(buckets: TrafficBucket[], now: Date, t: MonitorThresholds): Finding[] {
+  return evaluateLatency(buckets, now, LATENCY_RULES.page, t.pages.latency);
+}
+
+/**
+ * Whether a latency incident may resolve: only when its traffic was measured
+ * and found clear. With too few requests to judge, recovery is unproven and
+ * the incident is held open, up to `unverifiedResolveMs` after it was last
+ * seen; past that it resolves, saying it could not be confirmed.
+ */
+export function latencyRecovery(
+  fingerprint: string,
+  buckets: TrafficBucket[],
+  now: Date,
+  t: MonitorThresholds,
+): "clear" | "insufficient" | "slow" | "unknown" {
+  if (fingerprint === LATENCY_RULES.api.fingerprint)
+    return latencyVerdict(buckets, now, "api", t.api.latency).state;
+  if (fingerprint === LATENCY_RULES.page.fingerprint)
+    return latencyVerdict(buckets, now, "page", t.pages.latency).state;
+  return "unknown";
 }
 
 /** Counts gathered from the database by the collectors. */

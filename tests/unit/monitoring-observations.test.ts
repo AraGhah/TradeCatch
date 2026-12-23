@@ -86,7 +86,7 @@ describe("recording", () => {
     o.record({ pathname: "/api/businesses/secret-id/calls", status: 200, durationMs: 5 });
     let rows: BucketDelta[] = [];
     await o.flush(async (r) => void (rows = r), true);
-    assert.deepEqual(Object.keys(rows[0]).sort(), ["at", "lat", "s2xx", "s3xx", "s401", "s403", "s429", "s4xxOther", "s5xx", "scope", "total"]);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ["at", "durMaxMs", "durSumMs", "fine", "lat", "s2xx", "s3xx", "s401", "s403", "s429", "s4xxOther", "s5xx", "scope", "total"]);
     assert.equal(JSON.stringify(rows).includes("secret-id"), false);
   });
 

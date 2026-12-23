@@ -13,6 +13,8 @@ import { createReliabilityService, type Probe } from "./service";
 import { createMemoryReliabilityStore, type ReliabilityStore } from "./store";
 import { resolveThresholds } from "./thresholds";
 import { runMonitor } from "./watch";
+import { probeToken } from "./probe-token";
+import { cloudflareSchedulerSecret } from "@/lib/cloudflare-scheduler";
 import type { ServiceName } from "./types";
 
 const globalForReliability = globalThis as unknown as {
@@ -267,6 +269,22 @@ export function getReliabilityService() {
  * the e2e harness) they are reported as "not measured" rather than faked, and
  * the site is only probed when it has a real public address.
  */
+/** The same secret the Worker derives the probe marker from (worker.ts monitoringSecret). */
+function monitoringProbeSecret(): string | undefined {
+  try {
+    return cloudflareSchedulerSecret(
+      {
+        MONITORING_SECRET: process.env.MONITORING_SECRET,
+        MISSED_CALL_OPS_SECRET: process.env.MISSED_CALL_OPS_SECRET,
+        CRON_SECRET: process.env.CRON_SECRET,
+      },
+      "/api/monitoring/watch",
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 export async function runMonitorOnce() {
   const service = getReliabilityService();
   const thresholds = service.thresholds;
@@ -292,6 +310,7 @@ export async function runMonitorOnce() {
           fetchImpl: fetch,
           now,
           timeoutMs: thresholds.website.probeTimeoutMs,
+          probeToken: () => probeToken(monitoringProbeSecret()),
         }),
     checkDatabase: db ? () => probeDatabase(db, thresholds) : undefined,
     collectSignals: db ? () => collectSignals(db, now(), thresholds) : undefined,

@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { PROBE_HEADER } from "./probe-token";
 import { databaseFailureCode, safeDatabaseErrorCode } from "@/lib/postgres-pool";
 import { backoffDelayMs, sleep as realSleep } from "./backoff";
 import { emptySignals, type Signals } from "./rules";
@@ -393,6 +394,8 @@ export async function probeWebsite(input: {
   timeoutMs: number;
   now: () => Date;
   clock?: () => number;
+  /** Marks the check as the monitor's own (probe-token.ts) so it is not counted as real traffic. */
+  probeToken?: string;
 }): Promise<ProbeRecord> {
   const clock = input.clock ?? Date.now;
   const started = clock();
@@ -404,7 +407,11 @@ export async function probeWebsite(input: {
       redirect: "follow",
       cache: "no-store",
       signal: controller.signal,
-      headers: { "user-agent": "TradeCatch-Monitor/1.0", accept: "text/html,application/json" },
+      headers: {
+        "user-agent": "TradeCatch-Monitor/1.0",
+        accept: "text/html,application/json",
+        ...(input.probeToken ? { [PROBE_HEADER]: input.probeToken } : {}),
+      },
     });
     const status = response.status;
     // A server error is read just far enough to learn which one it was: an
@@ -451,6 +458,8 @@ export function createWebsiteCheck(input: {
   fetchImpl: typeof fetch;
   now: () => Date;
   timeoutMs: number;
+  /** Resolves the probe marker (probe-token.ts); undefined leaves checks unmarked. */
+  probeToken?: () => Promise<string | undefined>;
 }): (() => Promise<ProbeRecord[]>) | undefined {
   let origin: URL;
   try {
@@ -471,8 +480,9 @@ export function createWebsiteCheck(input: {
     { target: "page", path: "/" },
     { target: "api", path: "/api/health" },
   ];
-  return () =>
-    Promise.all(
+  return async () => {
+    const token = await input.probeToken?.().catch(() => undefined);
+    return Promise.all(
       targets.map(({ target, path }) =>
         probeWebsite({
           fetchImpl: input.fetchImpl,
@@ -480,7 +490,9 @@ export function createWebsiteCheck(input: {
           target,
           timeoutMs: input.timeoutMs,
           now: input.now,
+          probeToken: token,
         }),
       ),
     );
+  };
 }

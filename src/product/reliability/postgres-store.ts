@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { COARSE_BINS, FINE_BINS } from "./observations";
 import { createId } from "@/lib/id";
 import { getPgPool } from "@/lib/postgres-pool";
 import type {
@@ -14,6 +15,7 @@ import {
   severityToPriority,
   type AlertDelivery,
   type BucketDelta,
+  type RouteDelta,
   type FailedOperation,
   type FallbackSettings,
   type Incident,
@@ -23,6 +25,24 @@ import {
 } from "./types";
 
 const iso = (value: unknown) => new Date(String(value)).toISOString();
+
+/** Fine histogram columns f0..f18 (FINE_EDGES_MS plus the open bin; see performance.sql). */
+const FINE_COLUMNS = Array.from({ length: FINE_BINS }, (_, index) => `f${index}`);
+const COARSE_COLUMNS = Array.from({ length: COARSE_BINS }, (_, index) => `lat${index}`);
+/** A column or table from performance.sql (064) is missing: the database has not been migrated yet. */
+const isSchemaGap = (error: unknown) => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "42703" || code === "42P01";
+};
+/** How long a missing performance schema is assumed to stay missing before it is tried again. */
+const SCHEMA_RECHECK_MS = 10 * 60_000;
+const placeholders = (rowCount: number, columns: number) =>
+  Array.from(
+    { length: rowCount },
+    (_, row) => `(${Array.from({ length: columns }, (_, i) => `$${row * columns + i + 1}`).join(",")})`,
+  ).join(",");
+const fineOf = (row: Record<string, unknown>): number[] | undefined =>
+  row.f0 === undefined ? undefined : FINE_COLUMNS.map((column) => Number(row[column] ?? 0));
 const isoOrUndefined = (value: unknown) => (value ? iso(value) : undefined);
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code === "23505";
@@ -37,6 +57,14 @@ export function createPostgresReliabilityStore(
   source: string | Pick<Pool, "query">,
 ): ReliabilityStore {
   const pool = typeof source === "string" ? getPgPool(source) : source;
+  // performance.sql (064) may not be applied yet: remember when it was found
+  // missing, write the older columns meanwhile, and look again later.
+  let performanceSchemaMissingAt = -Infinity;
+  const performanceSchemaMissing = () => Date.now() - performanceSchemaMissingAt < SCHEMA_RECHECK_MS;
+  const markPerformanceSchemaMissing = () => {
+    performanceSchemaMissingAt = Date.now();
+    console.warn(JSON.stringify({ event: "tradecatch.monitoring.performance_schema_missing" }));
+  };
 
   /** One live incident per fingerprint, enforced by tc_system_incidents_live_fingerprint. */
   async function touchOnce(input: TouchInput): Promise<TouchResult | null> {
@@ -514,65 +542,168 @@ export function createPostgresReliabilityStore(
     },
     async addBuckets(rows: BucketDelta[]) {
       if (rows.length === 0) return;
-      const columns = 17;
-      const params: unknown[] = [];
-      const tuples = rows.map((row, index) => {
-        params.push(
-          row.at,
-          row.scope,
-          row.total,
-          row.s2xx,
-          row.s3xx,
-          row.s401,
-          row.s403,
-          row.s429,
-          row.s4xxOther,
-          row.s5xx,
-          ...[0, 1, 2, 3, 4, 5, 6].map((bin) => row.lat[bin] ?? 0),
+      const base = ["bucket_at", "scope", "total", "s2xx", "s3xx", "s401", "s403", "s429", "s4xx_other", "s5xx", ...COARSE_COLUMNS];
+      const baseValues = (row: BucketDelta) => [
+        row.at,
+        row.scope,
+        row.total,
+        row.s2xx,
+        row.s3xx,
+        row.s401,
+        row.s403,
+        row.s429,
+        row.s4xxOther,
+        row.s5xx,
+        ...COARSE_COLUMNS.map((_, bin) => row.lat[bin] ?? 0),
+      ];
+      const write = async (columns: string[], values: (row: BucketDelta) => unknown[]) => {
+        const additive = columns.filter((column) => !["bucket_at", "scope", "dur_max_ms"].includes(column));
+        const updates = [
+          ...additive.map((column) => `${column} = tc_monitor_buckets.${column} + EXCLUDED.${column}`),
+          ...(columns.includes("dur_max_ms")
+            ? ["dur_max_ms = GREATEST(tc_monitor_buckets.dur_max_ms, EXCLUDED.dur_max_ms)"]
+            : []),
+        ];
+        await pool.query(
+          `INSERT INTO tc_monitor_buckets (${columns.join(", ")})
+           VALUES ${placeholders(rows.length, columns.length)}
+           ON CONFLICT (bucket_at, scope) DO UPDATE SET ${updates.join(", ")}`,
+          rows.flatMap(values),
         );
-        const base = index * columns;
-        return `(${Array.from({ length: columns }, (_, i) => `$${base + i + 1}`).join(",")})`;
-      });
-      await pool.query(
-        `INSERT INTO tc_monitor_buckets (bucket_at, scope, total, s2xx, s3xx, s401, s403, s429, s4xx_other, s5xx, lat0, lat1, lat2, lat3, lat4, lat5, lat6)
-         VALUES ${tuples.join(",")}
-         ON CONFLICT (bucket_at, scope) DO UPDATE SET
-           total = tc_monitor_buckets.total + EXCLUDED.total,
-           s2xx = tc_monitor_buckets.s2xx + EXCLUDED.s2xx,
-           s3xx = tc_monitor_buckets.s3xx + EXCLUDED.s3xx,
-           s401 = tc_monitor_buckets.s401 + EXCLUDED.s401,
-           s403 = tc_monitor_buckets.s403 + EXCLUDED.s403,
-           s429 = tc_monitor_buckets.s429 + EXCLUDED.s429,
-           s4xx_other = tc_monitor_buckets.s4xx_other + EXCLUDED.s4xx_other,
-           s5xx = tc_monitor_buckets.s5xx + EXCLUDED.s5xx,
-           lat0 = tc_monitor_buckets.lat0 + EXCLUDED.lat0,
-           lat1 = tc_monitor_buckets.lat1 + EXCLUDED.lat1,
-           lat2 = tc_monitor_buckets.lat2 + EXCLUDED.lat2,
-           lat3 = tc_monitor_buckets.lat3 + EXCLUDED.lat3,
-           lat4 = tc_monitor_buckets.lat4 + EXCLUDED.lat4,
-           lat5 = tc_monitor_buckets.lat5 + EXCLUDED.lat5,
-           lat6 = tc_monitor_buckets.lat6 + EXCLUDED.lat6`,
-        params,
-      );
+      };
+      if (!performanceSchemaMissing()) {
+        try {
+          await write([...base, ...FINE_COLUMNS, "dur_sum_ms", "dur_max_ms"], (row) => {
+            const fine = row.fine?.length === FINE_BINS ? row.fine : new Array(FINE_BINS).fill(0);
+            return [...baseValues(row), ...fine, Math.round(row.durSumMs ?? 0), Math.round(row.durMaxMs ?? 0)];
+          });
+          return;
+        } catch (error) {
+          if (!isSchemaGap(error)) throw error;
+          markPerformanceSchemaMissing();
+        }
+      }
+      await write(base, baseValues);
     },
     async listBuckets(sinceIso) {
       const res = await pool.query(
         `SELECT * FROM tc_monitor_buckets WHERE bucket_at >= $1::timestamptz ORDER BY bucket_at DESC LIMIT 2000`,
         [sinceIso],
       );
-      return res.rows.map((row) => ({
-        at: iso(row.bucket_at),
-        scope: row.scope === "page" ? ("page" as const) : ("api" as const),
-        total: Number(row.total),
-        s2xx: Number(row.s2xx),
-        s3xx: Number(row.s3xx),
-        s401: Number(row.s401),
-        s403: Number(row.s403),
-        s429: Number(row.s429),
-        s4xxOther: Number(row.s4xx_other),
-        s5xx: Number(row.s5xx),
-        lat: [0, 1, 2, 3, 4, 5, 6].map((bin) => Number(row[`lat${bin}`] ?? 0)),
-      }));
+      return res.rows.map((row) => {
+        const fine = fineOf(row);
+        return {
+          at: iso(row.bucket_at),
+          scope: row.scope === "page" ? ("page" as const) : ("api" as const),
+          total: Number(row.total),
+          s2xx: Number(row.s2xx),
+          s3xx: Number(row.s3xx),
+          s401: Number(row.s401),
+          s403: Number(row.s403),
+          s429: Number(row.s429),
+          s4xxOther: Number(row.s4xx_other),
+          s5xx: Number(row.s5xx),
+          lat: COARSE_COLUMNS.map((column) => Number(row[column] ?? 0)),
+          ...(fine
+            ? { fine, durSumMs: Number(row.dur_sum_ms ?? 0), durMaxMs: Number(row.dur_max_ms ?? 0) }
+            : {}),
+        };
+      });
+    },
+    async addRouteBuckets(rows: RouteDelta[]) {
+      if (rows.length === 0 || performanceSchemaMissing()) return;
+      const columns = [
+        "bucket_at", "route", "total", "s2xx", "s3xx", "s4xx", "s5xx", "timeouts", ...FINE_COLUMNS,
+        "dur_sum_ms", "dur_max_ms", "db_ms", "db_queries", "db_connects", "ext_ms", "ext_calls", "ext_timeouts",
+      ];
+      const additive = columns.filter((column) => !["bucket_at", "route", "dur_max_ms"].includes(column));
+      try {
+        await pool.query(
+          `INSERT INTO tc_monitor_route_buckets (${columns.join(", ")})
+           VALUES ${placeholders(rows.length, columns.length)}
+           ON CONFLICT (bucket_at, route) DO UPDATE SET
+             ${additive.map((column) => `${column} = tc_monitor_route_buckets.${column} + EXCLUDED.${column}`).join(", ")},
+             dur_max_ms = GREATEST(tc_monitor_route_buckets.dur_max_ms, EXCLUDED.dur_max_ms)`,
+          rows.flatMap((row) => [
+            row.at, row.route, row.total, row.s2xx, row.s3xx, row.s4xx, row.s5xx, row.timeouts,
+            ...FINE_COLUMNS.map((_, bin) => row.fine[bin] ?? 0),
+            Math.round(row.durSumMs), Math.round(row.durMaxMs), Math.round(row.dbMs), row.dbQueries,
+            row.dbConnects, Math.round(row.extMs), row.extCalls, row.extTimeouts,
+          ]),
+        );
+      } catch (error) {
+        if (!isSchemaGap(error)) throw error;
+        markPerformanceSchemaMissing();
+      }
+    },
+    async summarizeRoutes(sinceIso, limit) {
+      const sums = [
+        "total", "s2xx", "s3xx", "s4xx", "s5xx", "timeouts", ...FINE_COLUMNS, "dur_sum_ms",
+        "db_ms", "db_queries", "db_connects", "ext_ms", "ext_calls", "ext_timeouts",
+      ];
+      try {
+        const res = await pool.query(
+          `SELECT route, ${sums.map((column) => `SUM(${column})::bigint AS ${column}`).join(", ")},
+                  MAX(dur_max_ms) AS dur_max_ms
+           FROM tc_monitor_route_buckets WHERE bucket_at >= $1::timestamptz
+           GROUP BY route ORDER BY SUM(total) DESC LIMIT $2`,
+          [sinceIso, Math.max(1, Math.min(200, Math.floor(limit)))],
+        );
+        return res.rows.map((row) => ({
+          at: sinceIso,
+          route: String(row.route),
+          total: Number(row.total),
+          s2xx: Number(row.s2xx),
+          s3xx: Number(row.s3xx),
+          s4xx: Number(row.s4xx),
+          s5xx: Number(row.s5xx),
+          timeouts: Number(row.timeouts),
+          fine: FINE_COLUMNS.map((column) => Number(row[column] ?? 0)),
+          durSumMs: Number(row.dur_sum_ms),
+          durMaxMs: Number(row.dur_max_ms),
+          dbMs: Number(row.db_ms),
+          dbQueries: Number(row.db_queries),
+          dbConnects: Number(row.db_connects),
+          extMs: Number(row.ext_ms),
+          extCalls: Number(row.ext_calls),
+          extTimeouts: Number(row.ext_timeouts),
+        }));
+      } catch (error) {
+        if (isSchemaGap(error)) return [];
+        throw error;
+      }
+    },
+    async latencyTrend(sinceIso, scope) {
+      const fineSelect = performanceSchemaMissing()
+        ? ""
+        : `, ${FINE_COLUMNS.map((column) => `SUM(${column})::bigint AS ${column}`).join(", ")}, SUM(dur_sum_ms)::bigint AS dur_sum_ms, MAX(dur_max_ms) AS dur_max_ms`;
+      const query = (fine: string) =>
+        pool.query(
+          `SELECT date_trunc('hour', bucket_at) AS hour, SUM(total)::bigint AS total,
+                  ${COARSE_COLUMNS.map((column) => `SUM(${column})::bigint AS ${column}`).join(", ")}${fine}
+           FROM tc_monitor_buckets WHERE bucket_at >= $1::timestamptz AND scope = $2
+           GROUP BY 1 ORDER BY 1`,
+          [sinceIso, scope],
+        );
+      let res;
+      try {
+        res = await query(fineSelect);
+      } catch (error) {
+        if (!fineSelect || !isSchemaGap(error)) throw error;
+        markPerformanceSchemaMissing();
+        res = await query("");
+      }
+      return res.rows.map((row) => {
+        const fine = fineOf(row);
+        return {
+          hour: iso(row.hour),
+          total: Number(row.total),
+          lat: COARSE_COLUMNS.map((column) => Number(row[column] ?? 0)),
+          ...(fine
+            ? { fine, durSumMs: Number(row.dur_sum_ms ?? 0), durMaxMs: Number(row.dur_max_ms ?? 0) }
+            : {}),
+        };
+      });
     },
     async getMeta(key) {
       const res = await pool.query(
@@ -608,10 +739,18 @@ export function createPostgresReliabilityStore(
           `DELETE FROM tc_monitor_probes WHERE at < $1::timestamptz - $2::interval`,
           `${retention.probeHours} hours`,
         ),
-        buckets: await del(
-          `DELETE FROM tc_monitor_buckets WHERE bucket_at < $1::timestamptz - $2::interval`,
-          `${retention.bucketHours} hours`,
-        ),
+        buckets:
+          (await del(
+            `DELETE FROM tc_monitor_buckets WHERE bucket_at < $1::timestamptz - $2::interval`,
+            `${retention.bucketHours} hours`,
+          )) +
+          (await del(
+            `DELETE FROM tc_monitor_route_buckets WHERE bucket_at < $1::timestamptz - $2::interval`,
+            `${retention.bucketHours} hours`,
+          ).catch((error) => {
+            if (isSchemaGap(error)) return 0;
+            throw error;
+          })),
         deliveries: await del(
           `DELETE FROM tc_alert_deliveries WHERE status <> 'pending' AND created_at < $1::timestamptz - $2::interval`,
           `${retention.alertDeliveryDays} days`,

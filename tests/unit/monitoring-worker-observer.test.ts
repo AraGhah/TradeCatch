@@ -183,7 +183,7 @@ describe("the sink that carries counters to the database", () => {
         return Response.json({ ok: true }, { status: 202 });
       },
     });
-    await sink([row]);
+    await sink([row], []);
     assert.equal(seen?.method, "POST");
     assert.equal(new URL(seen!.url).pathname, "/api/monitoring/ingest");
     assert.equal(seen?.headers.get("authorization"), "Bearer s3cret");
@@ -192,7 +192,7 @@ describe("the sink that carries counters to the database", () => {
 
   it("fails (so the observer backs off) on a non-success answer, and without a secret never calls out", async () => {
     const refused = createIngestSink({ origin: "https://example.test", secret: "s", fetchInternal: async () => new Response("", { status: 503 }) });
-    await assert.rejects(() => refused([row]));
+    await assert.rejects(() => refused([row], []));
     let calls = 0;
     const noSecret = createIngestSink({
       origin: "https://example.test",
@@ -202,7 +202,7 @@ describe("the sink that carries counters to the database", () => {
         return new Response("", { status: 202 });
       },
     });
-    await assert.rejects(() => noSecret([row]));
+    await assert.rejects(() => noSecret([row], []));
     assert.equal(calls, 0);
   });
 });
@@ -211,13 +211,16 @@ describe("the Worker entry stays small", () => {
   it("imports no database, rule or incident code at runtime (the Worker bundle is memory-limited)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    for (const file of ["observations.ts", "worker-observer.ts"]) {
+    // request-timing.ts and probe-token.ts are imported by the Worker entry too:
+    // they may use only the platform (node:async_hooks, WebCrypto), never app code.
+    const allowed = new Set(["./observations", "./request-timing", "node:async_hooks"]);
+    for (const file of ["observations.ts", "worker-observer.ts", "request-timing.ts", "probe-token.ts"]) {
       const text = readFileSync(join(process.cwd(), "src", "product", "reliability", file), "utf8");
       const runtimeImports = [...text.matchAll(/^import\s+(?!type\b)[\s\S]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
       assert.deepEqual(
-        runtimeImports.filter((source) => source !== "./observations"),
+        runtimeImports.filter((source) => !allowed.has(source)),
         [],
-        `${file} must only import ./observations at runtime`,
+        `${file} must only import the tiny monitoring modules at runtime`,
       );
     }
   });

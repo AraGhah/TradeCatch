@@ -11,6 +11,15 @@
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
+export type LatencyThresholds = {
+  windowMs: number;
+  minRequests: number;
+  p95Ms: number;
+  minSlowRequests: number;
+  quietMs: number;
+  unverifiedResolveMs: number;
+};
+
 export type MonitorThresholds = {
   website: {
     /** Probes in a row that must fail before the site counts as down. */
@@ -36,8 +45,18 @@ export type MonitorThresholds = {
     auth: { windowMs: number; minCount: number; minShare: number; quietMs: number };
     /** Spike of 429 answers. Warning. */
     rateLimited: { windowMs: number; minCount: number; minShare: number; quietMs: number };
-    latency: { windowMs: number; minRequests: number; p95Ms: number; quietMs: number };
+    /**
+     * API response latency, judged on API requests only (see rules.ts
+     * latencyVerdict). p95Ms is a bin edge of the fine histogram, so whether the
+     * 95th percentile is over it is decided exactly. minSlowRequests keeps one
+     * or two stragglers in a small sample from alerting. With too few requests
+     * to judge, an open incident stays open until unverifiedResolveMs after it
+     * was last seen, then resolves as "not confirmed".
+     */
+    latency: LatencyThresholds;
   };
+  /** Page (website) response latency, monitored apart from the API. */
+  pages: { latency: LatencyThresholds };
   database: {
     /** Attempts inside one check; all of them must fail to call it unavailable. */
     probeAttempts: number;
@@ -144,7 +163,24 @@ export const DEFAULT_THRESHOLDS: MonitorThresholds = {
     elevated: { windowMs: 10 * MINUTE, minRequests: 20, errorRate: 0.1, quietMs: 10 * MINUTE },
     auth: { windowMs: 10 * MINUTE, minCount: 40, minShare: 0.4, quietMs: 10 * MINUTE },
     rateLimited: { windowMs: 10 * MINUTE, minCount: 100, minShare: 0.1, quietMs: 10 * MINUTE },
-    latency: { windowMs: 10 * MINUTE, minRequests: 30, p95Ms: 4_000, quietMs: 10 * MINUTE },
+    latency: {
+      windowMs: 10 * MINUTE,
+      minRequests: 30,
+      p95Ms: 4_000,
+      minSlowRequests: 3,
+      quietMs: 10 * MINUTE,
+      unverifiedResolveMs: HOUR,
+    },
+  },
+  pages: {
+    latency: {
+      windowMs: 10 * MINUTE,
+      minRequests: 30,
+      p95Ms: 4_000,
+      minSlowRequests: 3,
+      quietMs: 10 * MINUTE,
+      unverifiedResolveMs: HOUR,
+    },
   },
   database: {
     probeAttempts: 3,

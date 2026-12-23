@@ -171,3 +171,46 @@ describe("acknowledging and resolving", () => {
     assert.equal(detail?.events.find((e) => e.kind === "resolved")?.actor, "ops:alice");
   });
 });
+
+describe("performance diagnostics endpoint", () => {
+  async function get(headers: Record<string, string>, query = "") {
+    const { GET } = await import("../../src/app/api/admin/monitoring/performance/route");
+    return GET(new Request(url(`/api/admin/monitoring/performance${query}`), { headers }));
+  }
+
+  it("checks administrator access before reading anything (refusal itself needs a real request; see MON-13 above)", () => {
+    const text = readFileSync(join(process.cwd(), "src", "app", "api", "admin", "monitoring", "performance", "route.ts"), "utf8");
+    const guard = text.indexOf("authorizeAdminRequest(request)");
+    const service = text.indexOf("getReliabilityService()");
+    assert.ok(guard !== -1 && service !== -1 && guard < service);
+    assert.match(text.slice(guard, service), /if \(!access\.ok\)/);
+  });
+
+  it("returns per-route diagnostics built from recorded counters, with route templates only", async () => {
+    const store = (await import("../../src/product/reliability/runtime")).getReliabilityStore();
+    const { createObserver } = await import("../../src/product/reliability/observations");
+    const observer = createObserver();
+    for (const durationMs of [120, 900, 4_500])
+      observer.record({ pathname: "/api/businesses/org_7f3c9a2e-1111-4bcd-8eee-123456789abc/calls", status: 200, durationMs });
+    await observer.flush(async (rows, routes) => {
+      await store.addBuckets(rows);
+      await store.addRouteBuckets(routes);
+    }, true);
+    const res = await get(ops, "?hours=6");
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    const body = (await res.json()) as {
+      windowHours: number;
+      routesAvailable: boolean;
+      routes: { route: string; requests: number; overThreshold: number }[];
+      api: { samples: number };
+    };
+    assert.equal(body.windowHours, 6);
+    assert.equal(body.routesAvailable, true);
+    assert.equal(body.routes[0].route, "/api/businesses/:id/calls");
+    assert.equal(body.routes[0].requests, 3);
+    assert.equal(body.routes[0].overThreshold, 1);
+    assert.equal(body.api.samples, 3);
+    assert.equal(JSON.stringify(body).includes("7f3c9a2e"), false);
+  });
+});
