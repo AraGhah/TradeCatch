@@ -5084,7 +5084,24 @@
       "open": "Open",
       "supportLink": "Support desk",
       "navReferrals": "Referrals",
-      "navAccountRecovery": "Account recovery"
+      "navAccountRecovery": "Account recovery",
+      "groupPlatform": "Platform",
+      "groupCustomers": "Customers and billing",
+      "groupGrowth": "Sales and marketing",
+      "groupReliability": "Reliability",
+      "groupOperations": "Support and operations",
+      "roles": {
+        "super_admin": "Super administrator",
+        "support": "Support administrator",
+        "read_only": "Read-only administrator"
+      },
+      "pageErrorTitle": "This page could not be loaded",
+      "pageErrorBody": "Something went wrong while loading it. Nothing was changed.",
+      "pageErrorRetry": "Try again",
+      "chartMonth": "Month",
+      "figuresError": "These figures could not be loaded.",
+      "filterFrom": "From",
+      "filterTo": "To"
     }
   },
   "plans": {

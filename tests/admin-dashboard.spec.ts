@@ -914,7 +914,7 @@ test("ADM-16 the console is usable on a phone", async ({ browser }) => {
   await page.goto("/admin");
   await expect(h1(page)).toHaveText("Platform overview");
   const nav = page.getByRole("navigation", { name: "TradeCatch Admin" });
-  const toggle = nav.getByRole("button", { name: /Admin menu/ });
+  const toggle = page.getByRole("button", { name: "Admin menu" });
   // The menu is folded away until asked for, so content is not pushed off the screen.
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

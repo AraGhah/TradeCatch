@@ -1,11 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-
-import { useGuarded, useSingleFlight } from "@/lib/client/use-single-flight";
-import { timedFetch } from "@/lib/client/timed-fetch";
-import { BusyLabel, InlineStatus } from "@/components/ui/Spinner";
+import { useState, type FormEvent } from "react";
 import { ActionButton } from "@/components/ui/ActionButton";
+import { adminFetch, useAdminAction, useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  DataTable,
+  Field,
+  Notice,
+  PageHeader,
+  Panel,
+  inputClass,
+  primaryButton,
+  secondaryButton,
+  statusTone,
+  statusWords,
+  useErrorText,
+  useLoadErrorText,
+  type Column,
+} from "./console/ui";
 
 type Pilot = {
   id: string;
@@ -23,191 +37,163 @@ type Report = {
   activity: { incomingCalls: number; leads: number };
 };
 
-export function PilotDesk() {
-  const [businessName, setBusinessName] = useState("");
-  const [organizationId, setOrganizationId] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [pilots, setPilots] = useState<Pilot[]>([]);
-  const [tests, setTests] = useState<TestRow[]>([]);
-  const [selected, setSelected] = useState("");
-  const [report, setReport] = useState<Report | null>(null);
-  const [message, setMessage] = useState("");
-  const [created, setCreated] = useState(false);
-  const openFlight = useSingleFlight();
-
-  const load = useCallback(
-    () =>
-      timedFetch("/api/admin/pilots")
-        .then(async (response) => ({
-          response,
-          body: (await response.json()) as { pilots?: Pilot[] },
-        }))
-        .then(({ body }) => {
-          setPilots(body.pilots ?? []);
-        }),
-    [],
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function openHandler(id: string) {
-    setSelected(id);
-    const response = await timedFetch(`/api/admin/pilots/${id}`);
-    const body = (await response.json()) as { tests?: TestRow[] };
-    setTests(body.tests ?? []);
-    const reportResponse = await timedFetch(
-      `/api/admin/pilots/${id}?view=report`,
-    );
-    const reportBody = (await reportResponse.json()) as { report?: Report };
-    setReport(reportBody.report ?? null);
-  }
-
-  const createPilot = useGuarded(createPilotHandler);
-  const [creating, setCreating] = useState(false);
-  async function createPilotHandler() {
-    setCreating(true);
-    setCreated(false);
-    setMessage("");
-    try {
-      const response = await timedFetch("/api/admin/pilots", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          organizationId,
-          businessName,
-          industry: "plumbing",
-          contactName: businessName,
-          contactEmail,
-          accountType: "live",
-        }),
-      });
-      const body = (await response.json()) as { error?: string };
-      if (response.ok) {
-        setCreated(true);
-        setMessage(
-          "Pilot created. Live tests stay pending until you record an authorized call.",
-        );
-      } else {
-        setMessage(body.error || "Could not create the pilot.");
-      }
-      await load();
-    } catch {
-      setMessage("Could not create the pilot. Check the connection and try again.");
-    } finally {
-      setCreating(false);
-    }
-  }
-
+/** One pilot's live tests and activity, shown under its row. */
+function PilotDetail({ id }: { id: string }) {
+  const loadError = useLoadErrorText();
+  const tests = useAdminData<{ tests?: TestRow[] }>(`/api/admin/pilots/${encodeURIComponent(id)}`);
+  const report = useAdminData<{ report?: Report }>(`/api/admin/pilots/${encodeURIComponent(id)}?view=report`);
+  const error = tests.error ?? report.error;
+  const summary = report.data?.report;
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-2xl font-extrabold text-navy">
-        Pilot customers
-      </h1>
-      <p className="max-w-2xl text-sm text-navy/70">
-        Start with one live business. Demo accounts cannot be activated, and the
-        report does not invent revenue.
-      </p>
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void createPilot();
-        }}
-      >
-        <input
-          className="rounded-md border border-navy/15 px-2 py-2 text-sm"
-          placeholder="Business id"
-          value={organizationId}
-          disabled={creating}
-          onChange={(event) => {
-            setOrganizationId(event.target.value);
-            setCreated(false);
-          }}
-        />
-        <input
-          className="rounded-md border border-navy/15 px-2 py-2 text-sm"
-          placeholder="Business name"
-          value={businessName}
-          disabled={creating}
-          onChange={(event) => {
-            setBusinessName(event.target.value);
-            setCreated(false);
-          }}
-        />
-        <input
-          className="rounded-md border border-navy/15 px-2 py-2 text-sm"
-          placeholder="Contact email"
-          value={contactEmail}
-          disabled={creating}
-          onChange={(event) => {
-            setContactEmail(event.target.value);
-            setCreated(false);
-          }}
-        />
-        <ActionButton
-          type="submit"
-          pending={creating}
-          busyLabel="Creating…"
-          success={created}
-          successLabel="Created"
-          className="rounded-md bg-navy px-3 py-2 text-sm text-white"
-        >
-          Create pilot
-        </ActionButton>
-      </form>
-      {message ? (
-        <p
-          className="text-sm text-navy"
-          role={created ? "status" : "alert"}
-        >
-          {message}
+    <DataState
+      loading={tests.loading || report.loading}
+      error={error}
+      hasData={Boolean(tests.data && report.data)}
+      onRetry={() => {
+        tests.refresh();
+        report.refresh();
+      }}
+      errorText={loadError(error, "This pilot could not be loaded.")}
+      loadingLabel="Loading pilot…"
+    >
+      <h3 className="font-semibold text-navy">Live testing</h3>
+      {tests.data?.tests?.length ? (
+        <ul className="flex flex-col gap-2">
+          {tests.data.tests.map((test) => (
+            <li key={test.scenario} className="flex flex-wrap items-center gap-2">
+              <Badge tone={statusTone(test.status)}>{statusWords(test.status)}</Badge>
+              {statusWords(test.scenario)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-navy/70">No live test has been recorded.</p>
+      )}
+      {summary ? (
+        <p className="text-navy/70">
+          Calls {summary.activity.incomingCalls} · Leads {summary.activity.leads} · Open feedback{" "}
+          {summary.openFeedback} · Revenue {summary.attributedRevenue ?? "not attributed"}
         </p>
       ) : null}
-      <ul className="flex flex-col gap-2 text-sm">
-        {pilots.map((pilot) => {
-          const opening = openFlight.pending && selected === pilot.id;
-          return (
-            <li key={pilot.id}>
-              <button
-                type="button"
-                disabled={openFlight.pending}
-                aria-busy={opening || undefined}
-                className="text-left text-navy underline disabled:opacity-60"
-                onClick={() =>
-                  void openFlight.run(() => openHandler(pilot.id))
-                }
-              >
-                <BusyLabel pending={opening} busyLabel="Opening…">
-                  {pilot.businessName} · {pilot.pilotStatus} · phone{" "}
-                  {pilot.phoneStatus} · Receptionist {pilot.aiStatus}
-                </BusyLabel>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {openFlight.pending ? <InlineStatus>Loading pilot…</InlineStatus> : null}
-      {selected && !openFlight.pending ? (
-        <section className="rounded-md bg-white p-4 text-sm ring-1 ring-navy/10">
-          <h2 className="font-semibold text-navy">Live testing</h2>
-          <ul className="mt-2">
-            {tests.map((test) => (
-              <li key={test.scenario}>
-                {test.scenario} · {test.status}
-              </li>
-            ))}
-          </ul>
-          {report ? (
-            <p className="mt-3">
-              Calls {report.activity.incomingCalls} · Leads{" "}
-              {report.activity.leads} · Open feedback {report.openFeedback} ·
-              Revenue {String(report.attributedRevenue)}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
+    </DataState>
+  );
+}
+
+const EMPTY = { organizationId: "", businessName: "", contactEmail: "" };
+const FIELDS = [
+  { name: "organizationId", label: "Business id" },
+  { name: "businessName", label: "Business name" },
+  { name: "contactEmail", label: "Contact email" },
+] as const;
+
+export function PilotDesk() {
+  const errorText = useErrorText();
+  const loadError = useLoadErrorText();
+  const { data, error, loading, refresh, updatedAt } = useAdminData<{ pilots?: Pilot[] }>("/api/admin/pilots");
+  const create = useAdminAction();
+  const [form, setForm] = useState(EMPTY);
+  const [created, setCreated] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const pilots = data?.pilots ?? [];
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setCreated(false);
+    const answer = await create.run(() =>
+      adminFetch("/api/admin/pilots", {
+        method: "POST",
+        body: { ...form, industry: "plumbing", contactName: form.businessName, accountType: "live" },
+      }),
+    );
+    if (answer) setCreated(true);
+    refresh();
+  }
+
+  const columns: Column<Pilot>[] = [
+    { id: "business", header: "Business", primary: true, cell: (row) => <span className="font-semibold">{row.businessName}</span> },
+    { id: "contact", header: "Contact", cell: (row) => <span className="break-all">{row.contactEmail}</span> },
+    { id: "status", header: "Pilot", cell: (row) => <Badge tone={statusTone(row.pilotStatus)}>{statusWords(row.pilotStatus)}</Badge> },
+    { id: "phone", header: "Phone", cell: (row) => <Badge tone={statusTone(row.phoneStatus)}>{statusWords(row.phoneStatus)}</Badge> },
+    { id: "receptionist", header: "Receptionist", cell: (row) => <Badge tone={statusTone(row.aiStatus)}>{statusWords(row.aiStatus)}</Badge> },
+    {
+      id: "open",
+      header: "Details",
+      cell: (row) => (
+        <button
+          type="button"
+          className={secondaryButton}
+          aria-expanded={selected === row.id}
+          onClick={() => setSelected((current) => (current === row.id ? null : row.id))}
+        >
+          {selected === row.id ? "Hide" : "Open"}
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Pilot customers"
+        intro="Start with one live business. Demo accounts cannot be activated, and the report does not invent revenue."
+        onRefresh={refresh}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      <Panel title="Add a pilot">
+        <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => void submit(event)}>
+          {FIELDS.map(({ name, label }) => (
+            <Field key={name} label={label} htmlFor={`pilot-${name}`}>
+              <input
+                id={`pilot-${name}`}
+                className={inputClass}
+                value={form[name]}
+                disabled={create.pending}
+                onChange={(event) => {
+                  setForm({ ...form, [name]: event.target.value });
+                  setCreated(false);
+                }}
+              />
+            </Field>
+          ))}
+          <ActionButton
+            type="submit"
+            pending={create.pending}
+            busyLabel="Creating…"
+            success={created}
+            successLabel="Created"
+            className={primaryButton}
+          >
+            Create pilot
+          </ActionButton>
+        </form>
+        {create.error ? (
+          <Notice tone="bad">
+            {/* A refusal carries the server's own reason; anything else gets the shared wording. */}
+            {[400, 404, 409].includes(create.error.status) ? create.error.message : errorText(create.error)}
+          </Notice>
+        ) : created ? (
+          <Notice tone="good">Pilot created. Live tests stay pending until you record an authorized call.</Notice>
+        ) : null}
+      </Panel>
+      <DataState
+        loading={loading}
+        error={error}
+        hasData={Boolean(data)}
+        empty={pilots.length === 0}
+        emptyText="No pilot customers yet."
+        onRetry={refresh}
+        errorText={loadError(error, "Pilot customers could not be loaded.")}
+        loadingLabel="Loading pilot customers…"
+      >
+        <DataTable
+          columns={columns}
+          rows={pilots}
+          rowKey={(row) => row.id}
+          caption="Pilot customers"
+          expanded={(row) => (selected === row.id ? <PilotDetail id={row.id} /> : null)}
+        />
+      </DataState>
     </div>
   );
 }

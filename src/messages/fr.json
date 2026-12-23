@@ -5084,7 +5084,24 @@
       "open": "Ouvrir",
       "supportLink": "Bureau de support",
       "navReferrals": "Parrainage",
-      "navAccountRecovery": "Récupération de compte"
+      "navAccountRecovery": "Récupération de compte",
+      "groupPlatform": "Plateforme",
+      "groupCustomers": "Clients et facturation",
+      "groupGrowth": "Ventes et marketing",
+      "groupReliability": "Fiabilité",
+      "groupOperations": "Support et opérations",
+      "roles": {
+        "super_admin": "Super administrateur",
+        "support": "Administrateur du support",
+        "read_only": "Administrateur en lecture seule"
+      },
+      "pageErrorTitle": "Cette page n’a pas pu être chargée",
+      "pageErrorBody": "Un problème est survenu pendant le chargement. Rien n’a été modifié.",
+      "pageErrorRetry": "Réessayer",
+      "chartMonth": "Mois",
+      "figuresError": "Ces chiffres n’ont pas pu être chargés.",
+      "filterFrom": "Du",
+      "filterTo": "Au"
     }
   },
   "plans": {

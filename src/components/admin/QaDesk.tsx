@@ -1,10 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-
-import { useGuarded } from "@/lib/client/use-single-flight";
-import { timedFetch } from "@/lib/client/timed-fetch";
-import { BusyLabel, InlineStatus } from "@/components/ui/Spinner";
+import { useState } from "react";
+import { BusyLabel } from "@/components/ui/Spinner";
+import { adminFetch, useAdminAction, useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  Notice,
+  PageHeader,
+  Panel,
+  primaryButton,
+  secondaryButton,
+  statusTone,
+  useErrorText,
+  useLoadErrorText,
+} from "./console/ui";
 
 type Result = {
   id: string;
@@ -41,132 +51,99 @@ const SUITES = [
   "failures",
   "performance",
 ];
+const LABEL: Record<string, string> = { all: "Run all tests", ai: "receptionist" };
 
 export function QaDesk() {
-  const [runs, setRuns] = useState<Run[]>([]);
-  const [active, setActive] = useState<Run | null>(null);
-  const [message, setMessage] = useState("");
+  const errorText = useErrorText();
+  const loadError = useLoadErrorText();
+  const { data, error, loading, refresh, updatedAt } = useAdminData<{ runs?: Run[] }>("/api/admin/qa");
+  const action = useAdminAction();
+  const [latest, setLatest] = useState<Run | null>(null);
   const [runningSuite, setRunningSuite] = useState<string | null>(null);
-  const busy = runningSuite !== null;
 
-  const load = useCallback(
-    () =>
-      timedFetch("/api/admin/qa")
-        .then(async (response) => ({
-          response,
-          body: (await response.json()) as { runs?: Run[]; error?: string },
-        }))
-        .then(({ response, body }) => {
-          if (!response.ok)
-            setMessage(body.error || "Could not load test history.");
-          setRuns(body.runs ?? []);
-        }),
-    [],
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const run = useGuarded(runHandler);
-  async function runHandler(suite: string) {
+  async function run(suite: string) {
     setRunningSuite(suite);
-    setMessage("");
-    try {
-      const response = await timedFetch("/api/admin/qa", {
-        method: "POST",
-        timeoutMs: 60_000,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ suite }),
-      });
-      const body = (await response.json()) as { run?: Run; error?: string };
-      if (!response.ok || !body.run) {
-        setMessage(body.error || "The suite could not run.");
-        return;
-      }
-      setActive(body.run);
-      setMessage(
-        `${body.run.passed} passed, ${body.run.failed} failed, ${body.run.skipped} skipped.`,
-      );
-      await load();
-    } catch {
-      setMessage("The suite could not run. Check the connection and try again.");
-    } finally {
-      setRunningSuite(null);
-    }
+    const answer = await action.run(() =>
+      adminFetch<{ run: Run }>("/api/admin/qa", { method: "POST", body: { suite }, timeoutMs: 60_000 }),
+    );
+    setRunningSuite(null);
+    if (!answer) return;
+    setLatest(answer.run);
+    refresh();
   }
 
-  const shown = active ?? runs[0];
+  const shown = latest ?? data?.runs?.[0];
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-heading text-2xl font-extrabold text-navy">
-          Test Center
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-navy/70">
-          Simulated suites use the TradeCatch backend and do not call Twilio,
-          Stripe, Google, or any other external provider. A live phone test
-          stays skipped until an authorized staging run.
-        </p>
-      </header>
-      <div className="flex flex-wrap gap-2">
-        {SUITES.map((suite) => {
-          const thisBusy = runningSuite === suite;
-          return (
-            <button
-              key={suite}
-              type="button"
-              disabled={busy}
-              aria-busy={thisBusy || undefined}
-              className="rounded-md bg-navy px-3 py-2 text-sm text-white disabled:cursor-not-allowed disabled:opacity-60"
-              onClick={() => void run(suite)}
-            >
-              <BusyLabel pending={thisBusy} busyLabel="Running…">
-                {suite === "all"
-                  ? "Run all tests"
-                  : suite === "ai"
-                    ? "receptionist"
-                    : suite}
-              </BusyLabel>
-            </button>
-          );
-        })}
-      </div>
-      {busy ? <InlineStatus>Running suite…</InlineStatus> : null}
-      {message ? (
-        <p className="text-sm text-navy" role="status">
-          {message}
-        </p>
-      ) : null}
-      {shown ? (
-        <section className="rounded-md bg-white p-4 ring-1 ring-navy/10">
-          <p className="text-sm text-navy">
-            {shown.version} · {shown.status} · {shown.durationMs} ms ·{" "}
-            {shown.passed} passed · {shown.failed} failed · {shown.skipped}{" "}
-            skipped
-          </p>
-          <ul className="mt-3 flex flex-col gap-2 text-sm">
-            {shown.results.map((result) => (
-              <li
-                key={result.id}
-                className="rounded-md bg-[var(--color-surface,#f7f5f1)] px-3 py-2"
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Test Center"
+        intro="Simulated suites use the TradeCatch backend and do not call Twilio, Stripe, Google, or any other external provider. A live phone test stays skipped until an authorized staging run."
+        onRefresh={refresh}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      <Panel title="Run a suite">
+        <div className="flex flex-wrap gap-2">
+          {SUITES.map((suite) => {
+            const running = runningSuite === suite;
+            return (
+              <button
+                key={suite}
+                type="button"
+                disabled={action.pending}
+                aria-busy={running || undefined}
+                className={suite === "all" ? primaryButton : secondaryButton}
+                onClick={() => void run(suite)}
               >
-                <p className="font-semibold text-navy">
-                  {result.name} · {result.status} · {result.durationMs} ms
-                </p>
-                <p className="text-navy/70">Expected: {result.expected}</p>
-                {result.actual ? <p>Actual: {result.actual}</p> : null}
-                {result.error ? (
-                  <p className="text-red-800">Error: {result.error}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : (
-        <p className="text-sm text-navy/70">No test run yet.</p>
-      )}
+                <BusyLabel pending={running} busyLabel="Running…">
+                  {LABEL[suite] ?? suite}
+                </BusyLabel>
+              </button>
+            );
+          })}
+        </div>
+        {action.error ? (
+          <Notice tone="bad">The suite could not run. {errorText(action.error)}</Notice>
+        ) : latest ? (
+          <Notice tone={latest.failed > 0 ? "warn" : "good"}>
+            {latest.passed} passed, {latest.failed} failed, {latest.skipped} skipped.
+          </Notice>
+        ) : null}
+      </Panel>
+      <DataState
+        loading={loading}
+        error={error}
+        hasData={Boolean(data)}
+        empty={!shown}
+        emptyText="No test run yet."
+        onRetry={refresh}
+        errorText={loadError(error, "Could not load test history.")}
+        loadingLabel="Loading test history…"
+      >
+        {shown ? (
+          <Panel title="Latest run" actions={<Badge tone={statusTone(shown.status)}>{shown.status}</Badge>}>
+            <p className="text-sm text-navy/70">
+              {shown.version} · {shown.durationMs} ms · {shown.passed} passed · {shown.failed} failed ·{" "}
+              {shown.skipped} skipped
+            </p>
+            <ul className="divide-y divide-navy/10 text-sm">
+              {shown.results.map((result) => (
+                <li key={result.id} className="flex flex-col gap-1 py-3 last:pb-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={statusTone(result.status)}>{result.status}</Badge>
+                    <p className="font-semibold text-navy">{result.name}</p>
+                    <span className="text-xs text-navy/70">{result.durationMs} ms</span>
+                  </div>
+                  <p className="text-navy/70">Expected: {result.expected}</p>
+                  {result.actual ? <p className="text-navy">Actual: {result.actual}</p> : null}
+                  {result.error ? <p className="text-red-800">Error: {result.error}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
+      </DataState>
     </div>
   );
 }
