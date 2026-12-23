@@ -1,12 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Link } from "@/i18n/navigation";
-
-import { useGuarded } from "@/lib/client/use-single-flight";
-import { timedFetch } from "@/lib/client/timed-fetch";
-import { BusyLabel, InlineStatus } from "@/components/ui/Spinner";
+import { useState } from "react";
+import { Link, usePathname } from "@/i18n/navigation";
+import { BusyLabel } from "@/components/ui/Spinner";
 import { LinkPendingHint } from "@/components/ui/LinkPendingHint";
+import { SkeletonTiles } from "@/components/ui/Skeleton";
+import { adminFetch, useAdminAction, useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  DataTable,
+  Notice,
+  PageHeader,
+  Panel,
+  Tile,
+  card,
+  formatDateTime,
+  secondaryButton,
+  statusTone,
+  statusWords,
+  useErrorText,
+  useLoadErrorText,
+  useLocaleTag,
+} from "./console/ui";
 
 type ServiceCard = {
   state?: string;
@@ -24,8 +40,16 @@ type Overview = {
   clientErrors?: number;
   serverErrors?: number;
   errorRate?: number;
+  /** Estimates; `latency` carries the bounds and the measured average and maximum. */
   p50Ms?: number;
   p95Ms?: number;
+  latency?: {
+    samples: number;
+    reliable: boolean;
+    avgMs: number | null;
+    maxMs: number | null;
+    p95: { lowerMs: number; upperMs: number | null; estimateMs: number } | null;
+  };
   incidents?: {
     id: string;
     title: string;
@@ -84,250 +108,271 @@ const LINKS = [
   { href: "/admin/monitoring/costs", label: "Costs" },
 ] as const;
 
-export function MonitoringDesk({
-  section,
-}: {
-  section:
-    | "overview"
-    | "api"
-    | "errors"
-    | "jobs"
-    | "ai"
-    | "database"
-    | "deployments"
-    | "costs";
-}) {
-  const [data, setData] = useState<Overview | null>(null);
-  const [loadedSection, setLoadedSection] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
-  const [simulating, setSimulating] = useState<string | null>(null);
-  const loading = loadedSection !== section;
+type Section =
+  | "overview"
+  | "api"
+  | "errors"
+  | "jobs"
+  | "ai"
+  | "database"
+  | "deployments"
+  | "costs";
 
-  useEffect(() => {
-    let cancelled = false;
-    const path =
-      section === "overview" || section === "database"
-        ? "/api/admin/monitoring/overview"
-        : section === "api"
-          ? "/api/admin/monitoring/overview"
-          : section === "errors"
-            ? "/api/admin/monitoring/errors"
-            : section === "jobs"
-              ? "/api/admin/monitoring/jobs"
-              : section === "ai"
-                ? "/api/admin/monitoring/calls"
-                : section === "costs"
-                  ? "/api/admin/monitoring/costs"
-                  : "/api/admin/deployments";
-    timedFetch(path)
-      .then((response) => response.json())
-      .then((body) => {
-        if (cancelled) return;
-        setData(body as Overview);
-        setLoadedSection(section);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setMessage("Monitoring data could not be loaded.");
-        setLoadedSection(section);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [section]);
+const ENDPOINT: Record<Section, string> = {
+  overview: "/api/admin/monitoring/overview",
+  api: "/api/admin/monitoring/overview",
+  database: "/api/admin/monitoring/overview",
+  errors: "/api/admin/monitoring/errors",
+  jobs: "/api/admin/monitoring/jobs",
+  ai: "/api/admin/monitoring/calls",
+  costs: "/api/admin/monitoring/costs",
+  deployments: "/api/admin/deployments",
+};
 
-  const simulate = useGuarded(simulateHandler);
-  async function simulateHandler(scenario: string) {
-    setSimulating(scenario);
-    setMessage("");
-    try {
-      const response = await timedFetch("/api/admin/monitoring/test", {
+const SIMULATIONS = [
+  ["ai_timeout", "Simulate Receptionist timeout"],
+  ["job_failure", "Simulate job failure"],
+  ["cost_threshold", "Simulate cost threshold"],
+] as const;
+
+const serviceName = (service: string) => statusWords(SERVICE_LABEL[service] ?? service);
+
+function ServiceCards({ data }: { data: Overview }) {
+  const locale = useLocaleTag();
+  return (
+    <section aria-label="Services" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <article className={`${card} flex flex-col items-start gap-2`}>
+        <h2 className="text-sm font-medium text-navy/70">Overall</h2>
+        <Badge tone={statusTone(data.overall)}>{data.overall || "unknown"}</Badge>
+      </article>
+      {(data.services ?? []).map((service) => (
+        <article key={service.service} className={`${card} flex flex-col items-start gap-2 text-sm`}>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-navy">{serviceName(service.service)}</h2>
+            <Badge tone={statusTone(service.status)}>{service.status}</Badge>
+          </div>
+          <p className="text-navy">Verification: {statusWords(service.state || "unknown")}</p>
+          {service.evidenceAt ? (
+            <p className="text-xs text-navy/70">Evidence: {formatDateTime(service.evidenceAt, locale)}</p>
+          ) : null}
+          {service.detail ? <p className="break-words text-xs text-navy/70">{service.detail}</p> : null}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function ErrorList({ errors }: { errors: NonNullable<Overview["errors"]> }) {
+  return (
+    <Panel title="Recent errors">
+      {errors.length === 0 ? (
+        <p className="text-sm text-navy/70">No errors recorded.</p>
+      ) : (
+        <DataTable
+          caption="Recent errors"
+          rows={errors}
+          rowKey={(row) => row.id}
+          columns={[
+            { id: "code", header: "Error", primary: true, cell: (row) => <code className="break-all text-xs font-semibold">{row.errorCode}</code> },
+            { id: "service", header: "Service", cell: (row) => serviceName(row.service) },
+            { id: "request", header: "Request", cell: (row) => <code className="break-all text-xs">{row.requestId}</code> },
+          ]}
+        />
+      )}
+    </Panel>
+  );
+}
+
+function SimulationPanel() {
+  const errorText = useErrorText();
+  const action = useAdminAction();
+  const [running, setRunning] = useState<string | null>(null);
+  const [recorded, setRecorded] = useState(false);
+
+  async function simulate(scenario: string) {
+    setRunning(scenario);
+    setRecorded(false);
+    const answer = await action.run(() =>
+      adminFetch<{ ok?: boolean }>("/api/admin/monitoring/test", {
         method: "POST",
+        body: { scenario },
         timeoutMs: 60_000,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scenario }),
-      });
-      const body = (await response.json()) as { ok?: boolean; error?: string };
-      setMessage(
-        body.ok
-          ? "Simulation recorded. No provider was contacted."
-          : body.error || "Simulation failed.",
-      );
-    } catch {
-      setMessage("Simulation failed. Check the connection and try again.");
-    } finally {
-      setSimulating(null);
-    }
+      }),
+    );
+    setRunning(null);
+    setRecorded(Boolean(answer?.ok));
   }
 
-  const simBusy = simulating !== null;
+  return (
+    <Panel title="Simulations">
+      <div className="flex flex-wrap gap-2">
+        {SIMULATIONS.map(([scenario, label]) => (
+          <button
+            key={scenario}
+            type="button"
+            disabled={action.pending}
+            aria-busy={running === scenario || undefined}
+            className={secondaryButton}
+            onClick={() => void simulate(scenario)}
+          >
+            <BusyLabel pending={running === scenario} busyLabel="Running…">
+              {label}
+            </BusyLabel>
+          </button>
+        ))}
+      </div>
+      {action.error ? (
+        <Notice tone="bad">Simulation failed. {errorText(action.error)}</Notice>
+      ) : recorded ? (
+        <Notice tone="good">Simulation recorded. No provider was contacted.</Notice>
+      ) : null}
+    </Panel>
+  );
+}
+
+function SectionBody({ section, data }: { section: Section; data: Overview }) {
+  const locale = useLocaleTag();
+  switch (section) {
+    case "overview":
+      return (
+        <>
+          <ServiceCards data={data} />
+          <ErrorList errors={data.recentErrors ?? []} />
+        </>
+      );
+    case "database":
+      return (
+        <>
+          <ServiceCards data={data} />
+          <p className="max-w-2xl text-sm text-navy/70">
+            TradeCatch stores contractor data in Postgres. A database restore overwrites that
+            database, so recovery tests belong on a disposable staging database. Rolling back a
+            Worker does not undo SQL migrations.
+          </p>
+        </>
+      );
+    case "api":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Tile label="Requests" value={data.requests ?? 0} />
+          <Tile label="Successful" value={data.success ?? 0} />
+          <Tile label="Client errors" value={data.clientErrors ?? 0} />
+          <Tile label="Server errors" value={data.serverErrors ?? 0} />
+          <Tile label="Error rate" value={`${Math.round((data.errorRate || 0) * 100)}%`} />
+          <Tile
+            label="API median / p95 (estimated)"
+            value={data?.latency?.p95 ? (
+                <>
+                  ≈ {data?.p50Ms ?? 0} ms / ≈ {data.p95Ms ?? 0} ms
+                  <span className="block text-xs text-navy/60">
+                    p95 between {data.latency.p95.lowerMs} and{" "}
+                    {data.latency.p95.upperMs ?? "?"} ms · {data.latency.samples} requests
+                    {data.latency.avgMs === null ? "" : ` · average ${data.latency.avgMs} ms (measured)`}
+                    {data.latency.reliable ? "" : " · too few to rely on"}
+                  </span>
+                </>
+              ) : (
+                "No API traffic recorded"
+              )}
+          />
+        </div>
+      );
+    case "errors":
+      return <ErrorList errors={data.errors ?? []} />;
+    case "jobs":
+      return (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Tile label="Pending retries" value={data.jobs?.pending ?? 0} />
+          <Tile label="Failed" value={data.jobs?.failed ?? 0} tone={data.jobs?.failed ? "warn" : "neutral"} />
+          <Tile label="Dead letter" value={data.jobs?.dead ?? 0} tone={data.jobs?.dead ? "bad" : "neutral"} />
+        </div>
+      );
+    case "ai":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Tile
+            label="Receptionist status"
+            value={<Badge tone={statusTone(data.ai?.status)}>{data.ai?.status || "unknown"}</Badge>}
+          />
+          <Tile label="Failed sessions" value={data.failedCalls ?? 0} tone={data.failedCalls ? "warn" : "neutral"} />
+        </div>
+      );
+    case "costs":
+      return (
+        <Tile
+          label="Estimated"
+          value={`${((data.costs?.totalEstimatedCents || 0) / 100).toFixed(2)} CAD`}
+          note="These figures are estimates, not provider-confirmed charges."
+        />
+      );
+    case "deployments":
+      return (
+        <Panel title="Deployments">
+          {data.deployments?.length ? (
+            <DataTable
+              caption="Deployments"
+              rows={data.deployments}
+              rowKey={(row) => row.id}
+              columns={[
+                { id: "version", header: "Version", primary: true, cell: (row) => <code className="break-all text-xs">{row.version}</code> },
+                { id: "environment", header: "Environment", cell: (row) => row.environment },
+                { id: "status", header: "Status", cell: (row) => <Badge tone={statusTone(row.status)}>{row.status}</Badge> },
+                { id: "at", header: "Deployed", cell: (row) => formatDateTime(row.deployedAt, locale) },
+              ]}
+            />
+          ) : (
+            <p className="text-sm text-navy/70">No deployments recorded.</p>
+          )}
+          {data.note ? <p className="text-sm text-navy/70">{data.note}</p> : null}
+        </Panel>
+      );
+  }
+}
+
+export function MonitoringDesk({ section }: { section: Section }) {
+  const pathname = usePathname();
+  const loadError = useLoadErrorText();
+  const { data, error, loading, refresh, updatedAt } = useAdminData<Overview>(ENDPOINT[section]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-heading text-2xl font-extrabold text-navy">
-          System monitoring
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-navy/70">
-          Status comes from the latest checks. An optional integration can fail
-          without taking the whole platform offline.
-        </p>
-      </header>
-      <nav className="flex flex-wrap gap-2 text-sm">
-        {LINKS.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="inline-flex items-center rounded-md bg-white px-3 py-2 text-navy ring-1 ring-navy/10"
-          >
-            {item.label}
-            <LinkPendingHint />
-          </Link>
-        ))}
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="System monitoring"
+        intro="Status comes from the latest checks. An optional integration can fail without taking the whole platform offline."
+        onRefresh={refresh}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      <nav aria-label="Monitoring sections" className="flex flex-wrap gap-2 text-sm">
+        {LINKS.map((item) => {
+          const current = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={current ? "page" : undefined}
+              className={`inline-flex min-h-10 items-center rounded-full border px-4 py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60 ${
+                current ? "border-navy bg-navy text-white" : "border-navy/20 bg-white text-navy hover:bg-navy/5"
+              }`}
+            >
+              {item.label}
+              <LinkPendingHint />
+            </Link>
+          );
+        })}
       </nav>
-      {loading ? <InlineStatus>Loading monitoring…</InlineStatus> : null}
-      {message ? (
-        <p className="text-sm text-navy" role="status">
-          {message}
-        </p>
-      ) : null}
-      {section === "overview" || section === "database" ? (
-        <section className="grid gap-3 md:grid-cols-3">
-          <article className="rounded-md bg-white p-4 ring-1 ring-navy/10">
-            <p className="text-xs uppercase tracking-wide text-navy/50">
-              Overall
-            </p>
-            <p className="mt-2 text-lg font-semibold text-navy">
-              {data?.overall || (loading ? "…" : "—")}
-            </p>
-          </article>
-          {(data?.services || []).map((service) => (
-            <article
-              key={service.service}
-              className="rounded-md bg-white p-4 ring-1 ring-navy/10"
-            >
-              <p className="text-xs uppercase tracking-wide text-navy/50">
-                {SERVICE_LABEL[service.service] ?? service.service}
-              </p>
-              <p className="mt-2 font-semibold text-navy">{service.status}</p>
-              <p className="mt-1 text-sm text-navy">
-                Verification: {service.state?.replaceAll("_", " ") || "unknown"}
-              </p>
-              {service.evidenceAt ? (
-                <p className="text-xs text-navy/60">
-                  Evidence: {service.evidenceAt}
-                </p>
-              ) : null}
-              <p className="mt-1 text-xs text-navy/60">{service.detail}</p>
-            </article>
-          ))}
-        </section>
-      ) : null}
-      {section === "database" ? (
-        <p className="max-w-2xl text-sm text-navy/70">
-          TradeCatch stores contractor data in Postgres. A database restore
-          overwrites that database, so recovery tests belong on a disposable
-          staging database. Rolling back a Worker does not undo SQL migrations.
-        </p>
-      ) : null}
-      {section === "api" ? (
-        <dl className="grid gap-3 rounded-md bg-white p-4 text-sm ring-1 ring-navy/10 md:grid-cols-3">
-          <div>
-            <dt className="text-navy/50">Requests</dt>
-            <dd>{data?.requests ?? 0}</dd>
-          </div>
-          <div>
-            <dt className="text-navy/50">Successful</dt>
-            <dd>{data?.success ?? 0}</dd>
-          </div>
-          <div>
-            <dt className="text-navy/50">Client errors</dt>
-            <dd>{data?.clientErrors ?? 0}</dd>
-          </div>
-          <div>
-            <dt className="text-navy/50">Server errors</dt>
-            <dd>{data?.serverErrors ?? 0}</dd>
-          </div>
-          <div>
-            <dt className="text-navy/50">Error rate</dt>
-            <dd>{Math.round((data?.errorRate || 0) * 100)}%</dd>
-          </div>
-          <div>
-            <dt className="text-navy/50">Median / p95 (within)</dt>
-            <dd>
-              {data?.p50Ms ?? 0} ms / {data?.p95Ms ?? 0} ms
-            </dd>
-          </div>
-        </dl>
-      ) : null}
-      {section === "errors" || section === "overview" ? (
-        <ul className="flex flex-col gap-2 text-sm">
-          {(data?.recentErrors || data?.errors || []).map((error) => (
-            <li
-              key={error.id}
-              className="rounded-md bg-white px-3 py-2 ring-1 ring-navy/10"
-            >
-              {SERVICE_LABEL[error.service] ?? error.service} ·{" "}
-              {error.errorCode} · {error.requestId}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {section === "jobs" ? (
-        <p className="text-sm text-navy">
-          Pending retries {data?.jobs?.pending ?? 0} · Failed{" "}
-          {data?.jobs?.failed ?? 0} · Dead letter {data?.jobs?.dead ?? 0}
-        </p>
-      ) : null}
-      {section === "ai" ? (
-        <p className="text-sm text-navy">
-          Receptionist status {data?.ai?.status || "unknown"} · Failed sessions{" "}
-          {data?.failedCalls ?? 0}
-        </p>
-      ) : null}
-      {section === "costs" ? (
-        <p className="text-sm text-navy">
-          Estimated {((data?.costs?.totalEstimatedCents || 0) / 100).toFixed(2)}{" "}
-          CAD. These figures are estimates, not provider-confirmed charges.
-        </p>
-      ) : null}
-      {section === "deployments" ? (
-        <ul className="text-sm">
-          {(data?.deployments || []).map((row) => (
-            <li key={row.id}>
-              {row.environment} {row.version} · {row.status} · {row.deployedAt}
-            </li>
-          ))}
-          <li className="mt-2 text-navy/70">{data?.note}</li>
-        </ul>
-      ) : null}
-      {section === "overview" ? (
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["ai_timeout", "Simulate Receptionist timeout"],
-              ["job_failure", "Simulate job failure"],
-              ["cost_threshold", "Simulate cost threshold"],
-            ] as const
-          ).map(([scenario, label]) => {
-            const thisBusy = simulating === scenario;
-            return (
-              <button
-                key={scenario}
-                type="button"
-                disabled={simBusy}
-                aria-busy={thisBusy || undefined}
-                className="rounded-md bg-navy px-3 py-2 text-sm text-white disabled:cursor-not-allowed disabled:opacity-60"
-                onClick={() => void simulate(scenario)}
-              >
-                <BusyLabel pending={thisBusy} busyLabel="Running…">
-                  {label}
-                </BusyLabel>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <DataState
+        loading={loading}
+        error={error}
+        hasData={Boolean(data)}
+        onRetry={refresh}
+        errorText={loadError(error, "Monitoring data could not be loaded.")}
+        loadingLabel="Loading monitoring…"
+        skeleton={<SkeletonTiles count={6} />}
+      >
+        {data ? <SectionBody section={section} data={data} /> : null}
+      </DataState>
+      {section === "overview" ? <SimulationPanel /> : null}
     </div>
   );
 }

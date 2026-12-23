@@ -1,4 +1,5 @@
-import type { FeatureId, PlanId } from "@/product/saas/entitlements";
+import type { FeatureId, PlanId, PublicPlanId } from "@/product/saas/entitlements";
+import type { ReceptionistMode } from "@/product/saas/plan-catalog";
 import type { OrgStatus } from "@/product/saas/types";
 
 export type AccountType = "pilot" | "demo" | "production";
@@ -18,6 +19,11 @@ export type BusinessFeatureFlags = {
   callTransfer: boolean;
   missedCallRecovery: boolean;
   quoteFollowups: boolean;
+  /**
+   * How the receptionist answers when the plan offers a choice (Essential).
+   * Read through effectiveReceptionistMode(), never directly.
+   */
+  receptionistMode: ReceptionistMode;
 };
 
 export const DEFAULT_DEMO_FEATURES: BusinessFeatureFlags = {
@@ -26,6 +32,7 @@ export const DEFAULT_DEMO_FEATURES: BusinessFeatureFlags = {
   callTransfer: true,
   missedCallRecovery: true,
   quoteFollowups: true,
+  receptionistMode: "voice",
 };
 
 export type DemoBusinessProfile = {
@@ -60,7 +67,7 @@ export type CreateDemoBusinessInput = {
   language: "en" | "fr";
   timezone?: string;
   accountType?: "demo";
-  subscriptionPlan?: PlanId;
+  subscriptionPlan?: PublicPlanId;
   accountStatus?: "active" | "suspended";
   features?: Partial<BusinessFeatureFlags>;
   /** Prevents duplicate creates from double-clicks / retries. */
@@ -96,4 +103,5 @@ export const FEATURE_FLAG_TO_PLAN_FEATURE: Record<
   callTransfer: "MISSED_CALL_RECOVERY",
   missedCallRecovery: "MISSED_CALL_RECOVERY",
   quoteFollowups: "QUOTE_FOLLOW_UP",
+  receptionistMode: null,
 };

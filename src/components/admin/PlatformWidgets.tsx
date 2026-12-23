@@ -1,43 +1,74 @@
+import { Tile } from "./console/ui";
+
 export function StatGrid({ items }: { items: { label: string; value: string }[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <div key={item.label} className="rounded-md border border-navy/10 bg-white px-4 py-3">
-          <p className="text-sm text-navy/60">{item.label}</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-navy">{item.value}</p>
-        </div>
+        <Tile key={item.label} label={item.label} value={item.value} />
       ))}
     </div>
   );
 }
 
+const height = (value: number, max: number) => ({ height: `${(value / max) * 100}%` });
+
+/** Sign-ups against cancellations by month. The bars are for the eyes; the table holds the same numbers for screen readers. */
 export function MonthChart({
   rows,
+  monthLabel,
   signupsLabel,
   cancellationsLabel,
 }: {
   rows: { month: string; signups: number; cancellations: number }[];
+  monthLabel: string;
   signupsLabel: string;
   cancellationsLabel: string;
 }) {
   const max = Math.max(1, ...rows.flatMap((row) => [row.signups, row.cancellations]));
   return (
-    <figure>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+    <figure className="flex flex-col gap-4">
+      <figcaption className="flex flex-wrap gap-4 text-sm text-navy/80">
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="h-3 w-3 rounded-sm bg-navy" />
+          {signupsLabel}
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="h-3 w-3 rounded-sm bg-orange" />
+          {cancellationsLabel}
+        </span>
+      </figcaption>
+      <div aria-hidden="true" className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-6">
         {rows.map((row) => (
           <div key={row.month}>
-            <div className="flex h-24 items-end gap-1">
-              <div className="w-3 rounded-sm bg-navy" style={{ height: row.signups === 0 ? "0%" : `${(row.signups / max) * 100}%` }} />
-              <div className="w-3 rounded-sm bg-orange" style={{ height: row.cancellations === 0 ? "0%" : `${(row.cancellations / max) * 100}%` }} />
+            <div className="flex h-28 items-end gap-1 border-b border-navy/15">
+              <div className="w-4 rounded-t-sm bg-navy" style={height(row.signups, max)} />
+              <div className="w-4 rounded-t-sm bg-orange" style={height(row.cancellations, max)} />
             </div>
-            <p className="mt-1 text-[10px] text-navy/60">{row.month.slice(5)}</p>
+            <p className="mt-1.5 text-xs font-medium text-navy">
+              {row.signups} / {row.cancellations}
+            </p>
+            <p className="text-xs text-navy/70">{row.month}</p>
           </div>
         ))}
       </div>
-      <figcaption className="mt-2 flex gap-4 text-xs text-navy/60">
-        <span>{signupsLabel}</span>
-        <span>{cancellationsLabel}</span>
-      </figcaption>
+      <table className="sr-only">
+        <thead>
+          <tr>
+            <th scope="col">{monthLabel}</th>
+            <th scope="col">{signupsLabel}</th>
+            <th scope="col">{cancellationsLabel}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.month}>
+              <th scope="row">{row.month}</th>
+              <td>{row.signups}</td>
+              <td>{row.cancellations}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </figure>
   );
 }

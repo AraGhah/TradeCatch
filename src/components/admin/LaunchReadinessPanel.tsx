@@ -1,73 +1,122 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  Notice,
+  PageHeader,
+  card,
+  statusTone,
+  statusWords,
+  formatDateTime,
+  useLoadErrorText,
+  useLocaleTag,
+  type Tone,
+} from "./console/ui";
 
-import { timedFetch } from "@/lib/client/timed-fetch";
-import { InlineStatus } from "@/components/ui/Spinner";
+type Check = {
+  component: string;
+  status: string;
+  stage: string;
+  detail: string;
+  deferred: boolean;
+  lastVerifiedAt: string | null;
+  actions: string[];
+};
 
-type Check = { component: string; status: string; detail: string };
+const STAGE_TONE: Record<string, Tone> = {
+  not_configured: "neutral",
+  pending_verification: "warn",
+  configured: "warn",
+  connected: "info",
+  operational: "info",
+  production_verified: "good",
+  needs_attention: "warn",
+  failed: "bad",
+};
 
 export function LaunchReadinessPanel() {
-  const [overall, setOverall] = useState("");
-  const [checks, setChecks] = useState<Check[]>([]);
-  /** null = still loading; true/false = finished. */
-  const [ok, setOk] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    timedFetch("/api/admin/launch-readiness")
-      .then((response) => response.json())
-      .then((body) => {
-        if (cancelled) return;
-        const parsed = body as { overall?: string; checks?: Check[] };
-        setOverall(parsed.overall || "");
-        setChecks(parsed.checks ?? []);
-        setOk(true);
-      })
-      .catch(() => {
-        if (!cancelled) setOk(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const loading = ok === null;
+  const loadError = useLoadErrorText();
+  const { data, error, loading, refresh, updatedAt } = useAdminData<{
+    overall?: string;
+    environment?: { name: string; production: boolean; detail: string };
+    checks?: Check[];
+  }>("/api/admin/launch-readiness");
+  const locale = useLocaleTag();
+  const checks = data?.checks ?? [];
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-2xl font-extrabold text-navy">
-        Launch readiness
-      </h1>
-      <p className="max-w-2xl text-sm text-navy/70">
-        A staging test does not mark production phone, receptionist, or billing
-        as ready. Real customer traffic stays off while a critical check needs
-        attention or has failed.
-      </p>
-      {loading ? <InlineStatus>Checking…</InlineStatus> : null}
-      {ok === false ? (
-        <p className="text-sm text-red-800" role="alert">
-          Launch readiness could not be loaded. Refresh the page to try again.
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Launch readiness"
+        intro="A staging test does not mark production phone, receptionist, or billing as ready. Real customer traffic stays off while a critical check needs attention or has failed."
+        onRefresh={refresh}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      <DataState
+        loading={loading}
+        error={error}
+        hasData={Boolean(data)}
+        empty={checks.length === 0}
+        emptyText="No launch checks have been reported yet."
+        onRetry={refresh}
+        errorText={loadError(error, "Launch readiness could not be loaded.")}
+        loadingLabel="Checking launch readiness…"
+      >
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-2 text-sm font-medium text-navy"
+        >
+          Overall
+          <Badge tone={statusTone(data?.overall)}>
+            {statusWords(data?.overall || "No status yet")}
+          </Badge>
         </p>
-      ) : null}
-      {ok === true ? (
-        <p className="text-lg font-semibold text-navy" role="status">
-          {overall || "No status yet"}
-        </p>
-      ) : null}
-      <ul className="grid gap-2 md:grid-cols-2">
-        {checks.map((check) => (
-          <li
-            key={check.component}
-            className="rounded-md bg-white px-3 py-2 text-sm ring-1 ring-navy/10"
-          >
-            <p className="font-semibold text-navy">
-              {check.component} · {check.status}
-            </p>
-            <p className="text-navy/70">{check.detail}</p>
-          </li>
-        ))}
-      </ul>
+        {data?.environment && !data.environment.production ? (
+          <Notice tone="warn">{data.environment.detail}</Notice>
+        ) : null}
+        <ul className="grid gap-3 md:grid-cols-2">
+          {checks.map((check) => (
+            <li
+              key={check.component}
+              className={`${card} flex flex-col items-start gap-2 text-sm`}
+            >
+              <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-navy">
+                  {statusWords(check.component)}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {check.deferred ? <Badge tone="info">deferred</Badge> : null}
+                  <Badge tone={STAGE_TONE[check.stage] ?? "neutral"}>
+                    {statusWords(check.stage)}
+                  </Badge>
+                </div>
+              </div>
+              <p className="text-navy/70">{check.detail}</p>
+              <p className="text-xs text-navy/70">
+                Last verified:{" "}
+                {check.lastVerifiedAt
+                  ? formatDateTime(check.lastVerifiedAt, locale)
+                  : "never"}
+              </p>
+              {check.actions.length > 0 ? (
+                <div>
+                  <p className="font-medium text-navy">To do</p>
+                  <ul className="list-disc pl-5 text-navy/70">
+                    {check.actions.map((action) => (
+                      <li key={action} className="break-words">
+                        {action}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </DataState>
     </div>
   );
 }

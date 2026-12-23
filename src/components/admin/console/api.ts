@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RequestTimeoutError, timedFetch } from "@/lib/client/timed-fetch";
+import { RequestTimeoutError, timedRequest } from "@/lib/client/timed-fetch";
 
 /**
  * Client plumbing for the administration console: one way to call the admin API,
@@ -25,36 +25,47 @@ type FetchOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
+  /** For slow work (a test suite). Default 30 s. */
+  timeoutMs?: number;
 };
 
 export async function adminFetch<T>(
   url: string,
   options: FetchOptions = {},
 ): Promise<T> {
-  let response: Response;
+  type Body = (T & { error?: string; code?: string; fields?: string[] }) | null;
+  let answer: { ok: boolean; status: number; body: Body };
   try {
-    // Never waits forever: a request that does not answer ends as a "timeout"
-    // error, so a view's spinner or an action's disabled button always clears.
-    response = await timedFetch(url, {
-      method: options.method ?? "GET",
-      cache: "no-store",
-      signal: options.signal,
-      credentials: "same-origin",
-      headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
+    // Never waits forever, for the answer or for its body: a request that stalls
+    // ends as a "timeout" error, so a view's spinner or an action's disabled
+    // button always clears.
+    answer = await timedRequest(
+      url,
+      {
+        method: options.method ?? "GET",
+        cache: "no-store",
+        signal: options.signal,
+        timeoutMs: options.timeoutMs,
+        credentials: "same-origin",
+        headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      },
+      async (response) => ({
+        ok: response.ok,
+        status: response.status,
+        body: (await response.json().catch(() => null)) as Body,
+      }),
+    );
   } catch (error) {
     if ((error as { name?: string }).name === "AbortError") throw error;
     if (error instanceof RequestTimeoutError) throw new AdminApiError("timeout", 0, "timeout");
     throw new AdminApiError("network", 0);
   }
-  const body = (await response.json().catch(() => null)) as
-    | (T & { error?: string; code?: string; fields?: string[] })
-    | null;
-  if (!response.ok || !body) {
+  const { body } = answer;
+  if (!answer.ok || !body) {
     throw new AdminApiError(
       body?.error ?? "error",
-      response.status,
+      answer.status,
       typeof body?.code === "string" ? body.code : null,
       Array.isArray(body?.fields) ? body.fields : [],
     );
@@ -88,22 +99,28 @@ export type AdminData<T> = {
  * Loads `url` and reloads when it changes or `refresh()` is called. A newer
  * request supersedes an older one (the older answer is dropped, never shown), so
  * fast filter changes cannot leave stale rows on screen. Pass `autoRefreshMs`
- * for views that should stay current; it pauses while the tab is hidden.
+ * for views that should stay current; it pauses while the tab is hidden. Pass
+ * `parse` (a stable function, e.g. a schema's) to check the answer's shape: an
+ * unexpected one is reported as an error instead of breaking the view.
  */
 export function useAdminData<T>(
   url: string | null,
-  options: { autoRefreshMs?: number } = {},
+  options: { autoRefreshMs?: number; parse?: (body: unknown) => T } = {},
 ): AdminData<T> {
   const [result, setResult] = useState<Result<T>>();
   const [tick, setTick] = useState(0);
   const key = `${url ?? ""}#${tick}`;
+  const { parse } = options;
 
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
-    adminFetch<T>(url, { signal: controller.signal }).then(
-      (data) => setResult({ key, data, at: Date.now() }),
-      (error: unknown) => {
+    adminFetch<T>(url, { signal: controller.signal })
+      .then((body) => (parse ? parse(body) : body))
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ key, data, at: Date.now() });
+      })
+      .catch((error: unknown) => {
         if (isAbort(error)) return;
         setResult((previous) => ({
           key,
@@ -112,10 +129,9 @@ export function useAdminData<T>(
           at: previous?.at,
           error: error instanceof AdminApiError ? error : new AdminApiError("error", 0),
         }));
-      },
-    );
+      });
     return () => controller.abort();
-  }, [url, key]);
+  }, [url, key, parse]);
 
   const interval = options.autoRefreshMs;
   useEffect(() => {

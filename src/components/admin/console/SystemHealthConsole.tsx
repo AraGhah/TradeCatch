@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { AreaState, SystemHealth, VerifiedService } from "@/product/admin-console/health";
+import type { LatencySummary, PercentileEstimate } from "@/product/reliability/latency";
+import type { PerformanceDiagnostics, RouteDiagnostic } from "@/product/reliability/performance";
 import { PRIORITY_LEVEL, type Diagnosis } from "@/product/reliability/diagnosis";
 import {
   DISPLAY_PRIORITIES,
@@ -153,8 +155,31 @@ const en = {
   authFailuresNote: "401 and 403 responses",
   rateLimited: "Rate-limited requests",
   rateLimitedNote: "429 responses",
-  latency: "Response time (p95)",
-  latencyNote: "median within {avg} ms",
+  latency: "API response time (p95)",
+  latencyNote: "between {low} and {high} ms · median ≈ {median} ms · {n} requests",
+  latencyOpen: "over {low} ms · {n} requests",
+  latencyFew: "only {n} requests: too few to rely on",
+  perfTitle: "Performance by endpoint (last 24 hours)",
+  perfIntro: "Real API requests only (the monitor's own checks are left out). Percentiles are estimates read from a histogram, shown with the range they certainly fall in; averages and slowest times are measured. Database time adds up a request's queries, so it can exceed the request itself.",
+  perfEmpty: "No per-endpoint data yet. It appears once the performance migration (064) is applied and API traffic has been recorded.",
+  perfRoute: "Endpoint",
+  perfRequests: "Requests",
+  perfP95: "p95 (estimate)",
+  perfP99: "p99",
+  perfAvg: "Average",
+  perfMax: "Slowest",
+  perfErrors: "5xx",
+  perfSlow: "Over 1 s / over {threshold} ms",
+  perfDb: "Database / request",
+  perfDbLine: "{ms} ms · {q} queries · {c} new connections",
+  perfExt: "Providers / request",
+  perfExtLine: "{ms} ms · {calls} calls · {timeouts} timeouts",
+  perfTimeouts: "Timeouts",
+  perfTrend: "Slow API requests by hour",
+  perfTrendLine: "{hour}: {n} requests, {slow} over 1 s, {over} over {threshold} ms, p95 {p95}",
+  perfPages: "Page requests (24 h): {n}, p95 {p95}",
+  perfApi: "API requests (24 h): {n}, p95 {p95}, average {avg}",
+  notEnough: "not enough data",
   openErrors: "Open errors",
   webhooks: "Webhook failures",
   failedJobs: "Failed jobs",
@@ -453,7 +478,30 @@ const fr: Copy = {
   rateLimited: "Requêtes limitées",
   rateLimitedNote: "Réponses 429",
   latency: "Temps de réponse (p95)",
-  latencyNote: "médiane sous {avg} ms",
+  latencyNote: "entre {low} et {high} ms · médiane ≈ {median} ms · {n} requêtes",
+  latencyOpen: "plus de {low} ms · {n} requêtes",
+  latencyFew: "seulement {n} requêtes : trop peu pour s’y fier",
+  perfTitle: "Performance par point d’accès (24 dernières heures)",
+  perfIntro: "Requêtes API réelles seulement (les vérifications du moniteur sont exclues). Les centiles sont des estimations tirées d’un histogramme, affichées avec l’intervalle où ils se trouvent à coup sûr; les moyennes et les temps les plus lents sont mesurés. Le temps de base de données additionne les requêtes SQL d’une requête et peut donc dépasser sa durée.",
+  perfEmpty: "Pas encore de données par point d’accès. Elles apparaissent une fois la migration de performance (064) appliquée et du trafic API enregistré.",
+  perfRoute: "Point d’accès",
+  perfRequests: "Requêtes",
+  perfP95: "p95 (estimation)",
+  perfP99: "p99",
+  perfAvg: "Moyenne",
+  perfMax: "La plus lente",
+  perfErrors: "5xx",
+  perfSlow: "Plus de 1 s / plus de {threshold} ms",
+  perfDb: "Base de données / requête",
+  perfDbLine: "{ms} ms · {q} requêtes SQL · {c} nouvelles connexions",
+  perfExt: "Fournisseurs / requête",
+  perfExtLine: "{ms} ms · {calls} appels · {timeouts} expirations",
+  perfTimeouts: "Expirations",
+  perfTrend: "Requêtes API lentes par heure",
+  perfTrendLine: "{hour} : {n} requêtes, {slow} de plus de 1 s, {over} de plus de {threshold} ms, p95 {p95}",
+  perfPages: "Requêtes de pages (24 h) : {n}, p95 {p95}",
+  perfApi: "Requêtes API (24 h) : {n}, p95 {p95}, moyenne {avg}",
+  notEnough: "données insuffisantes",
   openErrors: "Erreurs ouvertes",
   webhooks: "Échecs de webhook",
   failedJobs: "Tâches en échec",
@@ -684,7 +732,7 @@ function DiagnosisBadges({ t, diagnosis }: { t: Copy; diagnosis: Diagnosis }) {
 function DiagnosisPanel({ t, diagnosis }: { t: Copy; diagnosis: Diagnosis }) {
   const text = diagnosisText(t, diagnosis);
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-navy/10 bg-white px-4 py-3" data-testid="incident-diagnosis" data-rule={diagnosis.rule}>
+    <div className="flex flex-col gap-2 rounded-xl border border-navy/10 bg-white px-4 py-3" data-testid="incident-diagnosis" data-rule={diagnosis.rule}>
       <h3 className="text-sm font-semibold text-navy">{t.rootCause}</h3>
       <p className="break-words text-sm text-navy/80">{text.cause}</p>
       <h3 className="text-sm font-semibold text-navy">{t.actionsTitle}</h3>
@@ -1250,7 +1298,7 @@ export function SystemHealthConsole() {
                 <p className="text-sm text-navy/70">{t.areasIntro}</p>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {data.areas.map((area) => (
-                    <li key={area.key} data-area={area.key} data-state={area.state} className="flex flex-col gap-2 rounded-md border border-navy/10 bg-white px-4 py-3">
+                    <li key={area.key} data-area={area.key} data-state={area.state} className="flex flex-col gap-2 rounded-xl border border-navy/10 bg-white px-4 py-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-medium text-navy">{t.areaNames[area.key] ?? area.key}</p>
                         <Badge tone={AREA_TONE[area.state]}>{t.areaStates[area.state]}</Badge>
@@ -1295,8 +1343,8 @@ export function SystemHealthConsole() {
               />
               <Tile
                 label={t.latency}
-                value={data.api.trafficAvailable ? `${data.api.p95Ms} ms` : "—"}
-                note={data.api.trafficAvailable ? t.latencyNote.replace("{avg}", String(data.api.p50Ms)) : t.noTraffic}
+                value={data.api.trafficAvailable && data.api.latency.p95 ? `≈ ${data.api.latency.p95.estimateMs} ms` : "—"}
+                note={latencyTileNote(data.api.latency, t, data.api.trafficAvailable)}
               />
               <Tile label={t.authFailures} value={data.api.trafficAvailable ? data.api.authErrors : "—"} note={t.authFailuresNote} />
               <Tile label={t.rateLimited} value={data.api.trafficAvailable ? data.api.rateLimited : "—"} note={t.rateLimitedNote} />
@@ -1405,7 +1453,7 @@ export function SystemHealthConsole() {
                   );
                 })()}
 
-                <details className="rounded-md border border-navy/10 bg-white px-4 py-2" data-testid="resolved-history">
+                <details className="rounded-xl border border-navy/10 bg-white px-4 py-2" data-testid="resolved-history">
                   <summary className="cursor-pointer text-sm font-semibold text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60">
                     {t.resolvedHistory} ({data.incidentCounts.resolved})
                   </summary>
@@ -1490,9 +1538,119 @@ export function SystemHealthConsole() {
             {section("jobs-title", t.jobsTitle, data.failedOperations.length === 0
               ? <p className="text-sm text-navy/70">{t.jobsEmpty}</p>
               : <DataTable columns={jobColumns} rows={data.failedOperations} rowKey={(row) => row.id} caption={t.jobsTitle} />)}
+
+            {section("performance-title", t.perfTitle, (
+              <PerformanceSection performance={data.performance} t={t} when={when} />
+            ))}
           </>
         ) : null}
       </DataState>
+    </div>
+  );
+}
+
+function fill(template: string, values: Record<string, string | number>): string {
+  return Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(String(value)), template);
+}
+
+/** A percentile as text that never overstates it: "≈ 4,450 ms (4,000–4,600)", "> 30,000 ms". */
+function percentileText(estimate: PercentileEstimate | null, t: Copy): string {
+  if (!estimate) return t.notEnough;
+  if (estimate.upperMs === null) return `> ${estimate.lowerMs} ms`;
+  if (estimate.lowerMs === 0) return `≤ ${estimate.upperMs} ms`;
+  return `≈ ${estimate.estimateMs} ms (${estimate.lowerMs}–${estimate.upperMs})`;
+}
+
+function latencyTileNote(latency: LatencySummary, t: Copy, available: boolean): string {
+  if (!available || !latency.p95) return t.noTraffic;
+  if (!latency.reliable) return fill(t.latencyFew, { n: latency.samples });
+  const p95 = latency.p95;
+  if (p95.upperMs === null) return fill(t.latencyOpen, { low: p95.lowerMs, n: latency.samples });
+  return fill(t.latencyNote, {
+    low: p95.lowerMs,
+    high: p95.upperMs,
+    median: latency.p50?.estimateMs ?? 0,
+    n: latency.samples,
+  });
+}
+
+function PerformanceSection({
+  performance,
+  t,
+  when,
+}: {
+  performance: PerformanceDiagnostics;
+  t: Copy;
+  when: (iso: string) => string;
+}) {
+  const threshold = performance.thresholdMs;
+  const columns: Column<RouteDiagnostic>[] = [
+    { id: "route", header: t.perfRoute, primary: true, cell: (row) => <code className="break-all text-xs">{row.route}</code> },
+    { id: "requests", header: t.perfRequests, cell: (row) => row.requests },
+    { id: "p95", header: t.perfP95, cell: (row) => percentileText(row.latency.p95, t) },
+    { id: "p99", header: t.perfP99, cell: (row) => percentileText(row.latency.p99, t) },
+    { id: "avg", header: t.perfAvg, cell: (row) => (row.latency.avgMs === null ? "—" : `${row.latency.avgMs} ms`) },
+    { id: "max", header: t.perfMax, cell: (row) => (row.latency.maxMs === null ? "—" : `${row.latency.maxMs} ms`) },
+    { id: "errors", header: t.perfErrors, cell: (row) => `${(row.errorRate * 100).toFixed(1)}%` },
+    {
+      id: "slow",
+      header: fill(t.perfSlow, { threshold }),
+      cell: (row) => (
+        <Badge tone={row.overThreshold > 0 ? "bad" : row.slowRequests > 0 ? "warn" : "neutral"}>
+          {row.slowRequests} / {row.overThreshold}
+        </Badge>
+      ),
+    },
+    {
+      id: "db",
+      header: t.perfDb,
+      cell: (row) => fill(t.perfDbLine, { ms: row.db.avgMs, q: row.db.avgQueries, c: row.db.avgConnects }),
+    },
+    {
+      id: "ext",
+      header: t.perfExt,
+      cell: (row) => fill(t.perfExtLine, { ms: row.external.avgMs, calls: row.external.calls, timeouts: row.external.timeouts }),
+    },
+    { id: "timeouts", header: t.perfTimeouts, cell: (row) => row.timeouts },
+  ];
+  const busyHours = performance.trend.filter((point) => point.slowRequests > 0).slice(-12);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-navy/70">{t.perfIntro}</p>
+      <ul className="flex flex-col gap-1 text-sm text-navy">
+        <li>
+          {fill(t.perfApi, {
+            n: performance.api.samples,
+            p95: percentileText(performance.api.p95, t),
+            avg: performance.api.avgMs === null ? "—" : `${performance.api.avgMs} ms`,
+          })}
+        </li>
+        <li>{fill(t.perfPages, { n: performance.pages.samples, p95: percentileText(performance.pages.p95, t) })}</li>
+      </ul>
+      {performance.routesAvailable ? (
+        <DataTable columns={columns} rows={performance.routes} rowKey={(row) => row.route} caption={t.perfTitle} />
+      ) : (
+        <p className="text-sm text-navy/70">{t.perfEmpty}</p>
+      )}
+      {busyHours.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold text-navy">{t.perfTrend}</h3>
+          <ul className="flex flex-col gap-1 text-xs text-navy/80">
+            {busyHours.map((point) => (
+              <li key={point.hour}>
+                {fill(t.perfTrendLine, {
+                  hour: when(point.hour),
+                  n: point.requests,
+                  slow: point.slowRequests,
+                  over: point.overThreshold,
+                  threshold,
+                  p95: percentileText(point.p95, t),
+                })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

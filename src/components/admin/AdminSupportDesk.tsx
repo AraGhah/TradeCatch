@@ -1,12 +1,27 @@
 "use client";
 
 import { useState } from "react";
-
-import { useAttemptKey } from "@/lib/client/attempt-key";
-import { useSingleFlight } from "@/lib/client/use-single-flight";
-import { timedFetch } from "@/lib/client/timed-fetch";
-import { BusyLabel, InlineStatus } from "@/components/ui/Spinner";
 import { ActionButton } from "@/components/ui/ActionButton";
+import { BusyLabel } from "@/components/ui/Spinner";
+import { useAttemptKey } from "@/lib/client/attempt-key";
+import { adminFetch, useAdminAction, useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  DataTable,
+  Field,
+  Notice,
+  PageHeader,
+  Panel,
+  inputClass,
+  primaryButton,
+  secondaryButton,
+  statusTone,
+  statusWords,
+  useErrorText,
+  useLoadErrorText,
+  type Column,
+} from "./console/ui";
 
 type Ticket = {
   id: string;
@@ -28,231 +43,212 @@ type Detail = {
   relatedLogs: { id: string; service: string; errorCode: string }[];
 };
 
-export function AdminSupportDesk() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [reply, setReply] = useState("");
-  const [note, setNote] = useState("");
-  const [message, setMessage] = useState("");
-  const [acting, setActing] = useState<string | null>(null);
-  const [openingId, setOpeningId] = useState<string | null>(null);
-  const [sentReply, setSentReply] = useState(false);
-  const [savedNote, setSavedNote] = useState(false);
-  const loadFlight = useSingleFlight();
-  const openFlight = useSingleFlight();
-  const writeFlight = useSingleFlight();
+const STATUSES = [
+  "investigating",
+  "waiting_for_customer",
+  "in_progress",
+  "resolved",
+  "closed",
+] as const;
+
+/** One ticket: its thread, status changes, replies to the contractor and private notes. */
+function TicketPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const errorText = useErrorText();
+  const loadError = useLoadErrorText();
+  const url = `/api/admin/support/tickets/${encodeURIComponent(id)}`;
+  const { data: detail, error, loading, refresh } = useAdminData<Detail>(url);
+  const action = useAdminAction();
   const attempt = useAttemptKey();
-  const busy = writeFlight.pending || loadFlight.pending || openFlight.pending;
+  // Which button is running ("reply", "note", "status:closed"), so only that one shows it.
+  const [acting, setActing] = useState<string | null>(null);
+  const [done, setDone] = useState<"reply" | "note" | "status" | null>(null);
+  const [text, setText] = useState({ reply: "", note: "" });
 
-  async function loadHandler() {
-    setMessage("");
-    const response = await timedFetch("/api/admin/support/tickets");
-    const body = (await response.json()) as { tickets?: Ticket[] };
-    setTickets(body.tickets ?? []);
+  async function change(key: string, work: () => Promise<unknown>) {
+    setActing(key);
+    setDone(null);
+    const answer = await action.run(work);
+    setActing(null);
+    if (answer === undefined) return false;
+    refresh();
+    onChanged();
+    return true;
   }
 
-  async function openHandler(id: string) {
-    setMessage("");
-    setOpeningId(id);
-    try {
-      const response = await timedFetch(`/api/admin/support/tickets/${id}`);
-      setDetail((await response.json()) as Detail);
-    } finally {
-      setOpeningId(null);
-    }
+  async function setStatus(status: string) {
+    const saved = await change(`status:${status}`, () =>
+      adminFetch(url, { method: "PATCH", body: { status, assignedTo: "founder" } }),
+    );
+    if (saved) setDone("status");
   }
 
-  async function updateHandler(status: string) {
-    if (!detail) return;
-    setActing(`status:${status}`);
-    setMessage("");
-    try {
-      const response = await timedFetch(
-        `/api/admin/support/tickets/${detail.ticket.id}`,
-        {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ status, assignedTo: "founder" }),
-        },
-      );
-      setMessage(response.ok ? "Updated." : "Could not update.");
-      await openHandler(detail.ticket.id);
-      await loadHandler();
-    } catch {
-      setMessage("Could not update. Check the connection and try again.");
-    } finally {
-      setActing(null);
-    }
+  async function send(kind: "reply" | "note") {
+    const internal = kind === "note";
+    const body = text[kind];
+    const sent = await change(kind, () =>
+      adminFetch(`${url}/messages`, {
+        method: "POST",
+        body: { body, internal, idempotencyKey: attempt.for(`${id}:${internal}:${body}`) },
+      }),
+    );
+    if (!sent) return;
+    attempt.done();
+    setText((current) => ({ ...current, [kind]: "" }));
+    setDone(kind);
   }
 
-  async function sendHandler(internal: boolean) {
-    if (!detail) return;
-    const body = internal ? note : reply;
-    setActing(internal ? "note" : "reply");
-    setSentReply(false);
-    setSavedNote(false);
-    setMessage("");
-    try {
-      const response = await timedFetch(
-        `/api/admin/support/tickets/${detail.ticket.id}/messages`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            body,
-            internal,
-            idempotencyKey: attempt.for(`${detail.ticket.id}:${internal}:${body}`),
-          }),
-        },
-      );
-      if (response.ok) {
-        attempt.done();
-        setMessage(internal ? "Note saved." : "Sent.");
-        if (internal) setSavedNote(true);
-        else setSentReply(true);
-        setReply("");
-        setNote("");
-        await openHandler(detail.ticket.id);
-      } else {
-        setMessage("Could not send.");
-      }
-    } catch {
-      setMessage("Could not send. Check the connection and try again.");
-    } finally {
-      setActing(null);
-    }
-  }
+  const boxes = [
+    { kind: "reply", label: "Reply to the contractor", button: "Send reply", busy: "Sending…", ok: "Sent", style: primaryButton },
+    { kind: "note", label: "Internal note", button: "Save internal note", busy: "Saving…", ok: "Saved", style: secondaryButton },
+  ] as const;
 
   return (
-    <div className="flex flex-col gap-4">
-      <ActionButton
-        type="button"
-        pending={loadFlight.pending}
-        busyLabel="Refreshing…"
-        className="w-fit rounded-md bg-navy px-3 py-2 text-sm text-white"
-        onClick={() => void loadFlight.run(loadHandler)}
-      >
-        Refresh tickets
-      </ActionButton>
-      {loadFlight.pending ? <InlineStatus>Loading tickets…</InlineStatus> : null}
-      <ul className="flex flex-col gap-2">
-        {tickets.map((ticket) => {
-          const opening = openingId === ticket.id;
-          return (
-            <li key={ticket.id}>
-              <button
-                type="button"
-                disabled={busy}
-                aria-busy={opening || undefined}
-                className="w-full rounded-md border border-navy/10 bg-white px-3 py-2 text-left text-sm text-navy disabled:opacity-60"
-                onClick={() => void openFlight.run(() => openHandler(ticket.id))}
-              >
-                <BusyLabel pending={opening} busyLabel="Opening…">
-                  {ticket.subject} · {ticket.organizationId} · {ticket.priority}{" "}
-                  · {ticket.status}
-                </BusyLabel>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <DataState
+      loading={loading}
+      error={error}
+      hasData={Boolean(detail)}
+      onRetry={refresh}
+      errorText={loadError(error, "This ticket could not be loaded.")}
+      loadingLabel="Opening ticket…"
+    >
       {detail ? (
-        <section className="flex flex-col gap-3 rounded-md border border-navy/10 bg-white p-4">
-          <h2 className="text-lg font-semibold text-navy">
-            {detail.ticket.subject}
-          </h2>
-          <p className="text-sm text-navy">{detail.ticket.description}</p>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                "investigating",
-                "waiting_for_customer",
-                "in_progress",
-                "resolved",
-                "closed",
-              ] as const
-            ).map((status) => {
-              const thisBusy = acting === `status:${status}`;
+        <div className="flex flex-col gap-4 font-normal">
+          <p className="whitespace-pre-wrap break-words text-navy">{detail.ticket.description}</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Ticket status">
+            {STATUSES.map((status) => {
+              const running = acting === `status:${status}`;
               return (
                 <button
                   key={status}
                   type="button"
-                  disabled={busy}
-                  aria-busy={thisBusy || undefined}
-                  className="rounded-md border border-navy/15 px-2 py-1 text-xs disabled:opacity-60"
-                  onClick={() => void writeFlight.run(() => updateHandler(status))}
+                  disabled={action.pending}
+                  aria-busy={running || undefined}
+                  aria-pressed={detail.ticket.status === status}
+                  className={detail.ticket.status === status ? primaryButton : secondaryButton}
+                  onClick={() => void setStatus(status)}
                 >
-                  <BusyLabel pending={thisBusy} busyLabel="Updating…">
-                    {status}
+                  <BusyLabel pending={running} busyLabel="Updating…">
+                    {statusWords(status)}
                   </BusyLabel>
                 </button>
               );
             })}
           </div>
-          <ul className="flex flex-col gap-2 text-sm">
-            {detail.messages.map((item) => (
-              <li key={item.id} className="text-navy">
-                {item.internal ? "Internal" : item.authorRole}: {item.body}
-              </li>
+          {detail.messages.length ? (
+            <ul className="flex flex-col gap-2">
+              {detail.messages.map((item) => (
+                <li
+                  key={item.id}
+                  className={`rounded-lg border px-4 py-3 ${item.internal ? "border-amber-300 bg-amber-50" : "border-navy/10 bg-white"}`}
+                >
+                  <p className="text-xs font-semibold text-navy/70">{item.internal ? "Internal" : item.authorRole}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-navy">{item.body}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-navy/70">No replies yet.</p>
+          )}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {boxes.map(({ kind, label, button, busy, ok, style }) => (
+              <div key={kind} className="flex flex-col items-stretch gap-2">
+                <Field label={label} htmlFor={`ticket-${kind}`}>
+                  <textarea
+                    id={`ticket-${kind}`}
+                    className={`${inputClass} min-h-24`}
+                    value={text[kind]}
+                    disabled={action.pending}
+                    onChange={(event) => {
+                      setText({ ...text, [kind]: event.target.value });
+                      setDone(null);
+                    }}
+                  />
+                </Field>
+                <ActionButton
+                  pending={acting === kind}
+                  busyLabel={busy}
+                  success={done === kind}
+                  successLabel={ok}
+                  disabled={action.pending || !text[kind].trim()}
+                  className={`${style} w-fit`}
+                  onClick={() => void send(kind)}
+                >
+                  {button}
+                </ActionButton>
+              </div>
             ))}
-          </ul>
-          <textarea
-            className="min-h-20 rounded-md border border-navy/15 px-3 py-2 text-sm"
-            value={reply}
-            disabled={busy}
-            onChange={(event) => {
-              setReply(event.target.value);
-              setSentReply(false);
-            }}
-            placeholder="Reply to the contractor"
-          />
-          <ActionButton
-            type="button"
-            pending={acting === "reply"}
-            busyLabel="Sending…"
-            success={sentReply}
-            successLabel="Sent"
-            disabled={busy && acting !== "reply"}
-            className="w-fit rounded-md bg-navy px-3 py-2 text-sm text-white"
-            onClick={() => void writeFlight.run(() => sendHandler(false))}
-          >
-            Send reply
-          </ActionButton>
-          <textarea
-            className="min-h-20 rounded-md border border-navy/15 px-3 py-2 text-sm"
-            value={note}
-            disabled={busy}
-            onChange={(event) => {
-              setNote(event.target.value);
-              setSavedNote(false);
-            }}
-            placeholder="Internal note"
-          />
-          <ActionButton
-            type="button"
-            pending={acting === "note"}
-            busyLabel="Saving…"
-            success={savedNote}
-            successLabel="Saved"
-            disabled={busy && acting !== "note"}
-            className="w-fit rounded-md border border-navy/15 px-3 py-2 text-sm"
-            onClick={() => void writeFlight.run(() => sendHandler(true))}
-          >
-            Save internal note
-          </ActionButton>
-          <p className="text-xs text-navy/60">
+          </div>
+          {action.error ? (
+            <Notice tone="bad">{errorText(action.error)}</Notice>
+          ) : done ? (
+            <Notice tone="good">{{ reply: "Sent.", note: "Note saved.", status: "Updated." }[done]}</Notice>
+          ) : null}
+          <p className="break-words text-xs text-navy/70">
             Related logs:{" "}
-            {detail.relatedLogs
-              .map((row) => `${row.service}:${row.errorCode}`)
-              .join(", ") || "none"}
+            {detail.relatedLogs.map((row) => `${row.service}:${row.errorCode}`).join(", ") || "none"}
           </p>
-        </section>
+        </div>
       ) : null}
-      {message ? (
-        <p className="text-sm text-navy" role="status">
-          {message}
-        </p>
-      ) : null}
-    </div>
+    </DataState>
+  );
+}
+
+export function AdminSupportDesk() {
+  const loadError = useLoadErrorText();
+  const { data, error, loading, refresh, updatedAt } = useAdminData<{ tickets?: Ticket[] }>("/api/admin/support/tickets");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const tickets = data?.tickets ?? [];
+
+  const columns: Column<Ticket>[] = [
+    { id: "subject", header: "Subject", primary: true, cell: (row) => <span className="break-words font-semibold">{row.subject}</span> },
+    { id: "business", header: "Business", cell: (row) => <span className="break-all">{row.organizationId}</span> },
+    { id: "priority", header: "Priority", cell: (row) => <Badge tone={statusTone(row.priority)}>{row.priority}</Badge> },
+    { id: "status", header: "Status", cell: (row) => <Badge tone={statusTone(row.status)}>{statusWords(row.status)}</Badge> },
+    {
+      id: "open",
+      header: "Details",
+      cell: (row) => (
+        <button
+          type="button"
+          className={secondaryButton}
+          aria-expanded={openId === row.id}
+          onClick={() => setOpenId((current) => (current === row.id ? null : row.id))}
+        >
+          {openId === row.id ? "Hide" : "Open"}
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Customer support"
+        intro="Review contractor tickets, reply, and keep investigation notes private. Related logs show error codes only."
+        onRefresh={refresh}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      <Panel title="Tickets">
+        <DataState
+          loading={loading}
+          error={error}
+          hasData={Boolean(data)}
+          empty={tickets.length === 0}
+          emptyText="No support tickets."
+          onRetry={refresh}
+          errorText={loadError(error, "Support tickets could not be loaded.")}
+          loadingLabel="Loading tickets…"
+        >
+          <DataTable
+            columns={columns}
+            rows={tickets}
+            rowKey={(row) => row.id}
+            caption="Support tickets"
+            expanded={(row) => (openId === row.id ? <TicketPanel id={row.id} onChanged={refresh} /> : null)}
+          />
+        </DataState>
+      </Panel>
+    </>
   );
 }

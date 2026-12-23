@@ -6,6 +6,7 @@ import {
   severityToPriority,
   type AlertDelivery,
   type BucketDelta,
+  type RouteDelta,
   type FailedOperation,
   type FallbackSettings,
   type Incident,
@@ -50,6 +51,55 @@ export type AlertSummary = {
   lastFailureAt?: string;
   lastError?: string;
 };
+
+export type LatencyTrendPoint = {
+  hour: string;
+  total: number;
+  lat: number[];
+  fine?: number[];
+  durSumMs?: number;
+  durMaxMs?: number;
+};
+
+const addInto = (into: number[] | undefined, from: number[] | undefined, length: number) => {
+  const out = into ? [...into] : new Array(length).fill(0);
+  for (let index = 0; index < length; index += 1) out[index] = (out[index] ?? 0) + (from?.[index] ?? 0);
+  return out;
+};
+
+/**
+ * Adds one bucket into another the way the database does: counters add, the
+ * maximum is kept. A side without a fine histogram contributes zeros to it, so
+ * the merged fine counts no longer match the coarse ones and the minute is read
+ * coarsely (see latency.ts hasFineHistogram), exactly as the stored row would be.
+ */
+export function mergeBucketInto(existing: BucketDelta, row: BucketDelta): void {
+  existing.total += row.total;
+  existing.s2xx += row.s2xx;
+  existing.s3xx += row.s3xx;
+  existing.s401 += row.s401;
+  existing.s403 += row.s403;
+  existing.s429 += row.s429;
+  existing.s4xxOther += row.s4xxOther;
+  existing.s5xx += row.s5xx;
+  existing.lat = existing.lat.map((n, i) => n + (row.lat[i] ?? 0));
+  if (existing.fine || row.fine) {
+    const length = existing.fine?.length ?? row.fine?.length ?? 0;
+    existing.fine = addInto(existing.fine, row.fine, length);
+    existing.durSumMs = (existing.durSumMs ?? 0) + (row.durSumMs ?? 0);
+    existing.durMaxMs = Math.max(existing.durMaxMs ?? 0, row.durMaxMs ?? 0);
+  }
+}
+
+export function mergeRouteInto(existing: RouteDelta, row: RouteDelta): void {
+  for (const key of [
+    "total", "s2xx", "s3xx", "s4xx", "s5xx", "timeouts", "durSumMs", "dbMs", "dbQueries",
+    "dbConnects", "extMs", "extCalls", "extTimeouts",
+  ] as const)
+    existing[key] += row[key];
+  existing.fine = addInto(existing.fine, row.fine, existing.fine.length);
+  existing.durMaxMs = Math.max(existing.durMaxMs, row.durMaxMs);
+}
 
 export type PruneResult = {
   errors: number;
@@ -151,6 +201,12 @@ export type ReliabilityStore = {
   listProbes(sinceIso: string): Promise<ProbeRecord[]>;
   addBuckets(rows: BucketDelta[]): Promise<void>;
   listBuckets(sinceIso: string): Promise<BucketDelta[]>;
+  /** Adds per-route counts. A no-op until the performance schema (064) exists. */
+  addRouteBuckets(rows: RouteDelta[]): Promise<void>;
+  /** Per-route totals since `sinceIso`, busiest first (`at` is `sinceIso`). Empty without the 064 schema. */
+  summarizeRoutes(sinceIso: string, limit: number): Promise<RouteDelta[]>;
+  /** Hourly latency histograms of one scope since `sinceIso`, oldest first. */
+  latencyTrend(sinceIso: string, scope: BucketDelta["scope"]): Promise<LatencyTrendPoint[]>;
   getMeta(key: string): Promise<{ value: string; updatedAt: string } | null>;
   setMeta(key: string, value: string, at: string): Promise<void>;
   prune(
@@ -268,6 +324,7 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
   const alerts = new Map<string, AlertDelivery>();
   const probes: ProbeRecord[] = [];
   const buckets = new Map<string, BucketDelta>();
+  const routeBuckets = new Map<string, RouteDelta>();
   const meta = new Map<string, { value: string; updatedAt: string }>();
 
   const priorityOf = (row: Incident): Priority =>
@@ -553,16 +610,46 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
           buckets.set(key, structuredClone(row));
           continue;
         }
-        existing.total += row.total;
-        existing.s2xx += row.s2xx;
-        existing.s3xx += row.s3xx;
-        existing.s401 += row.s401;
-        existing.s403 += row.s403;
-        existing.s429 += row.s429;
-        existing.s4xxOther += row.s4xxOther;
-        existing.s5xx += row.s5xx;
-        existing.lat = existing.lat.map((n, i) => n + (row.lat[i] ?? 0));
+        mergeBucketInto(existing, row);
       }
+    },
+    async addRouteBuckets(rows) {
+      for (const row of rows) {
+        const key = `${row.at}|${row.route}`;
+        const existing = routeBuckets.get(key);
+        if (existing) mergeRouteInto(existing, row);
+        else routeBuckets.set(key, structuredClone(row));
+      }
+    },
+    async summarizeRoutes(sinceIso, limit) {
+      const totals = new Map<string, RouteDelta>();
+      for (const row of routeBuckets.values()) {
+        if (row.at < sinceIso) continue;
+        const existing = totals.get(row.route);
+        if (existing) mergeRouteInto(existing, row);
+        else totals.set(row.route, { ...structuredClone(row), at: sinceIso });
+      }
+      return [...totals.values()]
+        .sort((a, b) => b.total - a.total || a.route.localeCompare(b.route))
+        .slice(0, Math.max(1, Math.min(200, Math.floor(limit))));
+    },
+    async latencyTrend(sinceIso, scope) {
+      const hours = new Map<string, BucketDelta>();
+      for (const row of buckets.values()) {
+        if (row.scope !== scope || row.at < sinceIso) continue;
+        const hour = `${row.at.slice(0, 13)}:00:00.000Z`;
+        const existing = hours.get(hour);
+        if (existing) mergeBucketInto(existing, row);
+        else hours.set(hour, { ...structuredClone(row), at: hour });
+      }
+      return [...hours.values()]
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .map((row) => ({
+          hour: row.at,
+          total: row.total,
+          lat: row.lat,
+          ...(row.fine ? { fine: row.fine, durSumMs: row.durSumMs, durMaxMs: row.durMaxMs } : {}),
+        }));
     },
     async listBuckets(sinceIso) {
       return [...buckets.values()]
@@ -605,6 +692,11 @@ export function createMemoryReliabilityStore(): ReliabilityStore {
       for (const [key, row] of buckets)
         if (row.at < before(retention.bucketHours * hour)) {
           buckets.delete(key);
+          removed.buckets += 1;
+        }
+      for (const [key, row] of routeBuckets)
+        if (row.at < before(retention.bucketHours * hour)) {
+          routeBuckets.delete(key);
           removed.buckets += 1;
         }
       for (const [id, row] of alerts)

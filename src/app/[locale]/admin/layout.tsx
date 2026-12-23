@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { AdminMfaGate } from "@/components/admin/AdminMfaGate";
-import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminTokenGate } from "@/components/admin/AdminTokenGate";
-import { SessionKeeper } from "@/components/app/SessionKeeper";
 import { FullMessagesProvider } from "@/components/FullMessagesProvider";
 import { readMatchingAdminJwt } from "@/lib/admin-auth";
-import { isPlatformAdminUser } from "@/product/saas/platform-admin";
+import { adminRoleOf } from "@/product/saas/platform-admin";
 import { requireTenantContext } from "@/product/saas/tenant";
 import { getSecurityService } from "@/product/security/runtime";
 
@@ -26,7 +25,8 @@ export default async function AdminLayout({
   if (!auth.ok) {
     redirect(locale === "fr" ? "/fr/connexion" : "/login");
   }
-  if (!isPlatformAdminUser(auth.ctx.user)) {
+  const role = adminRoleOf(auth.ctx.user);
+  if (!role) {
     redirect(locale === "fr" ? "/fr/app" : "/app");
   }
   const mfaState = await getSecurityService().mfaState(
@@ -47,31 +47,23 @@ export default async function AdminLayout({
 
   return (
     <FullMessagesProvider>
-      <SessionKeeper
-        accessExpiresAt={auth.ctx.accessExpiresAt}
+      <AdminShell
+        userName={auth.ctx.user.name}
+        role={role}
         locale={locale === "fr" ? "fr" : "en"}
-      />
-      <div className="min-h-[70vh] border-b border-[rgb(var(--ink-rgb)/0.1)] bg-paper">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:grid-cols-[15.5rem_minmax(0,1fr)] md:px-6 md:py-10">
-          <aside className="md:sticky md:top-6 md:self-start">
-            <AdminNav />
-          </aside>
-          <div className="min-w-0">
-            {verified ? (
-              tokenReady ? (
-                children
-              ) : (
-                <AdminTokenGate />
-              )
-            ) : (
-              <AdminMfaGate
-                organizationId={auth.ctx.organization.id}
-                state={mfaState}
-              />
-            )}
-          </div>
-        </div>
-      </div>
+        accessExpiresAt={auth.ctx.accessExpiresAt}
+      >
+        {!verified ? (
+          <AdminMfaGate
+            organizationId={auth.ctx.organization.id}
+            state={mfaState}
+          />
+        ) : tokenReady ? (
+          children
+        ) : (
+          <AdminTokenGate />
+        )}
+      </AdminShell>
     </FullMessagesProvider>
   );
 }

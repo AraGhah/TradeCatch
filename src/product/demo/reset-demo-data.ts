@@ -1,3 +1,8 @@
+import {
+  DATABASE_ENVIRONMENT_KEY,
+  readDatabaseEnvironment,
+} from "@/lib/database-environment";
+import { resolveTradeCatchEnv } from "@/lib/environment";
 import { getPgPool } from "@/lib/postgres-pool";
 import { demoClientAccount } from "@/product/missed-call/fixtures";
 import { ensureMissedCallReady } from "@/product/missed-call/runtime";
@@ -126,6 +131,37 @@ export type DemoResetResult = {
   mode: "postgres" | "memory";
 };
 
+/** The reset was refused because the data may not be disposable. Nothing was changed. */
+export class DemoResetRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DemoResetRefusedError";
+  }
+}
+
+/**
+ * Last check before the TRUNCATE, next to it so no caller can skip it. The
+ * database's own label outranks every setting. An unlabelled database is
+ * wiped only when an operator has declared the environment disposable.
+ */
+export function assertResettable(
+  label: string | null,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  if (label === "production" || resolveTradeCatchEnv(env) === "production")
+    throw new DemoResetRefusedError(
+      "Demo reset refused: this is a production database or environment.",
+    );
+  if (
+    label === null &&
+    resolveTradeCatchEnv(env) !== "staging" &&
+    env.TRADECATCH_ALLOW_DEMO_RESET !== "1"
+  )
+    throw new DemoResetRefusedError(
+      "Demo reset refused: this database is not labelled. Label it with scripts/mark-database-environment.js, or set TRADECATCH_ENV=staging.",
+    );
+}
+
 /**
  * Wipe fictional staging data and re-seed the demo missed-call client.
  * Must only be invoked from staging-gated ops endpoints.
@@ -135,6 +171,8 @@ export async function resetDemoData(
 ): Promise<DemoResetResult> {
   if (databaseUrl && process.env.MISSED_CALL_DURABLE_STORE === "1") {
     const pool = getPgPool(databaseUrl);
+    const label = await readDatabaseEnvironment(pool);
+    assertResettable(label);
     const existing = await pool.query<{ tablename: string }>(
       `SELECT tablename
        FROM pg_tables
@@ -149,6 +187,13 @@ export async function resetDemoData(
         `TRUNCATE TABLE ${tables.map((t) => `"${t}"`).join(", ")} RESTART IDENTITY CASCADE`,
       );
     }
+    // The label lives in mc_ops_meta, which was just emptied.
+    if (label)
+      await pool.query(
+        `INSERT INTO mc_ops_meta (key, value, updated_at) VALUES ($1, $2, now())
+         ON CONFLICT (key) DO NOTHING`,
+        [DATABASE_ENVIRONMENT_KEY, label],
+      );
 
     const { store } = await ensureMissedCallReady();
     // Runtime may still hold a stale in-process client from before truncate —

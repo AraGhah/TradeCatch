@@ -50,7 +50,14 @@ export async function authorizeBusinessMemberOrAdmin(
   organizationId: string,
   options: { feature?: FeatureId } = {},
 ): Promise<BusinessAccess> {
-  const admin = await authorizeAdminRequest(request);
+  // One session lookup for both questions ("an administrator?", then "a
+  // member?"). It used to run twice for every member request: session, user,
+  // organization and membership read again, each read a database round trip.
+  let tenantLookup: ReturnType<typeof requireTenantContext> | undefined;
+  const resolveTenant = () => (tenantLookup ??= requireTenantContext());
+  const admin = await authorizeAdminRequest(request, undefined, {
+    resolveTenant,
+  });
   if (admin.ok) {
     const org = await getSaasStore().getOrganization(organizationId);
     if (!org) {
@@ -72,7 +79,7 @@ export async function authorizeBusinessMemberOrAdmin(
     };
   }
 
-  const tenant = await requireTenantContext();
+  const tenant = await resolveTenant();
   if (!tenant.ok) {
     return {
       ok: false,

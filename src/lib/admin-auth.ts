@@ -21,11 +21,16 @@ export {
   parseAdminEmails,
 } from "@/product/saas/platform-admin";
 
-export async function requirePlatformAdmin(): Promise<
+/** Resolves the signed-in tenant; callers that need it twice pass a memoized one. */
+export type TenantResolver = () => ReturnType<typeof requireTenantContext>;
+
+export async function requirePlatformAdmin(
+  resolveTenant: TenantResolver = requireTenantContext,
+): Promise<
   | { ok: true; via: "session"; ctx: TenantContext }
   | { ok: false; status: 401 | 403; error: string }
 > {
-  const auth = await requireTenantContext();
+  const auth = await resolveTenant();
   if (!auth.ok) {
     return { ok: false, status: auth.status, error: auth.error };
   }
@@ -143,10 +148,15 @@ export type AdminAccess =
  * `permission` is what the route needs. When a route does not say, reading
  * needs `admin.read` and any change needs `admin.manage` (super administrators
  * only), so an older route never silently becomes available to a lesser role.
+ *
+ * `options.resolveTenant` lets a caller that will look up the session again
+ * anyway (authorizeBusinessMemberOrAdmin) share one lookup; every check below
+ * still runs on its result.
  */
 export async function authorizeAdminRequest(
   request: Request,
   permission?: AdminPermission,
+  options: { resolveTenant?: TenantResolver } = {},
 ): Promise<AdminAccess> {
   const needed: AdminPermission =
     permission ??
@@ -168,7 +178,7 @@ export async function authorizeAdminRequest(
     return { ok: true, via: "ops", role: actor.role, actor };
   }
 
-  const session = await requirePlatformAdmin();
+  const session = await requirePlatformAdmin(options.resolveTenant);
   if (!session.ok) return session;
   // requireTenantContext already folds the second factor into isPlatformAdmin;
   // this re-check keeps the guarantee local to the admin entry point.

@@ -3,8 +3,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { isDemoModeVisible, isOpsSandboxEnabled, isRealProductionRuntime, shouldUseDryRunSms } from "../../src/lib/environment";
+import { getProductionSafetyIssues } from "../../src/lib/production-safety";
 import {
   assertNoCachePopulation,
+  PRODUCTION_IDENTITY,
   releaseArgs,
 } from "../../scripts/release-worker-artifact.mjs";
 
@@ -20,6 +23,7 @@ test("release targets the configured custom worker and preserves dashboard varia
       "git:abc,ci:123",
       "--env",
       "",
+      ...Object.entries(PRODUCTION_IDENTITY).flatMap(([name, value]) => ["--var", `${name}:${value}`]),
     ],
   );
   assert.deepEqual(
@@ -36,6 +40,16 @@ test("release targets the configured custom worker and preserves dashboard varia
       "staging",
     ],
   );
+});
+
+test("a production release pins a safe production identity and carries no secret", () => {
+  const env = { ...PRODUCTION_IDENTITY, NODE_ENV: "production" };
+  assert.equal(isRealProductionRuntime(env), true);
+  assert.equal(isDemoModeVisible(env), false);
+  assert.equal(isOpsSandboxEnabled(env), false);
+  assert.equal(shouldUseDryRunSms(env), false);
+  assert.deepEqual(getProductionSafetyIssues(env), []);
+  assert.doesNotMatch(Object.keys(env).join(), /SECRET|TOKEN|KEY|PASSWORD|DATABASE/);
 });
 
 test("release blocks a cache configuration needing OpenNext population", async () => {

@@ -24,7 +24,7 @@ const provisionBody = {
   organizationName: "Founder Gated Plumbing",
   ownerName: "Pilot Owner",
   locale: "en" as const,
-  plan: "starter" as const,
+  plan: "essential" as const,
 };
 
 function postRequest(
@@ -116,7 +116,7 @@ describe("founder-gated organization provisioning", () => {
     assert.equal(duplicateBody.owner.id, firstBody.owner.id);
     assert.equal(duplicateBody.organization.id, firstBody.organization.id);
     assert.equal(duplicateBody.organization.name, firstBody.organization.name);
-    assert.equal(duplicateBody.organization.plan, "starter");
+    assert.equal(duplicateBody.organization.plan, "essential");
 
     const memberships = await getSaasStore().listMembershipsForUser(
       firstBody.owner.id,

@@ -200,7 +200,48 @@ export type BucketDelta = {
   s429: number;
   s4xxOther: number;
   s5xx: number;
+  /** Coarse latency histogram: one counter per LATENCY_EDGES_MS bin, plus the open bin. */
   lat: number[];
+  /**
+   * Fine latency histogram: one counter per FINE_EDGES_MS bin, plus the open
+   * bin. Absent on rows written before it existed; a row whose fine counts do
+   * not add up to its coarse counts (a minute shared by an old and a new
+   * writer) is read with the coarse histogram only. See latency.ts.
+   */
+  fine?: number[];
+  /** Sum of the measured durations of the requests in `fine`, in ms. */
+  durSumMs?: number;
+  /** Longest measured duration among the requests in `fine`, in ms. */
+  durMaxMs?: number;
+};
+
+/**
+ * Counts for one (minute, normalized API route). The route is a template such
+ * as `/api/businesses/:id/calls`: identifiers are replaced before the Worker
+ * keeps anything (see normalizeRoute), so no customer value is ever stored.
+ */
+export type RouteDelta = {
+  at: string;
+  route: string;
+  total: number;
+  s2xx: number;
+  s3xx: number;
+  s4xx: number;
+  s5xx: number;
+  /** Requests answered 408/504, or that saw a database or provider timeout. */
+  timeouts: number;
+  fine: number[];
+  durSumMs: number;
+  durMaxMs: number;
+  /** Database time summed over the requests' queries (concurrent queries add up). */
+  dbMs: number;
+  dbQueries: number;
+  /** New database connections opened (each costs several network round trips). */
+  dbConnects: number;
+  /** Outbound provider time (time to response headers), summed. */
+  extMs: number;
+  extCalls: number;
+  extTimeouts: number;
 };
 
 export type FailedOperation = {

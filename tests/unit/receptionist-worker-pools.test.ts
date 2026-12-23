@@ -49,7 +49,12 @@ test("cached receptionist stores use fresh sockets across Worker invocations and
       used[5],
       "call events must not reuse another invocation's socket",
     );
-    assert.equal(new Set(ended).size, 4);
+    // Stores on the same database share one invocation's connections (each new
+    // connection costs several round trips), and only that invocation's.
+    assert.equal(used[0], used[2], "profiles and call events share the invocation's connections");
+    assert.equal(used[3], used[5]);
+    assert.equal(new Set(used).size, 2, "one pool per invocation");
+    assert.equal(new Set(ended).size, 2, "each invocation closes its own pool");
   } finally {
     mock.restoreAll();
     if (marker) Object.defineProperty(globalThis, "WebSocketPair", marker);

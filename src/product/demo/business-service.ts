@@ -16,7 +16,21 @@ import {
   type DemoBusinessProfile,
   type DemoSeedSummary,
 } from "./types";
-import { PLAN_IDS } from "@/product/saas/entitlements";
+import { PUBLIC_PLAN_IDS } from "@/product/saas/entitlements";
+import { RECEPTIONIST_MODES } from "@/product/saas/plan-catalog";
+
+
+/** The business feature toggles a create or update may set. Shared with the business PATCH route. */
+export const businessFeaturesPatchSchema = z
+  .object({
+    aiReceptionist: z.boolean().optional(),
+    appointmentBooking: z.boolean().optional(),
+    callTransfer: z.boolean().optional(),
+    missedCallRecovery: z.boolean().optional(),
+    quoteFollowups: z.boolean().optional(),
+    receptionistMode: z.enum(RECEPTIONIST_MODES).optional(),
+  })
+  .strict();
 
 export const createDemoBusinessSchema = z
   .object({
@@ -35,23 +49,16 @@ export const createDemoBusinessSchema = z
     language: z.enum(["en", "fr"]),
     timezone: z.string().trim().min(3).max(64).optional(),
     accountType: z.literal("demo").optional().default("demo"),
+    /** Only the plans sold today; legacy plans are never given to new accounts. */
     subscriptionPlan: z
-      .enum(PLAN_IDS)
+      .enum(PUBLIC_PLAN_IDS)
       .optional()
       .default("professional"),
     accountStatus: z
       .enum(["active", "suspended"])
       .optional()
       .default("active"),
-    features: z
-      .object({
-        aiReceptionist: z.boolean().optional(),
-        appointmentBooking: z.boolean().optional(),
-        callTransfer: z.boolean().optional(),
-        missedCallRecovery: z.boolean().optional(),
-        quoteFollowups: z.boolean().optional(),
-      })
-      .optional(),
+    features: businessFeaturesPatchSchema.optional(),
     idempotencyKey: z.string().trim().min(8).max(120).optional(),
   })
   .strict();

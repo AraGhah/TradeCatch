@@ -8,7 +8,13 @@ import {
   type Priority,
 } from "./types";
 import { createId } from "@/lib/id";
-import { isWebsiteFingerprint, WEBSITE_FINGERPRINT, websiteRecovered } from "./rules";
+import {
+  isWebsiteFingerprint,
+  LATENCY_FINGERPRINTS,
+  latencyRecovery,
+  WEBSITE_FINGERPRINT,
+  websiteRecovered,
+} from "./rules";
 import { legacyTwin } from "./diagnosis";
 
 /** How far back the website's recovery evidence is read (well past any rule). */
@@ -313,8 +319,31 @@ export function createIncidentEngine(deps: IncidentEngineDeps) {
       const resolved: Incident[] = [];
       if (options.legacy) resolved.push(...(await supersedeLegacy(at)));
       let probes: Awaited<ReturnType<ReliabilityStore["listProbes"]>> | undefined;
+      let buckets: Awaited<ReturnType<ReliabilityStore["listBuckets"]>> | undefined;
       for (const candidate of await store.listRecoverableIncidents(at)) {
         let detail = "Condition cleared.";
+        if (candidate.fingerprint && LATENCY_FINGERPRINTS.includes(candidate.fingerprint)) {
+          // Quiet time alone is not proof: a burst of slow requests that simply
+          // stopped (the user went away) leaves too little traffic to judge.
+          // Resolve on measured improvement, or, after unverifiedResolveMs with
+          // nothing to measure, as unconfirmed.
+          buckets ??= await store.listBuckets(
+            new Date(now.getTime() - RECOVERY_LOOKBACK_MS).toISOString(),
+          );
+          const evidence = latencyRecovery(candidate.fingerprint, buckets, now, thresholds);
+          if (evidence === "slow") continue;
+          if (evidence === "insufficient") {
+            const limits =
+              candidate.fingerprint === "pages:latency"
+                ? thresholds.pages.latency
+                : thresholds.api.latency;
+            const lastSeen = Date.parse(candidate.lastSeenAt ?? candidate.createdAt);
+            if (Number.isFinite(lastSeen) && now.getTime() - lastSeen < limits.unverifiedResolveMs) continue;
+            detail = `Resolved without confirmation: too few requests to measure latency for ${Math.round(limits.unverifiedResolveMs / 60_000)} minutes.`;
+          } else if (evidence === "clear") {
+            detail = "Condition cleared: enough requests were measured and the 95th percentile is back under the threshold.";
+          }
+        }
         if (isWebsiteFingerprint(candidate.fingerprint)) {
           probes ??= await store.listProbes(
             new Date(now.getTime() - RECOVERY_LOOKBACK_MS).toISOString(),

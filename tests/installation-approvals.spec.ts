@@ -94,7 +94,7 @@ for (const locale of ["en", "fr"] as const) {
           organizationName: "Synthetic Installation Admin",
           ownerName: "Test Administrator",
           locale,
-          plan: "growth",
+          plan: "professional",
         },
       },
     );

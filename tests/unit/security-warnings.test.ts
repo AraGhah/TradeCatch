@@ -25,6 +25,8 @@ describe("getSecurityWarnings", () => {
       assert.deepEqual(keys({ ...withoutTrust, ...trust }), [], JSON.stringify(trust));
     }
     assert.deepEqual(keys({ ...withoutTrust, CF_TRUSTED: "0" }), ["CF_TRUSTED"]);
+    // getClientIp trusts the edge's header inside a Worker without the flag.
+    assert.deepEqual(getSecurityWarnings(withoutTrust, true), []);
   });
 
   it("flags limits that are only per instance, and accepts either shared store", () => {

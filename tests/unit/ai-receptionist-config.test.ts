@@ -64,6 +64,7 @@ function org(id: string, name: string): Organization {
       callTransfer: true,
       missedCallRecovery: true,
       quoteFollowups: true,
+      receptionistMode: "voice",
     },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

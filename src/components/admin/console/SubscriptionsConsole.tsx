@@ -471,7 +471,7 @@ export function SubscriptionsConsole() {
             </FilterBar>
 
             {data.subscriptions.length === 0 ? (
-              <p className="rounded-md border border-navy/10 bg-white px-4 py-6 text-sm text-navy/70">—</p>
+              <p className="rounded-xl border border-navy/10 bg-white px-4 py-6 text-sm text-navy/70">—</p>
             ) : (
               <DataTable
                 columns={columns}

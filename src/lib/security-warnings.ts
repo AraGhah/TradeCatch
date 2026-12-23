@@ -1,4 +1,4 @@
-import { sharedRateLimitConfigured } from "./rate-limit";
+import { isCloudflareWorker, sharedRateLimitConfigured } from "./rate-limit";
 import { authSecretStrength } from "@/product/saas/auth/secret";
 
 export type SecurityWarning = { key: string; message: string };
@@ -13,7 +13,10 @@ type Env = Record<string, string | undefined>;
  * change of behavior, so an operator sees them and decides. Keys and
  * explanations only; no value is ever included.
  */
-export function getSecurityWarnings(env: Env = process.env): SecurityWarning[] {
+export function getSecurityWarnings(
+  env: Env = process.env,
+  onCloudflareWorker: boolean = isCloudflareWorker(),
+): SecurityWarning[] {
   const warnings: SecurityWarning[] = [];
 
   const secret = authSecretStrength(env);
@@ -38,6 +41,8 @@ export function getSecurityWarnings(env: Env = process.env): SecurityWarning[] {
   const onVercel = env.VERCEL === "1" || Boolean(env.VERCEL_ENV);
   const clientIpTrusted =
     onVercel ||
+    // getClientIp already trusts CF-Connecting-IP there: the edge sets it.
+    onCloudflareWorker ||
     env.CF_TRUSTED === "1" ||
     env.CF_CONNECTING_IP_TRUSTED === "1" ||
     env.TRUST_PROXY_HEADERS === "1";

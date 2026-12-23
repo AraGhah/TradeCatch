@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       const readiness = await currentReadiness();
       return NextResponse.json({
         ok: true,
-        pilot: await service.activate(id, readiness.overall),
+        pilot: await service.activate(id, readiness.pilot),
       });
     }
     if (action === "leave")

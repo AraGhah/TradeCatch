@@ -93,12 +93,13 @@ export function isDemoModeVisible(
 /**
  * Ops sandbox endpoints (missed-call / receptionist) may run without Twilio.
  * Enabled in development, explicit MISSED_CALL_SANDBOX=1, or staging.
- * Never auto-enabled on real production.
+ * Never auto-enabled on real production, nor on a development server that has
+ * been given production settings: its database is the customers' database.
  */
 export function isOpsSandboxEnabled(
   env: RuntimeEnvironment = process.env,
 ): boolean {
-  if (isRealProductionRuntime(env)) {
+  if (resolveTradeCatchEnv(env) === "production") {
     return env.MISSED_CALL_SANDBOX?.trim() === "1";
   }
   return (

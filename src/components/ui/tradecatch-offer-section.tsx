@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardList,
   PhoneCall,
+  PhoneForwarded,
   Send,
   Sparkles,
   Wrench,
@@ -25,6 +26,7 @@ const STAGE_ICONS = {
   call: PhoneCall,
   lead: ClipboardList,
   booking: CalendarCheck,
+  transfer: PhoneForwarded,
   referral: Send,
   setup: Wrench,
   payout: Banknote,
@@ -35,6 +37,8 @@ export type OfferStage = {
   label: string;
   /** False: this offer stops before this stage. */
   reached: boolean;
+  /** A short tag under the label, e.g. "Professional only". */
+  note?: string;
 };
 
 export type OfferFeatureGroup = { title: string; items: string[] };
@@ -85,7 +89,9 @@ function JobRail({
     <ol
       aria-label={rail.label}
       data-testid="offer-rail"
-      className="m-0 grid list-none grid-cols-3 p-0"
+      className="m-0 grid list-none p-0"
+      // One column per stage: three on Essential, four on Professional.
+      style={{ gridTemplateColumns: `repeat(${rail.stages.length}, minmax(0, 1fr))` }}
     >
       {rail.stages.map((stage, index) => {
         const Icon = STAGE_ICONS[stage.icon];
@@ -126,6 +132,11 @@ function JobRail({
               )}
             >
               {stage.label}
+              {stage.note ? (
+                <span className="mt-1 block text-[11px] font-bold tracking-[0.02em] text-navy">
+                  {stage.note}
+                </span>
+              ) : null}
               {stage.reached ? null : (
                 <span className="block text-[11.5px]">{rail.unreachedLabel}</span>
               )}

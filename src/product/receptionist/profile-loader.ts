@@ -1,7 +1,11 @@
 import type { ClientAccount } from "@/product/missed-call/types";
+import type { BusinessFeatureFlags } from "@/product/demo/types";
 import type { PlanId } from "@/product/saas/entitlements";
 import type { PrivacySettings } from "@/product/privacy/settings";
-import { voiceCapabilitiesForPlan } from "./plan-limits";
+import {
+  voiceCapabilitiesForOrganization,
+  voiceCapabilitiesForPlan,
+} from "./plan-limits";
 import { validateProfile } from "./profile";
 import type { ProfileStore } from "./profile-store";
 import type { ReceptionistConfig } from "./types";
@@ -13,6 +17,8 @@ export type ProfileLoaderDeps = {
     status: string;
     plan: PlanId;
     missedCallClientId: string | null;
+    /** The owner's Settings switches; absent means every switch is on. */
+    features?: Partial<BusinessFeatureFlags> | null;
   } | null>;
   getClient(clientAccountId: string): Promise<ClientAccount | null>;
   env?: NodeJS.ProcessEnv;
@@ -121,10 +127,14 @@ export async function loadProfileConfigs(
         return { skip: "organization_not_linked_to_client" };
       }
       // The plan decides whether the line answers at all, and how much of the
-      // receptionist it gets (Growth: limited; Receptionist Plus: complete).
-      const capabilities = voiceCapabilitiesForPlan(org.plan);
-      if (!capabilities.voice) {
+      // receptionist it gets; the owner's Settings switches can narrow that
+      // (receptionist off, text-only mode, live transfer off).
+      if (!voiceCapabilitiesForPlan(org.plan).voice) {
         return { skip: "plan_without_voice_receptionist" };
+      }
+      const capabilities = voiceCapabilitiesForOrganization(org);
+      if (!capabilities.voice) {
+        return { skip: "voice_receptionist_turned_off_in_settings" };
       }
       const client = await deps.getClient(org.missedCallClientId);
       if (!client) return { skip: "client_missing" };

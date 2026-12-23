@@ -1,55 +1,87 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Link, usePathname } from "@/i18n/navigation";
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
+import {
+  Activity,
+  Building2,
+  ChartColumn,
+  ClipboardCheck,
+  CreditCard,
+  FlaskConical,
+  Gauge,
+  Gift,
+  Globe,
+  Headphones,
+  KeyRound,
+  LayoutDashboard,
+  ListChecks,
+  MonitorCheck,
+  PhoneCall,
+  Receipt,
+  Rocket,
+  ScrollText,
+  Store,
+  Target,
+  Wallet,
+} from "lucide-react";
+import { ICON_CLASS, ICON_STROKE } from "@/components/app/shell-parts";
+import { SidebarLink, useSidebar } from "@/components/ui/sidebar";
+import { usePathname } from "@/i18n/navigation";
 
 const GROUPS = [
   {
+    key: "groupPlatform",
     items: [
-      { href: "/admin", key: "navOverview" },
-      { href: "/admin/businesses", key: "navBusinesses" },
-      { href: "/admin/subscriptions", key: "navSubscriptions" },
-      { href: "/admin/payments", key: "navPayments" },
-      { href: "/admin/website-requests", key: "navWebsiteRequests" },
-      { href: "/admin/system-health", key: "navHealth" },
-      { href: "/admin/audit-logs", key: "navAuditLogs" },
+      { href: "/admin", key: "navOverview", icon: LayoutDashboard },
+      { href: "/admin/analytics", key: "navAnalytics", icon: ChartColumn },
+      { href: "/admin/audit-logs", key: "navAuditLogs", icon: ScrollText },
     ],
   },
   {
+    key: "groupCustomers",
     items: [
-      { href: "/admin/sales", key: "navSales" },
-      { href: "/admin/installations", key: "navInstallations" },
-      { href: "/admin/referrals", key: "navReferrals" },
-      { href: "/admin/analytics", key: "navAnalytics" },
+      { href: "/admin/businesses", key: "navBusinesses", icon: Building2 },
+      { href: "/admin/subscriptions", key: "navSubscriptions", icon: CreditCard },
+      { href: "/admin/payments", key: "navPayments", icon: Receipt },
+      { href: "/admin/website-requests", key: "navWebsiteRequests", icon: Globe },
     ],
   },
   {
+    key: "groupGrowth",
     items: [
-      { href: "/admin/monitoring/receptionist", key: "navReceptionist" },
-      { href: "/admin/monitoring", key: "navReliability" },
-      { href: "/admin/monitoring/jobs", key: "navJobs" },
-      { href: "/admin/monitoring/costs", key: "navCosts" },
+      { href: "/admin/sales", key: "navSales", icon: Target },
+      { href: "/admin/referrals", key: "navReferrals", icon: Gift },
+      { href: "/admin/pilots", key: "navPilots", icon: ClipboardCheck },
     ],
   },
   {
+    key: "groupReliability",
     items: [
-      { href: "/admin/support", key: "navSupport" },
-      { href: "/admin/account-recovery", key: "navAccountRecovery" },
-      { href: "/admin/qa", key: "navQa" },
-      { href: "/admin/launch", key: "navLaunch" },
-      { href: "/admin/pilots", key: "navPilots" },
-      { href: "/app", key: "navApp" },
+      { href: "/admin/system-health", key: "navHealth", icon: Activity },
+      { href: "/admin/monitoring", key: "navReliability", icon: Gauge },
+      { href: "/admin/monitoring/receptionist", key: "navReceptionist", icon: PhoneCall },
+      { href: "/admin/monitoring/jobs", key: "navJobs", icon: ListChecks },
+      { href: "/admin/monitoring/costs", key: "navCosts", icon: Wallet },
+    ],
+  },
+  {
+    key: "groupOperations",
+    items: [
+      { href: "/admin/support", key: "navSupport", icon: Headphones },
+      { href: "/admin/account-recovery", key: "navAccountRecovery", icon: KeyRound },
+      { href: "/admin/installations", key: "navInstallations", icon: MonitorCheck },
+      { href: "/admin/qa", key: "navQa", icon: FlaskConical },
+      { href: "/admin/launch", key: "navLaunch", icon: Rocket },
+      { href: "/app", key: "navApp", icon: Store },
     ],
   },
 ] as const;
 
-const ITEMS = GROUPS.flatMap((group) =>
-  group.items.map((item) => ({ href: item.href as string, key: item.key })),
-);
-const ALL = ITEMS.map((item) => item.href);
+const ALL: string[] = GROUPS.flatMap((group) => group.items.map((item) => item.href));
 
-function active(pathname: string, href: string) {
+/** The most specific entry wins: /admin/monitoring/jobs lights "Jobs", not the desk above it. */
+function isActive(pathname: string, href: string) {
   if (href === "/admin") return pathname === "/admin";
   const matches = pathname === href || pathname.startsWith(`${href}/`);
   if (!matches) return false;
@@ -61,55 +93,51 @@ function active(pathname: string, href: string) {
   );
 }
 
+/** The console's menu. Lives inside a `Sidebar`, which decides whether labels show. */
 export function AdminNav() {
   const t = useTranslations("admin.platform");
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const currentKey = ITEMS.find((item) => active(pathname, item.href))?.key;
+  const { open, animate } = useSidebar();
+  const showLabels = open || !animate;
+  const nav = useRef<HTMLElement>(null);
+
+  // The menu is taller than a small screen: keep the current page's entry in view.
+  useEffect(() => {
+    nav.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
 
   return (
-    <nav aria-label="TradeCatch Admin" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-navy/70">
-          TradeCatch Admin
-        </p>
-        {/* Below md the menu folds away so the page content is not pushed down the screen. */}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((value) => !value)}
-          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-navy/25 bg-white px-3 py-2 text-sm font-semibold text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60 md:hidden"
-        >
-          <span>{currentKey ? t(currentKey) : t("navMenu")}</span>
-          <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-          <span className="sr-only">{t("navMenu")}</span>
-        </button>
-      </div>
-      <div id={listId} className={`${open ? "flex" : "hidden"} flex-col gap-4 md:flex`}>
-        {GROUPS.map((group) => (
-          <ul key={group.items[0].href} className="flex flex-col">
+    <nav ref={nav} aria-label="TradeCatch Admin" className="mt-6 flex flex-col gap-5">
+      {GROUPS.map((group) => (
+        <div key={group.key}>
+          {showLabels ? (
+            <p className="whitespace-pre px-2 pb-1 text-xs font-semibold text-muted">
+              {t(group.key)}
+            </p>
+          ) : (
+            <hr className="mx-2 mb-2 border-[rgb(var(--ink-rgb)/0.12)]" />
+          )}
+          <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
-              const on = active(pathname, item.href);
+              const Icon = item.icon;
               return (
                 <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={on ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                    className={`block rounded-md px-2 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60 md:py-1.5 ${
-                      on ? "bg-navy text-white" : "text-navy hover:bg-navy/5"
-                    }`}
-                  >
-                    {t(item.key)}
-                  </Link>
+                  <SidebarLink
+                    link={{
+                      label: t(item.key),
+                      href: item.href,
+                      icon: <Icon className={ICON_CLASS} strokeWidth={ICON_STROKE} aria-hidden />,
+                    }}
+                    active={isActive(pathname, item.href)}
+                  />
                 </li>
               );
             })}
           </ul>
-        ))}
-      </div>
+        </div>
+      ))}
     </nav>
   );
 }

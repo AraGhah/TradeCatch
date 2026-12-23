@@ -48,7 +48,7 @@ async function accountWithPassword(request: APIRequestContext) {
   const email = `cors-owner-${randomUUID()}@example.test`;
   const provision = await request.post("/api/missed-call/ops/provision-organization", {
     headers: { Authorization: OPS, "X-Ops-Actor": "playwright-cors" },
-    data: { email, organizationName: "Cors Plumbing", ownerName: "Cors Owner", locale: "en", plan: "growth" },
+    data: { email, organizationName: "Cors Plumbing", ownerName: "Cors Owner", locale: "en", plan: "professional" },
   });
   expect(provision.status()).toBe(201);
   const reset = await request.post("/api/auth/forgot-password", { data: { email, locale: "en" } });

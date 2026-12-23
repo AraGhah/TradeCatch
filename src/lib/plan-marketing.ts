@@ -10,6 +10,7 @@ import {
   PLAN_ORDER,
   PREMIUM_PLAN,
   capabilityAvailability,
+  getCapability,
   type Availability,
   type CapabilityId,
   type PlanId,
@@ -22,7 +23,11 @@ const AVAILABILITY_TO_MARK: Record<Availability, ComparisonMark> = {
   none: "n",
 };
 
-/** Comparison rows in catalog order, one row per capability. */
+/**
+ * Comparison rows in catalog order, one row per capability. A line no sold plan
+ * has today (a launch-gated feature that is switched off) is left out rather
+ * than shown as "not included" everywhere.
+ */
 export function comparisonRowsFromCatalog(): {
   capabilityId: CapabilityId;
   values: ComparisonMark[];
@@ -32,13 +37,16 @@ export function comparisonRowsFromCatalog(): {
     values: PLAN_ORDER.map(
       (plan) => AVAILABILITY_TO_MARK[capabilityAvailability(plan, capability)],
     ),
-  }));
+  })).filter((row) => row.values.includes("y"));
 }
 
+/** The card's lines that the plan really has today (a switched-off launch feature drops out). */
 export function planCardCapabilityIds(
   plan: keyof typeof PLAN_CATALOG,
 ): readonly CapabilityId[] {
-  return PLAN_CATALOG[plan].cardCapabilities;
+  return PLAN_CATALOG[plan].cardCapabilities.filter(
+    (id) => capabilityAvailability(plan, getCapability(id)) === "included",
+  );
 }
 
 export function websiteServiceAddOn() {

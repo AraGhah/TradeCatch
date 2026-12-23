@@ -15,7 +15,7 @@ async function signIn(page: Page, locale: "en" | "fr") {
         organizationName: "Escalation contact test",
         ownerName: "Alice Martin",
         locale,
-        plan: "growth",
+        plan: "professional",
       },
     },
   );

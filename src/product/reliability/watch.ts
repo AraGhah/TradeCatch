@@ -17,6 +17,7 @@ import {
   DATABASE_UNAVAILABLE_FINGERPRINT,
   evaluateApiTraffic,
   evaluateDatabaseSlow,
+  evaluatePageTraffic,
   evaluateSignals,
   evaluateWebsite,
   type Finding,
@@ -408,6 +409,7 @@ export async function runMonitor(deps: MonitorDeps): Promise<MonitorRun> {
   if (deps.checkDatabase) findings.push(...evaluateDatabaseSlow(probes, t));
   const buckets = (await stage("read_buckets", () => deps.store.listBuckets(lookback))) ?? [];
   findings.push(...evaluateApiTraffic(buckets, now, t));
+  findings.push(...evaluatePageTraffic(buckets, now, t));
   // Counts are only ever read from real tables. With no database to read them
   // from, or a collector that failed, the dashboard must say "not measured".
   run.degraded = ["signals"];

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocale } from "next-intl";
+import { APP_CARD, APP_LIST_CARD } from "@/components/app/card-classes";
 import { LoadingRegion, SkeletonRows } from "@/components/ui/Skeleton";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { AdminApiError, useAdminData } from "./api";
@@ -31,6 +32,7 @@ const en = {
   refreshing: "Refreshing…",
   updated: "Updated",
   loading: "Loading…",
+  slow: "This is taking longer than usual. It will stop by itself if the server does not answer.",
   retry: "Try again",
   empty: "Nothing to show.",
   previous: "Previous",
@@ -72,6 +74,7 @@ const fr: Common = {
   refreshing: "Actualisation…",
   updated: "Mis à jour",
   loading: "Chargement…",
+  slow: "C’est plus long que d’habitude. Le chargement s’arrêtera de lui-même si le serveur ne répond pas.",
   retry: "Réessayer",
   empty: "Rien à afficher.",
   previous: "Précédent",
@@ -197,13 +200,26 @@ export const secondaryButton =
 export const dangerButton =
   "inline-flex min-h-10 items-center justify-center rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
-export const card = "rounded-md border border-navy/10 bg-white p-4";
+/** The same card as the contractor workspace. */
+export const card = APP_CARD;
 
 // ---------------------------------------------------------------------------
 // Small components
 // ---------------------------------------------------------------------------
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
+
+/** A tone for a status word the server sends ("healthy", "needs_attention", "failed"...). Unknown words stay neutral. */
+export function statusTone(status: string | null | undefined): Tone {
+  const value = (status ?? "").toLowerCase();
+  if (/^(healthy|ok|ready|pass|passed|active|approved|completed|resolved|success|succeeded|operational|deployed|live)$/.test(value)) return "good";
+  if (/(fail|critical|down|dead|error|reject|outage|unavailable)/.test(value)) return "bad";
+  if (/(pending|attention|degraded|warn|unverified|waiting|skipped|high|urgent|not_ready)/.test(value)) return "warn";
+  return "neutral";
+}
+
+/** "waiting_for_customer" as words. */
+export const statusWords = (status: string) => status.replaceAll("_", " ");
 
 const TONE: Record<Tone, string> = {
   neutral: "border-navy/20 bg-navy/5 text-navy",
@@ -246,7 +262,7 @@ export function Notice({
   return (
     <div
       role={tone === "bad" ? "alert" : "status"}
-      className={`flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm ${TONE[tone]}`}
+      className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${TONE[tone]}`}
     >
       <div className="min-w-0 break-words">{children}</div>
       {onClose ? (
@@ -312,6 +328,42 @@ export function PageHeader({
   );
 }
 
+/** A titled card: one topic on a page. */
+export function Panel({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className={`${card} flex min-w-0 flex-col gap-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={id} className="font-heading text-lg font-bold text-navy">
+          {title}
+        </h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const SLOW_AFTER_MS = 8_000;
+/** Says a first load is unusually slow, so a long wait does not look like a frozen page. */
+function SlowHint() {
+  const t = useCommon();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow ? <p className="text-sm text-navy/70">{t.slow}</p> : null;
+}
+
 /**
  * Wraps a data region with its loading, error and empty states. Existing data
  * stays on screen while a newer request is in flight (dimmed, `aria-busy`), so
@@ -322,6 +374,7 @@ export function DataState({
   error,
   hasData,
   empty,
+  emptyText,
   onRetry,
   errorText,
   loadingLabel,
@@ -333,6 +386,8 @@ export function DataState({
   hasData: boolean;
   /** True when the data is there but has no rows. */
   empty?: boolean;
+  /** What an empty result means here. Defaults to "Nothing to show." */
+  emptyText?: string;
   onRetry: () => void;
   errorText: string;
   /** What is loading, in words: "Loading customers…". Defaults to "Loading…". */
@@ -347,13 +402,14 @@ export function DataState({
     // arrives and there is no full-page spinner.
     return (
       <LoadingRegion label={loadingLabel ?? t.loading}>
+        <SlowHint />
         {skeleton ?? <SkeletonRows rows={5} columns={4} />}
       </LoadingRegion>
     );
   }
   if (!hasData && error) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-4 text-sm text-red-900">
+      <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-red-300 bg-red-50 px-5 py-5 text-sm text-red-900">
         <p>{errorText}</p>
         <button type="button" onClick={onRetry} className={secondaryButton}>
           {t.retry}
@@ -364,7 +420,7 @@ export function DataState({
   return (
     <div aria-busy={loading} className={`flex flex-col gap-3 ${loading ? "opacity-60" : ""}`}>
       {error ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           <p>{errorText}</p>
           <button type="button" onClick={onRetry} className={secondaryButton}>
             {t.retry}
@@ -372,7 +428,7 @@ export function DataState({
         </div>
       ) : null}
       {empty ? (
-        <p className="rounded-md border border-navy/10 bg-white px-4 py-6 text-sm text-navy/70">{t.empty}</p>
+        <p className="rounded-xl border border-dashed border-navy/20 bg-white px-5 py-10 text-center text-sm text-navy/70">{emptyText ?? t.empty}</p>
       ) : (
         children
       )}
@@ -408,29 +464,34 @@ export function Field({
 export function Pager({
   page,
   pages,
+  hasNext,
   total,
   onPage,
   busy,
 }: {
   page: number;
-  pages: number;
+  /** Leave out when the server only says whether there is another page. */
+  pages?: number;
+  hasNext?: boolean;
   total?: number;
   onPage: (page: number) => void;
   busy?: boolean;
 }) {
   const t = useCommon();
-  if (pages <= 1 && !total) return null;
+  if (pages !== undefined && pages <= 1 && !total) return null;
+  const last = pages !== undefined ? page >= pages : !hasNext;
   return (
     <nav aria-label={t.page} className="flex flex-wrap items-center justify-between gap-3 text-sm text-navy">
       <p>
-        {t.page} {page} {t.of} {pages}
+        {t.page} {page}
+        {pages !== undefined ? ` ${t.of} ${pages}` : ""}
         {total !== undefined ? ` · ${total} ${t.results}` : ""}
       </p>
       <div className="flex gap-2">
         <button type="button" className={secondaryButton} disabled={busy || page <= 1} onClick={() => onPage(page - 1)}>
           {t.previous}
         </button>
-        <button type="button" className={secondaryButton} disabled={busy || page >= pages} onClick={() => onPage(page + 1)}>
+        <button type="button" className={secondaryButton} disabled={busy || last} onClick={() => onPage(page + 1)}>
           {t.next}
         </button>
       </div>
@@ -506,18 +567,19 @@ export function DataTable<T>({
 }) {
   const primary = columns.find((c) => c.primary) ?? columns[0];
   const rest = columns.filter((c) => c !== primary);
-  // Both layouts are in the page (CSS shows one), but extra content such as a
-  // confirmation panel or a detail view has state, so only the visible layout mounts it.
+  // Only the visible layout is in the page: extra content such as a confirmation
+  // panel has state, and two copies of every row would double ids and links.
   const wide = useWide();
-  return (
-    <>
-      <div className="hidden overflow-x-auto rounded-md border border-navy/10 bg-white md:block">
+  if (wide) {
+    return (
+      <div className={APP_LIST_CARD}>
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{caption}</caption>
-          <thead className="bg-navy/5 text-navy/80">
+          <thead className="border-b border-navy/10 bg-paper-hover text-navy/80">
             <tr>
               {columns.map((c) => (
-                <th key={c.id} scope="col" className={`px-3 py-2 font-semibold ${c.className ?? ""}`}>
+                <th key={c.id} scope="col" className={`px-4 py-3 font-semibold ${c.className ?? ""}`}>
                   {c.header}
                 </th>
               ))}
@@ -525,19 +587,19 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {rows.map((row) => {
-              const extra = wide ? expanded?.(row) : null;
+              const extra = expanded?.(row);
               return (
                 <Fragment key={rowKey(row)}>
-                  <tr className="border-t border-navy/10 align-top">
+                  <tr className="border-t border-navy/10 align-top transition-colors hover:bg-navy/[0.02]">
                     {columns.map((c) => (
-                      <td key={c.id} className={`px-3 py-2 ${c.className ?? ""}`}>
+                      <td key={c.id} className={`px-4 py-3 ${c.className ?? ""}`}>
                         {c.cell(row)}
                       </td>
                     ))}
                   </tr>
                   {extra ? (
                     <tr className="border-t border-navy/10 bg-navy/[0.03]">
-                      <td colSpan={columns.length} className="px-3 py-3">
+                      <td colSpan={columns.length} className="px-4 py-4">
                         {extra}
                       </td>
                     </tr>
@@ -547,12 +609,16 @@ export function DataTable<T>({
             })}
           </tbody>
         </table>
+        </div>
       </div>
-      <ul className="flex flex-col gap-3 md:hidden" aria-label={caption}>
+    );
+  }
+  return (
+      <ul className="flex flex-col gap-3" aria-label={caption}>
         {rows.map((row) => {
-          const extra = wide ? null : expanded?.(row);
+          const extra = expanded?.(row);
           return (
-            <li key={rowKey(row)} className="rounded-md border border-navy/10 bg-white p-3 text-sm">
+            <li key={rowKey(row)} className={`${APP_LIST_CARD} p-4 text-sm`}>
               <div className="min-w-0 break-words font-semibold text-navy">{primary.cell(row)}</div>
               <dl className="mt-2 grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
                 {rest.map((c) => (
@@ -567,7 +633,6 @@ export function DataTable<T>({
           );
         })}
       </ul>
-    </>
   );
 }
 
@@ -618,7 +683,7 @@ export function ConfirmPanel({
         if (event.key === "Escape" && !busy) onCancel();
       }}
       aria-labelledby={`${id}-title`}
-      className="flex max-w-xl flex-col gap-3 rounded-md border border-navy/20 bg-white p-3"
+      className="flex max-w-xl flex-col gap-3 rounded-lg border border-navy/20 bg-white p-4"
     >
       <p id={`${id}-title`} className="text-sm font-semibold text-navy">
         {title}
@@ -701,7 +766,7 @@ export function BusinessSelect({
 /** A responsive filter row: stacked on a phone, a wrapping grid on wider screens. */
 export function FilterBar({ children }: { children: ReactNode }) {
   return (
-    <div className="grid gap-3 rounded-md border border-navy/10 bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 rounded-xl border border-navy/10 bg-white p-4 shadow-[0_1px_2px_rgb(12_20_30/0.04)] sm:grid-cols-2 lg:grid-cols-4">
       {children}
     </div>
   );
@@ -722,7 +787,7 @@ export function Tile({
   href?: ReactNode;
 }) {
   return (
-    <div className={`rounded-md border px-4 py-3 ${tone && tone !== "neutral" ? TONE[tone] : "border-navy/10 bg-white"}`}>
+    <div className={`rounded-xl border px-5 py-4 shadow-[0_1px_2px_rgb(12_20_30/0.04)] ${tone && tone !== "neutral" ? TONE[tone] : "border-navy/10 bg-white"}`}>
       <p className="text-sm text-navy/70">{label}</p>
       <p className="mt-1 font-heading text-2xl font-extrabold text-navy">{value}</p>
       {note ? <p className="mt-1 text-xs text-navy/70">{note}</p> : null}

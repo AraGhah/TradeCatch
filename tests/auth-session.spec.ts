@@ -75,7 +75,7 @@ async function provision(page: Page, email: string, name = "Recovery Plumbing") 
         organizationName: name,
         ownerName: "Recovery Owner",
         locale: "en",
-        plan: "growth",
+        plan: "professional",
       },
     },
   );

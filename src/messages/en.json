@@ -826,6 +826,10 @@
       {
         "title": "Who owns the data?",
         "body": "Customer records and conversation logs belong to your business. We do not sell them or reuse them for other clients."
+      },
+      {
+        "title": "Can I choose between an SMS and a voice receptionist?",
+        "body": "Yes. Essential includes one receptionist mode, and you pick it yourself in your dashboard settings: an SMS receptionist that follows up with customers by text, or a voice receptionist that answers your phone. You can switch at any time. Professional always answers by voice, because it books the appointment during the call."
       }
     ],
     "cta": "Book a Free Demo",
@@ -854,7 +858,22 @@
       "captured": "Lead captured",
       "booked": "Job booked"
     },
-    "schedulingNote": "Appointment scheduling is switched on for your business once it has been tested with your Google Calendar during setup."
+    "schedulingNote": "Appointment scheduling is switched on for your business once it has been tested with your Google Calendar during setup.",
+    "planExtras": {
+      "receptionistChoice": {
+        "title": "Your receptionist, your choice",
+        "items": [
+          "One receptionist mode included: SMS receptionist or voice (phone) receptionist",
+          "You choose the mode, and can change it any time, in your dashboard settings"
+        ]
+      },
+      "liveTransfer": {
+        "title": "Professional exclusive",
+        "label": "Live call transfer",
+        "description": "Instantly transfer calls to a real person when customers request human assistance.",
+        "exclusive": "Professional only"
+      }
+    }
   },
   "roiCalculator": {
     "meta": {
@@ -2726,6 +2745,31 @@
           "title": "Help articles",
           "body": "Short guides for setup and everyday questions."
         }
+      },
+      "receptionist": {
+        "heading": "Receptionist",
+        "modeIntro": "Your {plan} plan includes one receptionist mode. Choose how it answers your customers:",
+        "modes": {
+          "voice": {
+            "label": "Voice receptionist",
+            "body": "Answers your phone calls, in French or English."
+          },
+          "sms": {
+            "label": "SMS receptionist",
+            "body": "Answers customers by text message. Missed calls get a text right away."
+          }
+        },
+        "fixedMode": {
+          "voice": "On the {plan} plan the receptionist answers your phone calls by voice.",
+          "sms": "On the {plan} plan the receptionist answers your customers by text."
+        }
+      },
+      "liveTransfer": {
+        "heading": "Live call transfer",
+        "toggle": "Transfer calls to a real person",
+        "body": "When a customer asks for a person, the call is put through to your team. Set the numbers it rings in Receptionist settings.",
+        "lockedBadge": "{plan} only",
+        "locked": "Instantly transfer calls to a real person when customers request human assistance. Available on the {plan} plan."
       }
     },
     "bookings": {
@@ -5040,7 +5084,24 @@
       "open": "Open",
       "supportLink": "Support desk",
       "navReferrals": "Referrals",
-      "navAccountRecovery": "Account recovery"
+      "navAccountRecovery": "Account recovery",
+      "groupPlatform": "Platform",
+      "groupCustomers": "Customers and billing",
+      "groupGrowth": "Sales and marketing",
+      "groupReliability": "Reliability",
+      "groupOperations": "Support and operations",
+      "roles": {
+        "super_admin": "Super administrator",
+        "support": "Support administrator",
+        "read_only": "Read-only administrator"
+      },
+      "pageErrorTitle": "This page could not be loaded",
+      "pageErrorBody": "Something went wrong while loading it. Nothing was changed.",
+      "pageErrorRetry": "Try again",
+      "chartMonth": "Month",
+      "figuresError": "These figures could not be loaded.",
+      "filterFrom": "From",
+      "filterTo": "To"
     }
   },
   "plans": {
@@ -5140,6 +5201,10 @@
       },
       "schedulingRules": {
         "label": "Availability, scheduling rules and buffer times"
+      },
+      "liveTransfer": {
+        "label": "Live call transfer to a real person",
+        "description": "Instantly transfer calls to a real person when customers request human assistance."
       }
     },
     "addOns": {

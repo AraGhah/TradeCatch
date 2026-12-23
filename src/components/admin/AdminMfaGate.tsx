@@ -7,6 +7,8 @@ import { BusyLabel } from "@/components/ui/Spinner";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
 import { OtpauthQr } from "./OtpauthQr";
+import { Notice, card, inputClass, primaryButton } from "./console/ui";
+
 type GateState = "unenrolled" | "pending" | "unverified";
 
 function groupKey(secret: string) {
@@ -83,7 +85,7 @@ export function AdminMfaGate({
   }
 
   return (
-    <div className="flex max-w-md flex-col gap-3 rounded-md border border-navy/10 bg-white p-4">
+    <div className={`${card} flex max-w-md flex-col gap-4`}>
       <h1 className="font-heading text-2xl font-extrabold text-navy">
         {enrolling ? t("mfaSetupTitle") : t("mfaTitle")}
       </h1>
@@ -95,7 +97,7 @@ export function AdminMfaGate({
           disabled={busy}
           aria-busy={running === "generate"}
           onClick={() => void generate()}
-          className="w-fit rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className={`${primaryButton} w-fit`}
         >
           <BusyLabel pending={running === "generate"} busyLabel={t("mfaGenerating")}>
             {t("mfaGenerate")}
@@ -126,14 +128,14 @@ export function AdminMfaGate({
               autoComplete="one-time-code"
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              className="mt-1 block rounded-md border border-navy/15 px-2 py-1.5"
+              className={`${inputClass} mt-1 max-w-48`}
             />
           </label>
           <button
             type="submit"
             disabled={busy}
             aria-busy={running === "verify"}
-            className="w-fit rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className={`${primaryButton} w-fit`}
           >
             <BusyLabel pending={running === "verify"} busyLabel={t("mfaVerifying")}>
               {enrolling ? t("mfaConfirm") : t("mfaSubmit")}
@@ -143,9 +145,7 @@ export function AdminMfaGate({
       ) : null}
 
       {message ? (
-        <p role="alert" className="text-sm text-navy">
-          {message}
-        </p>
+        <Notice tone="bad">{message}</Notice>
       ) : null}
     </div>
   );

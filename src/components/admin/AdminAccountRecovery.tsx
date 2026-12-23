@@ -1,10 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import { BusyLabel } from "@/components/ui/Spinner";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
+import { useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  Notice,
+  PageHeader,
+  card,
+  inputClass,
+  primaryButton,
+  secondaryButton,
+  statusTone,
+  useLoadErrorText,
+} from "./console/ui";
+
 type Business = { id: string; name: string; phone: string | null; plan: string; status: string };
 type RecoveryRequest = {
   id: string;
@@ -92,29 +106,27 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
   const verified = request.status === "verified";
 
   return (
-    <li className="rounded-lg border border-navy/10 bg-white p-4 text-sm text-navy">
+    <li className={`${card} text-sm text-navy`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold">
           {request.businessName} · {request.contactName}
         </p>
-        <span className="rounded-full bg-navy/5 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide">
-          {request.status}
-        </span>
+        <Badge tone={statusTone(request.status)}>{request.status}</Badge>
       </div>
       <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <dt className="text-navy/60">Email on account</dt>
+        <dt className="text-navy/70">Email on account</dt>
         <dd className="break-all">{request.accountEmail}</dd>
-        <dt className="text-navy/60">New contact email</dt>
+        <dt className="text-navy/70">New contact email</dt>
         <dd className="break-all">{request.contactEmail}</dd>
-        <dt className="text-navy/60">Phone given</dt>
+        <dt className="text-navy/70">Phone given</dt>
         <dd>{request.phone ?? "none"}</dd>
-        <dt className="text-navy/60">Received</dt>
+        <dt className="text-navy/70">Received</dt>
         <dd>{new Date(request.createdAt).toLocaleString()}</dd>
-        <dt className="text-navy/60">Their message</dt>
+        <dt className="text-navy/70">Their message</dt>
         <dd className="whitespace-pre-wrap">{request.details}</dd>
       </dl>
 
-      <div className="mt-3 rounded-md bg-[var(--color-surface,#f7f5f1)] p-3">
+      <div className="mt-3 rounded-lg bg-paper p-4">
         <p className="font-semibold">Our records</p>
         {request.match ? (
           <>
@@ -150,7 +162,7 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
         <div className="mt-3 flex flex-col gap-2">
           <label className="flex flex-col gap-1">
             How identity was verified
-            <select className="rounded-md border border-navy/15 px-2 py-2" value={method} onChange={(e) => setMethod(e.target.value)}>
+            <select className={inputClass} value={method} onChange={(e) => setMethod(e.target.value)}>
               {METHODS.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
@@ -160,7 +172,7 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
           </label>
           <label className="flex flex-col gap-1">
             Evidence (what you checked, who you spoke to, when)
-            <textarea className="rounded-md border border-navy/15 px-2 py-2" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea className={inputClass} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
@@ -170,7 +182,7 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
             type="button"
             disabled={busy || !confirmed || notes.trim().length < 20}
             aria-busy={acting === "verify"}
-            className="w-fit rounded-md bg-navy px-3 py-2 text-white disabled:opacity-50"
+            className={`${primaryButton} w-fit`}
             onClick={() => void act({ action: "verify", method, notes, confirmed: true })}
           >
             <BusyLabel pending={acting === "verify"} busyLabel="Recording…">
@@ -190,7 +202,7 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
             type="button"
             disabled={busy || !confirmed}
             aria-busy={acting === "complete"}
-            className="w-fit rounded-md bg-orange px-3 py-2 font-semibold text-navy disabled:opacity-50"
+            className="inline-flex min-h-10 w-fit items-center rounded-md bg-orange px-4 py-2 font-semibold text-navy hover:bg-orange-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => void act({ action: "complete", confirmed: true })}
           >
             <BusyLabel pending={acting === "complete"} busyLabel="Changing email…">
@@ -204,13 +216,13 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
         <div className="mt-3 flex flex-col gap-2 border-t border-navy/10 pt-3">
           <label className="flex flex-col gap-1">
             Reason for closing without changes
-            <input className="rounded-md border border-navy/15 px-2 py-2" value={rejectNotes} onChange={(e) => setRejectNotes(e.target.value)} />
+            <input className={inputClass} value={rejectNotes} onChange={(e) => setRejectNotes(e.target.value)} />
           </label>
           <button
             type="button"
             disabled={busy || rejectNotes.trim().length < 5}
             aria-busy={acting === "reject"}
-            className="w-fit rounded-md border border-navy/20 px-3 py-2 disabled:opacity-50"
+            className={`${secondaryButton} w-fit`}
             onClick={() => void act({ action: "reject", notes: rejectNotes })}
           >
             <BusyLabel pending={acting === "reject"} busyLabel="Rejecting…">
@@ -230,59 +242,46 @@ function RequestCard({ request, onDone }: { request: RecoveryRequest; onDone: (n
 }
 
 export function AdminAccountRecovery() {
-  const [requests, setRequests] = useState<RecoveryRequest[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const loadError = useLoadErrorText();
+  const { data, error, loading, refresh, updatedAt } = useAdminData<{ requests?: RecoveryRequest[] }>(
+    "/api/admin/account-recovery",
+  );
   const [notice, setNotice] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const res = await timedFetch("/api/admin/account-recovery");
-      const data = (await res.json().catch(() => ({}))) as { requests?: RecoveryRequest[]; error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "Could not load requests.");
-        return;
-      }
-      setRequests(data.requests ?? []);
-    } catch {
-      setError("Could not load requests.");
-    }
-  }, []);
-
-  useEffect(() => {
-    // Load once on open; the list is refreshed after every action.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
+  const requests = data?.requests ?? [];
 
   return (
-    <div className="flex flex-col gap-4">
-      <button type="button" className="w-fit rounded-md bg-navy px-3 py-2 text-sm text-white" onClick={() => void load()}>
-        Refresh requests
-      </button>
-      {error ? (
-        <p className="text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="rounded-md border border-orange/40 bg-orange/10 px-3 py-2 text-sm text-navy" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {requests && requests.length === 0 ? <p className="text-sm text-navy/70">No recovery requests.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {(requests ?? []).map((request) => (
-          <RequestCard
-            key={request.id}
-            request={request}
-            onDone={(message) => {
-              setNotice(message);
-              void load();
-            }}
-          />
-        ))}
-      </ul>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Account recovery"
+        intro="Customers who lost access to the email on their account. Verify the person's identity against our own records (call back the phone number on file, match billing details, or a video call with photo ID) before changing anything. Changing the email signs nobody in: the new address receives a single-use password link, the old address gets a notice, and every step is audited. Business data is never touched."
+        onRefresh={refresh}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      {notice ? <Notice tone="warn">{notice}</Notice> : null}
+      <DataState
+        loading={loading}
+        error={error}
+        hasData={Boolean(data)}
+        empty={requests.length === 0}
+        emptyText="No recovery requests."
+        onRetry={refresh}
+        errorText={loadError(error, "Could not load requests.")}
+        loadingLabel="Loading recovery requests…"
+      >
+        <ul className="flex flex-col gap-4">
+          {requests.map((request) => (
+            <RequestCard
+              key={request.id}
+              request={request}
+              onDone={(message) => {
+                setNotice(message);
+                refresh();
+              }}
+            />
+          ))}
+        </ul>
+      </DataState>
     </div>
   );
 }

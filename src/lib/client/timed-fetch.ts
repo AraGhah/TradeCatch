@@ -12,8 +12,8 @@
  * It does not retry, and it does not read the body. For retries, Retry-After and
  * rate-limit cooldowns use `requestJson` in `./request`.
  *
- * Only the wait for the response (headers) is timed here. The whole of an
- * action, body included, is bounded by `useAction` in `./use-action`.
+ * `timedFetch` times only the wait for the response (headers). To bound the body
+ * as well use `timedRequest` below, or `useAction` in `./use-action`.
  */
 
 /** How long a normal request may take before the person is told. */
@@ -31,41 +31,55 @@ export type TimedRequestInit = RequestInit & {
   timeoutMs?: number;
 };
 
+/**
+ * Sends a request and reads its answer under one time limit. `read` turns the
+ * response into the value the caller wants, so a body that stalls after the
+ * headers arrived is cut off too.
+ *
+ * The limit does not depend on `fetchImpl` obeying the abort signal: the
+ * session keeper wraps `window.fetch` and may be waiting on a sign-in renewal
+ * that knows nothing about this request. On a time-out or an abort by the
+ * caller, the returned promise rejects at once whatever the fetch is doing.
+ */
+export function timedRequest<T>(
+  input: RequestInfo | URL,
+  init: TimedRequestInit,
+  read: (response: Response) => Promise<T>,
+  fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args),
+): Promise<T> {
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...rest } = init;
+  const controller = new AbortController();
+  let done = () => {};
+
+  // Rejects first, aborts second: the caller sees the named reason, not the
+  // generic AbortError the cancelled fetch raises.
+  const cutOff = new Promise<never>((_, reject) => {
+    const timer = setTimeout(() => {
+      reject(new RequestTimeoutError(timeoutMs));
+      controller.abort();
+    }, timeoutMs);
+    const onAbort = () => {
+      reject(new DOMException("The request was aborted.", "AbortError"));
+      controller.abort();
+    };
+    done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+  const answer = fetchImpl(input, { ...rest, signal: controller.signal }).then(
+    read,
+  );
+  return Promise.race([answer, cutOff]).finally(done);
+}
+
 export function timedFetch(
   input: RequestInfo | URL,
   init: TimedRequestInit = {},
-  fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args),
+  fetchImpl?: typeof fetch,
 ): Promise<Response> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...rest } = init;
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-  const onAbort = () => {
-    clearTimeout(timer);
-    controller.abort();
-  };
-  if (signal?.aborted) onAbort();
-  else signal?.addEventListener("abort", onAbort, { once: true });
-
-  const done = () => {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
-  };
-
-  return fetchImpl(input, { ...rest, signal: controller.signal }).then(
-    (response) => {
-      done();
-      return response;
-    },
-    (error: unknown) => {
-      done();
-      // Our own timeout is named; the caller's own abort and real network
-      // errors pass through unchanged.
-      if (timedOut) throw new RequestTimeoutError(timeoutMs);
-      throw error;
-    },
-  );
+  return timedRequest(input, init, async (response) => response, fetchImpl);
 }

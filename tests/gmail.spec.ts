@@ -3,6 +3,7 @@ import { test, expect, request as playwrightRequest, type Browser, type BrowserC
 import AxeBuilder from "@axe-core/playwright";
 import { FakeGoogle } from "./support/fake-google";
 import { waitForFormHydration } from "./support/hydration";
+import { provisionAccount } from "./support/provision-account";
 import { startFakeGoogleServer } from "./support/fake-google-server";
 
 /**
@@ -39,9 +40,8 @@ async function signUp(browser: Browser, label: string): Promise<Person> {
   const context = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `203.0.113.${20 + test.info().workerIndex % 200}` } });
   const page = await context.newPage();
   const email = `gmail-${label}-${Date.now()}@example.test`;
-  const provision = await page.request.post("/api/missed-call/ops/provision-organization", {
-    headers: OPS,
-    data: { email, organizationName: `Gmail ${label}`, ownerName: `${label} Owner`, locale: "en", plan: "growth" },
+  const provision = await provisionAccount(page.request, OPS, {
+    email, organizationName: `Gmail ${label}`, ownerName: `${label} Owner`, locale: "en", plan: "growth",
   });
   expect(provision.status()).toBe(201);
   await signIn(page, email);

@@ -18,6 +18,8 @@ import {
   type FeatureId,
   type PlanId,
 } from "@/product/saas/entitlements";
+import type { BusinessFeatureFlags } from "@/product/demo/types";
+import { effectiveReceptionistMode } from "@/product/saas/plan-catalog";
 import type { ProfileSettings } from "./profile";
 import type { ReceptionistConfig } from "./types";
 
@@ -41,6 +43,31 @@ export function voiceCapabilitiesForPlan(plan: PlanId): VoiceCapabilities {
     transfer: orgHasFeature(plan, "AI_CALL_TRANSFER"),
     emergencyRouting: orgHasFeature(plan, "AI_EMERGENCY_ROUTING"),
     transcripts: orgHasFeature(plan, "AI_CALL_TRANSCRIPTS"),
+  };
+}
+
+/**
+ * What the receptionist may really do for one business: what its plan includes,
+ * narrowed by the switches the owner set in Settings. A switch can only take a
+ * capability away, never add one the plan does not include.
+ *
+ * - Receptionist off, or the "sms" mode chosen on a plan that offers it: the AI
+ *   does not answer the phone (missed calls are followed up by text instead).
+ * - Live call transfer off: the receptionist takes a message instead of transferring.
+ */
+export function voiceCapabilitiesForOrganization(org: {
+  plan: PlanId;
+  features?: Partial<BusinessFeatureFlags> | null;
+}): VoiceCapabilities {
+  const plan = voiceCapabilitiesForPlan(org.plan);
+  const features = org.features ?? {};
+  const answersByVoice =
+    features.aiReceptionist !== false &&
+    effectiveReceptionistMode(org.plan, features.receptionistMode) === "voice";
+  return {
+    ...plan,
+    voice: plan.voice && answersByVoice,
+    transfer: plan.transfer && features.callTransfer !== false,
   };
 }
 
