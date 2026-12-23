@@ -77,7 +77,7 @@ describe("authenticated API path", () => {
     const body = shared.slice(shared.indexOf("export async function authorizeBusinessMemberOrAdmin"));
     const fn = body.slice(0, body.indexOf("\nexport "));
     assert.equal(fn.match(/requireTenantContext\(\)/g)?.length, 1, "one lookup, memoized");
-    assert.match(fn, /authorizeAdminRequest\(request, undefined, \{ resolveTenant \}\)/);
+    assert.match(fn, /authorizeAdminRequest\(\s*request,\s*undefined,\s*\{\s*resolveTenant,?\s*\}\s*\)/);
     assert.match(fn, /const tenant = await resolveTenant\(\)/);
   });
 
