@@ -9,6 +9,8 @@ import { ReliabilityError } from "./errors";
 import { incidentFingerprint } from "./fingerprint";
 import { createIncidentEngine, type IncidentReport } from "./incidents";
 import { summarizeTraffic } from "./rules";
+import { summarizeLatency } from "./latency";
+import { latencyTrend, routeDiagnostics, type PerformanceDiagnostics } from "./performance";
 import { sanitizeAlertText } from "./sanitize";
 import { reliabilityId, type ReliabilityStore } from "./store";
 import { DEFAULT_THRESHOLDS, type MonitorThresholds } from "./thresholds";
@@ -180,6 +182,32 @@ export function createReliabilityService(deps: ReliabilityDeps) {
       return row;
     },
 
+    /**
+     * Where request time goes, per normalized API route, over the last
+     * `windowHours` (default 24): request counts, error rates, percentiles
+     * with their bounds, measured averages, database and provider time, and
+     * the hourly slow-request trend. Three independent reads, run together.
+     */
+    async performance(windowHours = 24): Promise<PerformanceDiagnostics> {
+      const hours = Math.max(1, Math.min(72, Math.floor(windowHours)));
+      const since = new Date(deps.now().getTime() - hours * 60 * MINUTE).toISOString();
+      const thresholdMs = thresholds.api.latency.p95Ms;
+      const [routes, apiTrend, pageTrend] = await Promise.all([
+        deps.store.summarizeRoutes(since, 50),
+        deps.store.latencyTrend(since, "api"),
+        deps.store.latencyTrend(since, "page"),
+      ]);
+      return {
+        windowHours: hours,
+        thresholdMs,
+        api: summarizeLatency(apiTrend),
+        pages: summarizeLatency(pageTrend),
+        routesAvailable: routes.length > 0,
+        routes: routeDiagnostics(routes, thresholdMs),
+        trend: latencyTrend(apiTrend, thresholdMs),
+      };
+    },
+
     /** When the monitor last ran, and what it could and could not measure. */
     async monitor(): Promise<MonitorStatus> {
       const beat = parseHeartbeat(await deps.store.getMeta(LAST_RUN_META));
@@ -320,9 +348,10 @@ export function createReliabilityService(deps: ReliabilityDeps) {
         authErrors: traffic.authErrors,
         rateLimited: traffic.rateLimited,
         errorRate: traffic.errorRate,
-        /** Upper bound of the latency bin holding the median / 95th percentile. */
+        /** Estimated median / 95th percentile; `latency` carries their bounds and the measured average and maximum. */
         p50Ms: traffic.p50Ms,
         p95Ms: traffic.p95Ms,
+        latency: traffic.latency,
         trafficAvailable: traffic.requests > 0,
         incidents: (await deps.store.listIncidents()).filter(
           (row) => row.status !== "resolved",

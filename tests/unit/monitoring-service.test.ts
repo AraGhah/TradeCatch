@@ -224,8 +224,16 @@ describe("overview traffic is real, not simulated", () => {
     assert.equal(overview.serverErrors, 8);
     assert.equal(overview.clientErrors, 12);
     assert.equal(Math.round(overview.errorRate * 1000), 40);
-    assert.equal(overview.p95Ms, 500, "190 of 200 requests finished within 500 ms, so the 95th percentile is the <=500 ms bin");
-    assert.equal(overview.p50Ms, 100);
+    // Coarse rows only (written before the fine histogram): 190 of 200 requests
+    // finished within 500 ms, so the 95th percentile is in the 250-500 ms bin.
+    // The bounds are facts; the single number is an interpolated estimate.
+    assert.equal(overview.latency.p95?.lowerMs, 250);
+    assert.equal(overview.latency.p95?.upperMs, 500);
+    assert.equal(overview.latency.p95?.basis, "coarse");
+    assert.ok(overview.p95Ms > 250 && overview.p95Ms <= 500, "estimate stays inside its bin");
+    assert.equal(overview.latency.p50?.upperMs, 100);
+    assert.ok(overview.latency.p99, "200 samples is enough for a 99th percentile");
+    assert.equal(overview.latency.avgMs, null, "coarse rows carry no duration sums: no average is invented");
     assert.equal(overview.trafficAvailable, true);
   });
 
