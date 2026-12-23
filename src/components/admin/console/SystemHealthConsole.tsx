@@ -684,7 +684,7 @@ function DiagnosisBadges({ t, diagnosis }: { t: Copy; diagnosis: Diagnosis }) {
 function DiagnosisPanel({ t, diagnosis }: { t: Copy; diagnosis: Diagnosis }) {
   const text = diagnosisText(t, diagnosis);
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-navy/10 bg-white px-4 py-3" data-testid="incident-diagnosis" data-rule={diagnosis.rule}>
+    <div className="flex flex-col gap-2 rounded-xl border border-navy/10 bg-white px-4 py-3" data-testid="incident-diagnosis" data-rule={diagnosis.rule}>
       <h3 className="text-sm font-semibold text-navy">{t.rootCause}</h3>
       <p className="break-words text-sm text-navy/80">{text.cause}</p>
       <h3 className="text-sm font-semibold text-navy">{t.actionsTitle}</h3>
@@ -1250,7 +1250,7 @@ export function SystemHealthConsole() {
                 <p className="text-sm text-navy/70">{t.areasIntro}</p>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {data.areas.map((area) => (
-                    <li key={area.key} data-area={area.key} data-state={area.state} className="flex flex-col gap-2 rounded-md border border-navy/10 bg-white px-4 py-3">
+                    <li key={area.key} data-area={area.key} data-state={area.state} className="flex flex-col gap-2 rounded-xl border border-navy/10 bg-white px-4 py-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-medium text-navy">{t.areaNames[area.key] ?? area.key}</p>
                         <Badge tone={AREA_TONE[area.state]}>{t.areaStates[area.state]}</Badge>
@@ -1405,7 +1405,7 @@ export function SystemHealthConsole() {
                   );
                 })()}
 
-                <details className="rounded-md border border-navy/10 bg-white px-4 py-2" data-testid="resolved-history">
+                <details className="rounded-xl border border-navy/10 bg-white px-4 py-2" data-testid="resolved-history">
                   <summary className="cursor-pointer text-sm font-semibold text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60">
                     {t.resolvedHistory} ({data.incidentCounts.resolved})
                   </summary>

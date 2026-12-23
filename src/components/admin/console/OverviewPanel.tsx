@@ -177,7 +177,7 @@ export function AdminOverviewPanel() {
               />
             </div>
 
-            <div className="rounded-md border border-navy/10 bg-white p-4">
+            <div className="rounded-xl border border-navy/10 bg-white p-4">
               <h2 className="font-semibold text-navy">{t.alertsTitle}</h2>
               {data?.alerts.length ? (
                 <ul className="mt-3 divide-y divide-navy/10">
