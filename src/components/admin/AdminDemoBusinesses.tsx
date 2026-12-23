@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import type { PlanId } from "@/product/saas/entitlements";
+import { planDisplayName } from "@/lib/plan-names";
+import { PUBLIC_PLAN_IDS, type PublicPlanId } from "@/product/saas/plan-catalog";
 
 import { BusyLabel } from "@/components/ui/Spinner";
 import { useGuarded } from "@/lib/client/use-single-flight";
@@ -42,7 +43,7 @@ type FormState = {
   serviceArea: string;
   language: "en" | "fr";
   timezone: string;
-  subscriptionPlan: PlanId;
+  subscriptionPlan: PublicPlanId;
   accountStatus: "active" | "suspended";
 };
 
@@ -299,16 +300,14 @@ export function AdminDemoBusinesses() {
               onChange={(e) =>
                 setForm((prev) => ({
                   ...prev,
-                  subscriptionPlan: e.target.value as PlanId,
+                  subscriptionPlan: e.target.value as PublicPlanId,
                 }))
               }
               className={inputClass}
             >
-              <option value="professional">Professional</option>
-              <option value="essential">Essential</option>
-              <option value="receptionist">Receptionist Plus (earlier plan)</option>
-              <option value="growth">Growth (earlier plan)</option>
-              <option value="starter">Starter (earlier plan)</option>
+              {PUBLIC_PLAN_IDS.map((plan) => (
+                <option key={plan} value={plan}>{planDisplayName(plan)}</option>
+              ))}
             </select>
           </label>
           <div className="md:col-span-2">

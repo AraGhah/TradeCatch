@@ -1,4 +1,4 @@
-import type { FeatureId, PlanId } from "@/product/saas/entitlements";
+import type { FeatureId, PlanId, PublicPlanId } from "@/product/saas/entitlements";
 import type { ReceptionistMode } from "@/product/saas/plan-catalog";
 import type { OrgStatus } from "@/product/saas/types";
 
@@ -67,7 +67,7 @@ export type CreateDemoBusinessInput = {
   language: "en" | "fr";
   timezone?: string;
   accountType?: "demo";
-  subscriptionPlan?: PlanId;
+  subscriptionPlan?: PublicPlanId;
   accountStatus?: "active" | "suspended";
   features?: Partial<BusinessFeatureFlags>;
   /** Prevents duplicate creates from double-clicks / retries. */

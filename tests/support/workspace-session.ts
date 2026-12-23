@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { PlanId } from "../../src/product/saas/entitlements";
+import { provisionAccount } from "./provision-account";
 
 /**
  * Synthetic, isolated organization in the localhost-only E2E harness. Any plan
@@ -17,21 +18,19 @@ export async function workspaceSession(
   // repeated logins in a large suite must not exhaust one worker's quota.
   const clientIp = `2001:db8:${randomUUID().replaceAll("-", "").match(/.{4}/g)!.slice(0, 6).join(":")}`;
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": clientIp });
-  const provision = await page.request.post(
-    "/api/missed-call/ops/provision-organization",
+  const provision = await provisionAccount(
+    page.request,
     {
-      headers: {
-        Authorization: "Bearer tradecatch-e2e-ops-secret-not-for-production",
-        "X-Ops-Actor": "playwright-workspace",
-        "x-forwarded-for": clientIp,
-      },
-      data: {
-        email,
-        organizationName: "Example Plumbing",
-        ownerName: "Demo Owner",
-        locale,
-        plan,
-      },
+      Authorization: "Bearer tradecatch-e2e-ops-secret-not-for-production",
+      "X-Ops-Actor": "playwright-workspace",
+      "x-forwarded-for": clientIp,
+    },
+    {
+      email,
+      organizationName: "Example Plumbing",
+      ownerName: "Demo Owner",
+      locale,
+      plan,
     },
   );
   expect(provision.status()).toBe(201);

@@ -19,7 +19,7 @@ test("platform sales dashboard requires MFA and an admin token, renders safely, 
         organizationName: "Sales Admin Fixture",
         ownerName: "Sales Administrator",
         locale: "en",
-        plan: "growth",
+        plan: "professional",
       },
     },
   );

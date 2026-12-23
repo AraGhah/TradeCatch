@@ -214,6 +214,37 @@ test("ADM-03 an administrator creates a customer account; public registration st
   expect((await stranger.json().catch(() => ({}))).devToken).toBeFalsy();
 });
 
+const DEMO_FORM = {
+  en: {
+    open: "+ Create Demo Business",
+    plan: "Subscription plan",
+    customer: "Create customer account",
+    customerPlans: ["Essential", "Professional"],
+  },
+  fr: {
+    open: "+ Créer une entreprise démo",
+    plan: "Forfait",
+    customer: "Créer un compte client",
+    customerPlans: ["Essentiel", "Professionnel"],
+  },
+};
+for (const locale of ["en", "fr"] as const) {
+  test(`ADM-03 new demo and customer accounts offer only the plans sold today (${locale})`, async ({ page }) => {
+    await adminSession(page, ADMINS.super(locale === "en" ? "37" : "38"), locale);
+    const prefix = locale === "fr" ? "/fr" : "";
+
+    await page.goto(`${prefix}/admin`);
+    await page.getByRole("button", { name: DEMO_FORM[locale].open }).click();
+    const demoPlan = page.locator("label").filter({ hasText: DEMO_FORM[locale].plan }).locator("select");
+    await expect(demoPlan.locator("option")).toHaveText(["Essential", "Professional"]);
+    await expect(demoPlan).toHaveValue("professional");
+
+    await page.goto(`${prefix}/admin/businesses`);
+    await page.getByRole("button", { name: DEMO_FORM[locale].customer, exact: true }).click();
+    await expect(page.locator("#cb-plan option")).toHaveText(DEMO_FORM[locale].customerPlans);
+  });
+}
+
 test("ADM-04 updating business information persists", async ({ page }) => {
   await adminSession(page, ADMINS.super("04"));
   const customer = await createCustomer(page, "Edit Roofing", { city: "Moncton" });

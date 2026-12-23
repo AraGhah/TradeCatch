@@ -12,7 +12,7 @@ import { REFERRAL_CODE_PATTERN } from "@/product/referrals/code";
 import { referralRegisterOrganization } from "@/product/referrals/billing-hooks";
 import { getSaasStore } from "@/product/saas/runtime";
 import { normalizeEmail } from "@/product/saas/store";
-import { PLAN_IDS } from "@/product/saas/entitlements";
+import { PLAN_IDS, isPublicPlanId } from "@/product/saas/entitlements";
 import { sendActivationInvite } from "@/product/saas/auth/magic-link";
 import { trustedSiteOrigin } from "@/product/saas/auth/site-origin";
 
@@ -24,6 +24,7 @@ const bodySchema = z
     organizationName: z.string().trim().min(2).max(120),
     ownerName: z.string().trim().min(1).max(120),
     locale: z.enum(["en", "fr"]),
+    /** Legacy ids parse so a repeated request for an existing customer still resolves; creation refuses them below. */
     plan: z.enum(PLAN_IDS),
     /** Code from the referring customer's link (it is on the audit lead). Optional. */
     referralCode: z.string().trim().regex(REFERRAL_CODE_PATTERN).optional(),
@@ -81,6 +82,14 @@ export async function POST(request: NextRequest) {
           });
         }
       }
+    }
+
+    // Nothing exists for this owner yet, so this is a sale: only today's plans.
+    if (!isPublicPlanId(input.plan)) {
+      return NextResponse.json(
+        { error: "This plan is no longer sold.", code: "plan_not_sold" },
+        { status: 400 },
+      );
     }
 
     const created = await store.createOrganizationWithOwner({

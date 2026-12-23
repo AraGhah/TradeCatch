@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { Link } from "@/i18n/navigation";
 import type { BusinessPage, BusinessSummary } from "@/product/admin-console/businesses";
+import { PUBLIC_PLAN_IDS } from "@/product/saas/plan-catalog";
 import {
   adminFetch,
   queryString,
@@ -390,8 +391,9 @@ export function BusinessesConsole() {
             </Field>
             <Field label={t.plan} htmlFor="cb-plan" error={fieldError("plan")}>
               <select id="cb-plan" value={form.plan} onChange={(e) => set("plan", e.target.value)} className={inputClass} disabled={action.pending}>
-                <option value="essential">{t.essential}</option>
-                <option value="professional">{t.professional}</option>
+                {PUBLIC_PLAN_IDS.map((plan) => (
+                  <option key={plan} value={plan}>{planLabel[plan]}</option>
+                ))}
               </select>
             </Field>
             <Field label={t.language} htmlFor="cb-locale">

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { waitForFormHydration } from "./support/hydration";
+import { provisionAccount } from "./support/provision-account";
 import { readExportZip } from "./support/read-export-zip";
 
 /**
@@ -23,19 +24,13 @@ async function signIn(page: Page, plan: "essential" | "starter" | "growth") {
     "x-forwarded-for": `198.51.100.${20 + (test.info().workerIndex % 200)}`,
   });
   const email = `ws-${plan}-${Date.now()}-${test.info().workerIndex}@example.test`;
-  const provision = await page.request.post(
-    "/api/missed-call/ops/provision-organization",
-    {
-      headers: OPS,
-      data: {
-        email,
-        organizationName: `Workspace ${plan}`,
-        ownerName: "Workspace Owner",
-        locale: "en",
-        plan,
-      },
-    },
-  );
+  const provision = await provisionAccount(page.request, OPS, {
+    email,
+    organizationName: `Workspace ${plan}`,
+    ownerName: "Workspace Owner",
+    locale: "en",
+    plan,
+  });
   expect(provision.status()).toBe(201);
 
   await page.goto("/login");

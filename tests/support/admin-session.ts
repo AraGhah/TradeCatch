@@ -1,6 +1,8 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import type { PlanId } from "../../src/product/saas/entitlements";
 import { totpCode } from "../../src/product/security/totp";
+import { provisionAccount } from "./provision-account";
 
 export const OPS_SECRET = "tradecatch-e2e-ops-secret-not-for-production";
 
@@ -31,17 +33,14 @@ export function uniqueSuffix(): string {
 /** Creates the organization (and owner) for `email` through the ops route. */
 export async function provisionOrganization(
   request: APIRequestContext,
-  input: { email: string; organizationName: string; ownerName?: string; locale?: "en" | "fr"; plan?: string },
+  input: { email: string; organizationName: string; ownerName?: string; locale?: "en" | "fr"; plan?: PlanId },
 ) {
-  const response = await request.post("/api/missed-call/ops/provision-organization", {
-    headers: opsHeaders(),
-    data: {
-      email: input.email,
-      organizationName: input.organizationName,
-      ownerName: input.ownerName ?? "Console Test Owner",
-      locale: input.locale ?? "en",
-      plan: input.plan ?? "growth",
-    },
+  const response = await provisionAccount(request, opsHeaders(), {
+    email: input.email,
+    organizationName: input.organizationName,
+    ownerName: input.ownerName ?? "Console Test Owner",
+    locale: input.locale ?? "en",
+    plan: input.plan ?? "growth",
   });
   expect(response.status()).toBe(201);
 }

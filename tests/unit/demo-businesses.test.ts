@@ -75,13 +75,13 @@ describe("demo contractor account system", () => {
       language: "fr",
       city: "Montréal",
       serviceArea: "Montréal, Laval",
-      subscriptionPlan: "growth",
+      subscriptionPlan: "essential",
       idempotencyKey: "idem-create-1",
     });
 
     assert.equal(result.created, true);
     assert.equal(result.organization.accountType, "demo");
-    assert.equal(result.organization.plan, "growth");
+    assert.equal(result.organization.plan, "essential");
     assert.ok(result.organization.missedCallClientId);
     assert.equal(result.profile.name, "Montreal Plumbing Pro");
 
