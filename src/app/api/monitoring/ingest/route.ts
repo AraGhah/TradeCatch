@@ -58,7 +58,11 @@ const rowSchema = z
 /** Lowercase route words and ":id" only, at most 7 levels; see normalizeRoute. */
 const ROUTE_WORD = "[a-z]+(?:[-_][a-z]+)*[0-9]?";
 const ROUTE_TEMPLATE = new RegExp(
-  "^/(?:(?:" + ROUTE_WORD + "|:id)(?:/(?:" + ROUTE_WORD + "|:id)){0,5}(?:/…)?)?$",
+  "^/(?:(?:" +
+    ROUTE_WORD +
+    "|:id)(?:/(?:" +
+    ROUTE_WORD +
+    "|:id)){0,5}(?:/…)?)?$",
 );
 const MS_TOTAL = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
@@ -68,7 +72,9 @@ const routeSchema = z
     route: z
       .string()
       .max(120)
-      .refine((value) => value === OVERFLOW_ROUTE || ROUTE_TEMPLATE.test(value)),
+      .refine(
+        (value) => value === OVERFLOW_ROUTE || ROUTE_TEMPLATE.test(value),
+      ),
     total: COUNT,
     s2xx: COUNT,
     s3xx: COUNT,
@@ -115,7 +121,10 @@ function plausibleMinute(iso: string, now: number): boolean {
 
 const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
 
-function plausibleRoute(row: z.infer<typeof routeSchema>, now: number): boolean {
+function plausibleRoute(
+  row: z.infer<typeof routeSchema>,
+  now: number,
+): boolean {
   if (!plausibleMinute(row.at, now)) return false;
   return (
     row.s2xx + row.s3xx + row.s4xx + row.s5xx <= row.total &&

@@ -170,7 +170,11 @@ function shareKey(options: PoolConfig): string {
   }
 }
 
-const QUERY_TIMEOUT_CODES = new Set(["QUERY_TIMEOUT", "CONNECT_TIMEOUT", "57014"]);
+const QUERY_TIMEOUT_CODES = new Set([
+  "QUERY_TIMEOUT",
+  "CONNECT_TIMEOUT",
+  "57014",
+]);
 
 /** Times one database call into the request's timing context (request-timing.ts), if one is open. */
 async function timedQuery<T>(run: () => Promise<T>): Promise<T> {
@@ -197,7 +201,9 @@ function timeClient(client: PoolClient): PoolClient {
   if (marked.__tradecatchTimed) return client;
   const query = client.query.bind(client) as (...args: unknown[]) => unknown;
   marked.__tradecatchTimed = true;
-  (client as unknown as { query: (...args: unknown[]) => unknown }).query = (...args: unknown[]) => {
+  (client as unknown as { query: (...args: unknown[]) => unknown }).query = (
+    ...args: unknown[]
+  ) => {
     // Callback-style calls are passed through untouched.
     if (typeof args[args.length - 1] === "function") return query(...args);
     return timedQuery(() => query(...args) as Promise<unknown>);
@@ -297,10 +303,14 @@ export function createPostgresPool(options: PoolConfig): Pool {
         return async (...args: unknown[]) => {
           const current = currentPool();
           if (current)
-            return timedQuery(() => Reflect.apply(current.query, current, args));
+            return timedQuery(() =>
+              Reflect.apply(current.query, current, args),
+            );
           const scoped = managedPool(options);
           try {
-            return await timedQuery(() => Reflect.apply(scoped.query, scoped, args));
+            return await timedQuery(() =>
+              Reflect.apply(scoped.query, scoped, args),
+            );
           } finally {
             await scoped.end();
           }
@@ -349,9 +359,9 @@ export function prefersSequentialReads(): boolean {
 }
 
 /** Runs independent reads together, or in a row where that is faster (see prefersSequentialReads). */
-export async function independentReads<T extends readonly unknown[]>(
-  reads: { [K in keyof T]: () => Promise<T[K]> },
-): Promise<T> {
+export async function independentReads<T extends readonly unknown[]>(reads: {
+  [K in keyof T]: () => Promise<T[K]>;
+}): Promise<T> {
   if (!prefersSequentialReads())
     return Promise.all(reads.map((read) => read())) as unknown as Promise<T>;
   const results: unknown[] = [];

@@ -55,7 +55,9 @@ export async function authorizeBusinessMemberOrAdmin(
   // organization and membership read again, each read a database round trip.
   let tenantLookup: ReturnType<typeof requireTenantContext> | undefined;
   const resolveTenant = () => (tenantLookup ??= requireTenantContext());
-  const admin = await authorizeAdminRequest(request, undefined, { resolveTenant });
+  const admin = await authorizeAdminRequest(request, undefined, {
+    resolveTenant,
+  });
   if (admin.ok) {
     const org = await getSaasStore().getOrganization(organizationId);
     if (!org) {

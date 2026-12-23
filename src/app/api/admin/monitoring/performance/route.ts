@@ -14,9 +14,14 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const access = await authorizeAdminRequest(request);
   if (!access.ok)
-    return NextResponse.json({ error: access.error }, { status: access.status });
+    return NextResponse.json(
+      { error: access.error },
+      { status: access.status },
+    );
   const hours = Number(new URL(request.url).searchParams.get("hours") ?? 24);
-  const performance = await getReliabilityService().performance(Number.isFinite(hours) ? hours : 24);
+  const performance = await getReliabilityService().performance(
+    Number.isFinite(hours) ? hours : 24,
+  );
   return NextResponse.json(
     { ok: true, ...performance },
     { headers: { "Cache-Control": "no-store" } },
