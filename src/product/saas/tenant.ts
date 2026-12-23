@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { independentReads } from "@/lib/postgres-pool";
 import { canManageBilling } from "./billing-access";
 import { isPlatformAdminUser } from "@/product/saas/platform-admin";
 import {
@@ -63,11 +64,13 @@ async function resolveTenantContext(
     return { ok: false, status: 401, error: "Session mismatch." };
   }
 
-  const [user, organization, membership] = await Promise.all([
-    store.getUser(claims.uid),
-    store.getOrganization(claims.oid),
-    store.getMembership(claims.oid, claims.uid),
-  ]);
+  // Together on a warm pool; in a row on a Worker, where each parallel read
+  // would open its own database connection (see prefersSequentialReads).
+  const [user, organization, membership] = await independentReads([
+    () => store.getUser(claims.uid),
+    () => store.getOrganization(claims.oid),
+    () => store.getMembership(claims.oid, claims.uid),
+  ] as const);
 
   if (!user || !organization || !membership) {
     return { ok: false, status: 403, error: "Membership not found." };

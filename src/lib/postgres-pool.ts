@@ -1,7 +1,22 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { Pool, type PoolConfig } from "pg";
+import { Pool, type PoolClient, type PoolConfig } from "pg";
+import {
+  noteDatabaseConnect,
+  noteDatabaseQuery,
+} from "@/product/reliability/request-timing";
 
-type RequestPools = { pools: Map<Pool, Pool>; closed: boolean };
+/**
+ * Connections opened for one Worker invocation, keyed by what makes two pools
+ * interchangeable (the connection string and settings other than sizing). Every
+ * store module used to key them by its own pool, so one request touching the
+ * account store, the missed-call store and the rate limiter opened three sets
+ * of connections. Each new connection to the database costs several network
+ * round trips (TCP, TLS, authentication through the pooler): measured at
+ * 590-1,140 ms from Quebec to the us-west-2 pooler on 2026-12-22, against 82-155 ms
+ * for a query on an open connection. Sharing them is the largest single saving
+ * on an authenticated API request.
+ */
+type RequestPools = { pools: Map<string, Pool>; closed: boolean };
 // The Worker entrypoint and the generated Next server are separate bundles.
 // Share the context carrier so both bundles see the same invocation scope.
 const globalForPostgres = globalThis as unknown as {
@@ -130,8 +145,69 @@ export function databaseFailureCode(error: unknown): string {
   return "UNKNOWN";
 }
 
+/**
+ * Connections one invocation may hold at once across all stores. Higher than a
+ * single store's `max` because every store now draws from the same set; a
+ * request that held one connection in a transaction while another store
+ * queried used to get that second connection from its own pool, and still must.
+ */
+export const SHARED_REQUEST_POOL_MAX = 10;
+
+function shareKey(options: PoolConfig): string {
+  const {
+    max: _max,
+    idleTimeoutMillis: _idle,
+    connectionTimeoutMillis: _connect,
+    ...rest
+  } = options;
+  void _max;
+  void _idle;
+  void _connect;
+  try {
+    return JSON.stringify(rest, Object.keys(rest).sort());
+  } catch {
+    return String(options.connectionString ?? "");
+  }
+}
+
+const QUERY_TIMEOUT_CODES = new Set(["QUERY_TIMEOUT", "CONNECT_TIMEOUT", "57014"]);
+
+/** Times one database call into the request's timing context (request-timing.ts), if one is open. */
+async function timedQuery<T>(run: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  try {
+    const result = await run();
+    noteDatabaseQuery(Date.now() - started);
+    return result;
+  } catch (error) {
+    let timedOut = false;
+    try {
+      timedOut = QUERY_TIMEOUT_CODES.has(databaseFailureCode(error));
+    } catch {
+      timedOut = false;
+    }
+    noteDatabaseQuery(Date.now() - started, timedOut);
+    throw error;
+  }
+}
+
+/** Wraps a checked-out client's `query` so transactions are timed too. */
+function timeClient(client: PoolClient): PoolClient {
+  const marked = client as PoolClient & { __tradecatchTimed?: boolean };
+  if (marked.__tradecatchTimed) return client;
+  const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+  marked.__tradecatchTimed = true;
+  (client as unknown as { query: (...args: unknown[]) => unknown }).query = (...args: unknown[]) => {
+    // Callback-style calls are passed through untouched.
+    if (typeof args[args.length - 1] === "function") return query(...args);
+    return timedQuery(() => query(...args) as Promise<unknown>);
+  };
+  return client;
+}
+
 function managedPool(options: PoolConfig): Pool {
   const pool = new Pool(withPoolDefaults(options));
+  pool.on("connect", () => noteDatabaseConnect());
   // pg forwards disconnected idle-client errors to the pool, after removing
   // that client. Without a listener EventEmitter throws outside query catches,
   // which can surface as an unhandled CloudflareSocket rejection. Do not retry
@@ -199,13 +275,18 @@ export function createPostgresPool(options: PoolConfig): Pool {
   const target = managedPool(options);
   if (!("WebSocketPair" in globalThis)) return target;
 
+  const key = shareKey(options);
+
   function currentPool(): Pool | undefined {
     const scope = requestPools.getStore();
     if (!scope || scope.closed) return undefined;
-    let scoped = scope.pools.get(target);
+    let scoped = scope.pools.get(key);
     if (!scoped) {
-      scoped = managedPool(options);
-      scope.pools.set(target, scoped);
+      scoped = managedPool({
+        ...options,
+        max: Math.max(options.max ?? 0, SHARED_REQUEST_POOL_MAX),
+      });
+      scope.pools.set(key, scoped);
     }
     return scoped;
   }
@@ -215,10 +296,11 @@ export function createPostgresPool(options: PoolConfig): Pool {
       if (property === "query") {
         return async (...args: unknown[]) => {
           const current = currentPool();
-          if (current) return Reflect.apply(current.query, current, args);
+          if (current)
+            return timedQuery(() => Reflect.apply(current.query, current, args));
           const scoped = managedPool(options);
           try {
-            return await Reflect.apply(scoped.query, scoped, args);
+            return await timedQuery(() => Reflect.apply(scoped.query, scoped, args));
           } finally {
             await scoped.end();
           }
@@ -227,10 +309,10 @@ export function createPostgresPool(options: PoolConfig): Pool {
       if (property === "connect") {
         return async () => {
           const current = currentPool();
-          if (current) return current.connect();
+          if (current) return timeClient(await current.connect());
           const scoped = managedPool(options);
           try {
-            const client = await scoped.connect();
+            const client = timeClient(await scoped.connect());
             const release = client.release.bind(client);
             client.release = () => {
               release(true);
@@ -248,6 +330,33 @@ export function createPostgresPool(options: PoolConfig): Pool {
       return Reflect.get(pool, property, receiver);
     },
   });
+}
+
+/**
+ * Whether independent reads should run one after another instead of together.
+ * True inside a Worker request scope: connections there live only as long as
+ * the request, so reads started together each open a new connection, and a new
+ * connection costs several round trips (TCP, TLS, authentication) where a query
+ * on an open one costs one. Measured 2026-12-22 against the production pooler,
+ * member dashboard request: 1.35-1.50 s with the account lookups in a row on
+ * one connection, 1.79-2.09 s with them in parallel on three. On a warm pool
+ * (Node) the parallel form is faster, so this is false there.
+ */
+export function prefersSequentialReads(): boolean {
+  if (!("WebSocketPair" in globalThis)) return false;
+  const scope = requestPools.getStore();
+  return Boolean(scope && !scope.closed);
+}
+
+/** Runs independent reads together, or in a row where that is faster (see prefersSequentialReads). */
+export async function independentReads<T extends readonly unknown[]>(
+  reads: { [K in keyof T]: () => Promise<T[K]> },
+): Promise<T> {
+  if (!prefersSequentialReads())
+    return Promise.all(reads.map((read) => read())) as unknown as Promise<T>;
+  const results: unknown[] = [];
+  for (const read of reads) results.push(await read());
+  return results as unknown as T;
 }
 
 let sharedPool: Pool | null = null;
