@@ -559,7 +559,6 @@ test.describe("profile icon on a phone and on a desktop", () => {
     await workspaceSession(page);
     const checks: string[] = [];
     const errors: string[] = [];
-    const visited = trackVisits(page);
     page.on("request", (request) => {
       if (request.url().includes("/api/auth/session")) checks.push(request.url());
     });
@@ -569,6 +568,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
     const icon = await expectIcon(page, "signed_in", "My dashboard", "/app");
     expect(checks).toHaveLength(1);
 
+    const visited = trackVisits(page);
     await icon.click({ clickCount: 15, delay: 0 });
     await expect(page).toHaveURL(/\/app\/?$/);
     await page.waitForTimeout(1_000);
@@ -576,7 +576,7 @@ test.describe("profile icon on a phone and on a desktop", () => {
 
     expect(errors).toEqual([]);
     expect(checks, "one check on load, one for all the clicks").toHaveLength(2);
-    expect(visited).toEqual(["/", "/app"]);
+    expect(visited).toEqual(["/app"]);
   });
 
   test("NAV-12 a burst of scripted clicks, signed out, ends once on sign-in and stays there", async ({ page }) => {
