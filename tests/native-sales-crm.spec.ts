@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { totpCode } from "../src/product/security/totp";
+import { ADMINS, adminSession } from "./support/admin-session";
 
 test("platform sales dashboard requires MFA and an admin token, renders safely, and recovers from errors", async ({
   page,
@@ -131,4 +132,59 @@ test("platform sales dashboard requires MFA and an admin token, renders safely, 
     path: testInfo.outputPath("native-sales-crm.png"),
     fullPage: true,
   });
+});
+
+test("the sales leads page never stays on loading: stalled renewal, stalled body, expired admin token", async ({
+  page,
+}) => {
+  await adminSession(page, ADMINS.super("36"));
+  const API = "**/api/admin/sales-leads*";
+  const empty = { ok: true, page: 1, hasMore: false, leads: [] };
+  const failed = page
+    .getByRole("alert")
+    .filter({ hasText: "No answer arrived in time." });
+  const loading = page.getByText("Loading sales leads…");
+  await page.clock.install();
+
+  // The API answers 401 and the sign-in renewal never answers. This used to hold the page for good.
+  await page.route("**/api/auth/refresh", () => {});
+  await page.route(API, (route) =>
+    route.fulfill({ status: 401, json: { error: "Not signed in." } }),
+  );
+  const renewal = page.waitForRequest("**/api/auth/refresh");
+  await page.goto("/admin/sales");
+  await expect(loading).toBeVisible();
+  await renewal;
+  await page.clock.runFor(9_000);
+  await expect(page.getByText("taking longer than usual")).toBeVisible();
+  await page.clock.runFor(22_000);
+  await expect(loading).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ }).first()).toBeVisible();
+
+  // Retry works once the service is back.
+  await page.unroute("**/api/auth/refresh");
+  await page.unroute(API);
+  await page.route(API, (route) => route.fulfill({ json: empty }));
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByText("No sales leads yet.")).toBeVisible();
+
+  // A request that never answers ends as a timeout.
+  await page.unroute(API);
+  await page.route(API, () => {});
+  await page.reload();
+  await expect(loading).toBeVisible();
+  await page.clock.runFor(31_000);
+  await expect(failed).toBeVisible();
+  await expect(loading).toHaveCount(0);
+
+  // The two-hour administrator token ran out while the page was open: it is renewed, not reported.
+  await page.unroute(API);
+  await page.context().clearCookies({ name: "tc_admin" });
+  const token = page.waitForResponse("**/api/auth/admin-token");
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  expect((await token).status()).toBe(200);
+  // The harness has no database, so the authorized answer is the storage error.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Sales leads could not be loaded." }),
+  ).toBeVisible();
 });

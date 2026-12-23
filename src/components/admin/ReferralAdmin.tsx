@@ -9,9 +9,23 @@ import type {
   RewardRecord,
 } from "@/product/referrals/model";
 
-import { BusyLabel, InlineStatus } from "@/components/ui/Spinner";
+import { BusyLabel } from "@/components/ui/Spinner";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
+import { adminFetch } from "./console/api";
+import {
+  Badge,
+  DataTable,
+  PageHeader,
+  Panel,
+  Tile,
+  card,
+  secondaryButton,
+  statusTone,
+  type Column,
+} from "./console/ui";
+import { LoadingRegion, SkeletonRows, SkeletonTiles } from "@/components/ui/Skeleton";
+
 type Snapshot = {
   settings: ReferralSettings;
   rows: { referral: ReferralRecord; reward: RewardRecord | null }[];
@@ -184,9 +198,9 @@ const copy = {
   },
 };
 
-const INPUT = "rounded-md border border-navy/20 bg-white px-2 py-1.5 text-sm text-navy";
-const BUTTON =
-  "rounded-md border border-navy/20 bg-white px-3 py-1.5 text-sm font-medium text-navy hover:bg-navy/5 disabled:opacity-50";
+const INPUT =
+  "min-h-10 max-w-full rounded-md border border-navy/20 bg-white px-3 py-2 text-sm text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60";
+const BUTTON = secondaryButton;
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
@@ -212,9 +226,7 @@ export function ReferralAdmin() {
     setLoading(true);
     setError(false);
     try {
-      const response = await timedFetch("/api/admin/referrals", { cache: "no-store" });
-      if (!response.ok) throw new Error();
-      const body = (await response.json()) as Snapshot;
+      const body = await adminFetch<Snapshot>("/api/admin/referrals");
       setData(body);
       setDraft(body.settings);
     } catch {
@@ -262,14 +274,13 @@ export function ReferralAdmin() {
       return;
     }
     try {
-      const response = await timedFetch(`/api/admin/referrals?rewardId=${encodeURIComponent(rewardId)}`, {
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const body = (await response.json()) as { events: ReferralEvent[] };
+      const body = await adminFetch<{ events: ReferralEvent[] }>(
+        `/api/admin/referrals?rewardId=${encodeURIComponent(rewardId)}`,
+      );
       setEvents((prev) => ({ ...prev, [rewardId]: body.events }));
     } catch {
-      // The history simply stays closed; the button can be pressed again.
+      // The history stays closed; the button can be pressed again.
+      setMessage(t.error);
     }
   }
 
@@ -303,41 +314,154 @@ export function ReferralAdmin() {
   const money = (cents: number) =>
     new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
 
-  if (loading && !data) return <InlineStatus>{t.load}</InlineStatus>;
+  type Row = Snapshot["rows"][number];
+  const flagsOf = ({ referral, reward }: Row) => [
+    ...new Set([...(referral.reviewFlags ?? []), ...(reward?.reviewFlags ?? [])]),
+  ];
+  const columns: Column<Row>[] = [
+    {
+      id: "referrer",
+      header: t.cols.referrer,
+      cell: ({ referral }) => <>{referral.referrerBusinessName}<br /><span className="text-xs text-navy/70">{referral.referrerOrganizationId}</span></>,
+    },
+    {
+      id: "referred",
+      header: t.cols.referred,
+      primary: true,
+      cell: ({ referral }) => <>{referral.referredBusinessName}<br /><span className="text-xs text-navy/70">{referral.referredOrganizationId}</span></>,
+    },
+    { id: "registered", header: t.cols.registered, cell: ({ referral }) => date(referral.registeredAt) },
+    {
+      id: "status",
+      header: t.cols.status,
+      cell: ({ referral }) => (
+        <>
+          <Badge tone={referral.status === "qualified" ? "good" : statusTone(referral.status)}>{t.referralStatus[referral.status]}</Badge>
+          {referral.rejectionReason ? <span className="block text-xs text-red-700">{referral.rejectionReason}</span> : null}
+        </>
+      ),
+    },
+    {
+      id: "reward",
+      header: t.cols.reward,
+      cell: ({ referral, reward }) => {
+        const flags = flagsOf({ referral, reward });
+        return (
+          <>
+            {reward ? (
+            <>
+              <strong>{money(reward.amountCents)}</strong> · {t.rewardKind[reward.kind ?? "plan"]} · {t.plans[reward.plan]}
+              <span className="my-1 block"><Badge tone={statusTone(reward.status)}>{t.rewardStatus[reward.status]}{reward.livemode ? "" : " (test)"}</Badge></span>
+              {reward.status === "pending" ? <span className="block text-xs text-navy/70">{t.eligibleOn} {date(reward.eligibleAt)}</span> : null}
+              {reward.giftCardReference ? <span className="block font-mono text-xs">{reward.giftCardReference}</span> : null}
+              {reward.rejectionReason ? <span className="block text-xs text-red-700">{reward.rejectionReason}</span> : null}
+            </>
+          ) : "—"}
+          {flags.length > 0 ? (
+            <ul className="mt-1 list-disc pl-4 text-xs text-amber-800">
+              {flags.map((flag) => <li key={flag}>{t.flags[flag] ?? flag}</li>)}
+            </ul>
+          ) : null}
+          </>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: t.cols.actions,
+      cell: ({ referral, reward }) => {
+        const flags = flagsOf({ referral, reward });
+        return reward ? (
+            <div className="flex flex-col gap-2 md:min-w-52">
+              {reward.status === "pending" ? (
+                <>
+                  {flags.filter((f) => f !== "test_payment").length > 0 ? (
+                    <label className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={!!acknowledged[reward.id]} onChange={(e) => setAcknowledged({ ...acknowledged, [reward.id]: e.target.checked })} />
+                      {t.acknowledge}
+                    </label>
+                  ) : null}
+                  <button type="button" className={BUTTON} disabled={busy} aria-busy={acting === `approve:${reward.id}`}
+                    onClick={() => void send({ action: "approve", rewardId: reward.id, acknowledgeFlags: !!acknowledged[reward.id] }, t.saved)}>
+                    <BusyLabel pending={acting === `approve:${reward.id}`} busyLabel={t.saving}>{t.approve}</BusyLabel>
+                  </button>
+                </>
+              ) : null}
+              {reward.status === "approved" ? (
+                <div className="flex flex-col gap-1">
+                  <input className={INPUT} aria-label={t.reference} placeholder={t.reference} maxLength={80}
+                    value={references[reward.id] ?? ""} onChange={(e) => setReferences({ ...references, [reward.id]: e.target.value })} />
+                  <button type="button" className={BUTTON} disabled={busy || !(references[reward.id] ?? "").trim()} aria-busy={acting === `issue:${reward.id}`}
+                    onClick={() => void send({ action: "issue", rewardId: reward.id, giftCardReference: references[reward.id] ?? "" }, t.saved)}>
+                    <BusyLabel pending={acting === `issue:${reward.id}`} busyLabel={t.saving}>{t.issue}</BusyLabel>
+                  </button>
+                </div>
+              ) : null}
+              {reward.status === "pending" || reward.status === "approved" ? (
+                <div className="flex flex-col gap-1">
+                  <input className={INPUT} aria-label={t.note} placeholder={t.note} maxLength={500}
+                    value={notes[reward.id] ?? ""} onChange={(e) => setNotes({ ...notes, [reward.id]: e.target.value })} />
+                  <button type="button" className={BUTTON} disabled={busy || (notes[reward.id] ?? "").trim().length < 5} aria-busy={acting === `reject:${reward.id}`}
+                    onClick={() => void send({ action: "reject", rewardId: reward.id, note: notes[reward.id] ?? "" }, t.saved)}>
+                    <BusyLabel pending={acting === `reject:${reward.id}`} busyLabel={t.saving}>{t.reject}</BusyLabel>
+                  </button>
+                </div>
+              ) : null}
+              <button type="button" className="w-fit text-xs underline" onClick={() => void toggleHistory(reward.id)}>
+                {events[reward.id] ? t.hideHistory : t.history}
+              </button>
+              {events[reward.id] ? (
+                <ol className="flex flex-col gap-1 text-xs text-navy/70">
+                  {events[reward.id]!.map((entry) => (
+                    <li key={entry.id}>{date(entry.at)} · {entry.action} · {entry.actor}{entry.detail ? ` · ${entry.detail}` : ""}</li>
+                  ))}
+                </ol>
+              ) : null}
+            </div>
+          ) : null;
+      },
+    },
+  ];
+
+  if (loading && !data) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader title={t.title} intro={t.notice} />
+        <LoadingRegion label={t.load}>
+          <SkeletonTiles count={3} />
+          <SkeletonRows rows={5} columns={5} />
+        </LoadingRegion>
+      </div>
+    );
+  }
   if (error || !data || !draft) {
     return (
-      <div className="flex flex-col gap-3">
-        <p role="alert" className="text-red-700">{t.error}</p>
-        <button type="button" className={BUTTON} onClick={() => void load()}>{t.retry}</button>
+      <div className="flex flex-col gap-5">
+        <PageHeader title={t.title} intro={t.notice} />
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-red-300 bg-red-50 px-5 py-5 text-sm text-red-900">
+          <p>{t.error}</p>
+          <button type="button" className={BUTTON} disabled={loading} aria-busy={loading} onClick={() => void load()}>
+            <BusyLabel pending={loading} busyLabel={t.refreshing}>{t.retry}</BusyLabel>
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-navy">{t.title}</h1>
-          <p className="mt-2 max-w-[48em] text-sm text-navy/70">{t.notice}</p>
-        </div>
-        <button type="button" className={BUTTON} onClick={() => void load()} disabled={loading} aria-busy={loading}>
-          <BusyLabel pending={loading} busyLabel={t.refreshing}>{t.refresh}</BusyLabel>
-        </button>
-      </header>
+    <div className="flex flex-col gap-5">
+      <PageHeader title={t.title} intro={t.notice} onRefresh={() => void load()} loading={loading} />
 
       <p className="min-h-5 text-sm text-navy" role="status" aria-live="polite">{message}</p>
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {(["referrals", "pending", "approved", "issued", "rejected"] as const).map((key) => (
-          <div key={key} className="rounded-md border border-navy/10 bg-white px-4 py-3">
-            <dt className="text-sm text-navy/70">{t.counts[key]}</dt>
-            <dd className="text-2xl font-extrabold text-navy">{data.counts[key]}</dd>
-          </div>
+          <Tile key={key} label={t.counts[key]} value={data.counts[key]} />
         ))}
-      </dl>
+      </div>
 
-      <form onSubmit={saveSettings} className="flex flex-col gap-4 rounded-md border border-navy/10 bg-white px-5 py-4">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.06em] text-navy/50">{t.settingsTitle}</h2>
+      <form onSubmit={saveSettings} className={`${card} flex flex-col gap-4`}>
+        <h2 className="font-heading text-lg font-bold text-navy">{t.settingsTitle}</h2>
         <label className="flex items-center gap-2 text-sm text-navy">
           <input type="checkbox" checked={draft.programEnabled} onChange={(e) => setDraft({ ...draft, programEnabled: e.target.checked })} />
           {t.enabled}
@@ -379,7 +503,7 @@ export function ReferralAdmin() {
               setDraft({ ...draft, websiteBonusCents: Math.round(Number(e.target.value) * 100) || 0 })
             }
           />
-          <span className="text-xs text-navy/60">
+          <span className="text-xs text-navy/70">
             {t.maxNote(
               money(
                 Math.max(0, ...PLANS.map((plan) => draft.rewardsCents[plan] ?? 0)) +
@@ -416,7 +540,7 @@ export function ReferralAdmin() {
             <input type="number" min={0} max={120} className={`${INPUT} w-28`} value={draft.holdDays}
               onChange={(e) => setDraft({ ...draft, holdDays: Math.max(0, Math.min(120, Math.trunc(Number(e.target.value)) || 0)) })} />
           </label>
-          <label className="flex flex-col gap-1 text-sm text-navy">
+          <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm text-navy">
             {t.fulfillment}
             <select className={INPUT} value={draft.fulfillmentMethod}
               onChange={(e) => setDraft({ ...draft, fulfillmentMethod: e.target.value as ReferralSettings["fulfillmentMethod"] })}>
@@ -440,8 +564,8 @@ export function ReferralAdmin() {
         </div>
       </form>
 
-      <form onSubmit={linkReferral} className="flex flex-wrap items-end gap-3 rounded-md border border-navy/10 bg-white px-5 py-4">
-        <h2 className="w-full text-sm font-semibold uppercase tracking-[0.06em] text-navy/50">{t.linkTitle}</h2>
+      <form onSubmit={linkReferral} className={`${card} flex flex-wrap items-end gap-3`}>
+        <h2 className="w-full font-heading text-lg font-bold text-navy">{t.linkTitle}</h2>
         <label className="flex flex-col gap-1 text-sm text-navy">
           {t.organizationId}
           <input className={INPUT} value={linkOrg} onChange={(e) => setLinkOrg(e.target.value)} required />
@@ -455,106 +579,13 @@ export function ReferralAdmin() {
         </button>
       </form>
 
-      <section className="rounded-md border border-navy/10 bg-white px-5 py-4">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.06em] text-navy/50">{t.listTitle}</h2>
+      <Panel title={t.listTitle}>
         {data.rows.length === 0 ? (
-          <p className="mt-3 text-sm text-navy/70">{t.empty}</p>
+          <p className="text-sm text-navy/70">{t.empty}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-sm text-navy">
-              <thead>
-                <tr className="border-b border-navy/10 text-navy/60">
-                  {(["referrer", "referred", "registered", "status", "reward", "actions"] as const).map((col) => (
-                    <th key={col} scope="col" className="py-2 pr-3 font-medium">{t.cols[col]}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map(({ referral, reward }) => {
-                  const flags = [...new Set([...(referral.reviewFlags ?? []), ...(reward?.reviewFlags ?? [])])];
-                  return (
-                    <tr key={referral.id} className="border-b border-navy/5 align-top last:border-0">
-                      <td className="py-2 pr-3">{referral.referrerBusinessName}<br /><span className="text-xs text-navy/50">{referral.referrerOrganizationId}</span></td>
-                      <td className="py-2 pr-3">{referral.referredBusinessName}<br /><span className="text-xs text-navy/50">{referral.referredOrganizationId}</span></td>
-                      <td className="py-2 pr-3">{date(referral.registeredAt)}</td>
-                      <td className="py-2 pr-3">
-                        {t.referralStatus[referral.status]}
-                        {referral.rejectionReason ? <span className="block text-xs text-red-700">{referral.rejectionReason}</span> : null}
-                      </td>
-                      <td className="py-2 pr-3">
-                        {reward ? (
-                          <>
-                            <strong>{money(reward.amountCents)}</strong> · {t.rewardKind[reward.kind ?? "plan"]} · {t.plans[reward.plan]}
-                            <span className="block">{t.rewardStatus[reward.status]}{reward.livemode ? "" : " (test)"}</span>
-                            {reward.status === "pending" ? <span className="block text-xs text-navy/60">{t.eligibleOn} {date(reward.eligibleAt)}</span> : null}
-                            {reward.giftCardReference ? <span className="block font-mono text-xs">{reward.giftCardReference}</span> : null}
-                            {reward.rejectionReason ? <span className="block text-xs text-red-700">{reward.rejectionReason}</span> : null}
-                          </>
-                        ) : "—"}
-                        {flags.length > 0 ? (
-                          <ul className="mt-1 list-disc pl-4 text-xs text-amber-800">
-                            {flags.map((flag) => <li key={flag}>{t.flags[flag] ?? flag}</li>)}
-                          </ul>
-                        ) : null}
-                      </td>
-                      <td className="py-2">
-                        {reward ? (
-                          <div className="flex min-w-56 flex-col gap-2">
-                            {reward.status === "pending" ? (
-                              <>
-                                {flags.filter((f) => f !== "test_payment").length > 0 ? (
-                                  <label className="flex items-center gap-2 text-xs">
-                                    <input type="checkbox" checked={!!acknowledged[reward.id]} onChange={(e) => setAcknowledged({ ...acknowledged, [reward.id]: e.target.checked })} />
-                                    {t.acknowledge}
-                                  </label>
-                                ) : null}
-                                <button type="button" className={BUTTON} disabled={busy} aria-busy={acting === `approve:${reward.id}`}
-                                  onClick={() => void send({ action: "approve", rewardId: reward.id, acknowledgeFlags: !!acknowledged[reward.id] }, t.saved)}>
-                                  <BusyLabel pending={acting === `approve:${reward.id}`} busyLabel={t.saving}>{t.approve}</BusyLabel>
-                                </button>
-                              </>
-                            ) : null}
-                            {reward.status === "approved" ? (
-                              <div className="flex flex-col gap-1">
-                                <input className={INPUT} aria-label={t.reference} placeholder={t.reference} maxLength={80}
-                                  value={references[reward.id] ?? ""} onChange={(e) => setReferences({ ...references, [reward.id]: e.target.value })} />
-                                <button type="button" className={BUTTON} disabled={busy || !(references[reward.id] ?? "").trim()} aria-busy={acting === `issue:${reward.id}`}
-                                  onClick={() => void send({ action: "issue", rewardId: reward.id, giftCardReference: references[reward.id] ?? "" }, t.saved)}>
-                                  <BusyLabel pending={acting === `issue:${reward.id}`} busyLabel={t.saving}>{t.issue}</BusyLabel>
-                                </button>
-                              </div>
-                            ) : null}
-                            {reward.status === "pending" || reward.status === "approved" ? (
-                              <div className="flex flex-col gap-1">
-                                <input className={INPUT} aria-label={t.note} placeholder={t.note} maxLength={500}
-                                  value={notes[reward.id] ?? ""} onChange={(e) => setNotes({ ...notes, [reward.id]: e.target.value })} />
-                                <button type="button" className={BUTTON} disabled={busy || (notes[reward.id] ?? "").trim().length < 5} aria-busy={acting === `reject:${reward.id}`}
-                                  onClick={() => void send({ action: "reject", rewardId: reward.id, note: notes[reward.id] ?? "" }, t.saved)}>
-                                  <BusyLabel pending={acting === `reject:${reward.id}`} busyLabel={t.saving}>{t.reject}</BusyLabel>
-                                </button>
-                              </div>
-                            ) : null}
-                            <button type="button" className="w-fit text-xs underline" onClick={() => void toggleHistory(reward.id)}>
-                              {events[reward.id] ? t.hideHistory : t.history}
-                            </button>
-                            {events[reward.id] ? (
-                              <ol className="flex flex-col gap-1 text-xs text-navy/70">
-                                {events[reward.id]!.map((entry) => (
-                                  <li key={entry.id}>{date(entry.at)} · {entry.action} · {entry.actor}{entry.detail ? ` · ${entry.detail}` : ""}</li>
-                                ))}
-                              </ol>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DataTable columns={columns} rows={data.rows} rowKey={({ referral }) => referral.id} caption={t.listTitle} />
         )}
-      </section>
+      </Panel>
     </div>
   );
 }
