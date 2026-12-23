@@ -3,14 +3,12 @@
 import { Link, usePathname } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { motion } from "framer-motion";
 import {
   CalendarDays,
   CreditCard,
   Gift,
   HelpCircle,
   LayoutDashboard,
-  LogOut,
   MessageSquare,
   Phone,
   Settings,
@@ -22,16 +20,18 @@ import { NotificationBell } from "@/components/app/NotificationBell";
 import { SessionKeeper } from "@/components/app/SessionKeeper";
 import { LogoMark } from "@/components/BrandLockup";
 import {
+  AccountFooter,
+  BrandHeader,
+  ICON_CLASS,
+  ICON_STROKE,
+  useLogout,
+} from "@/components/app/shell-parts";
+import {
   Sidebar,
   SidebarBody,
   SidebarLink,
-  useSidebar,
 } from "@/components/ui/sidebar";
 import { planNameOrNull } from "@/lib/plan-names";
-import { useSingleFlight } from "@/lib/client/use-single-flight";
-import { timedFetch } from "@/lib/client/timed-fetch";
-import { BusyLabel } from "@/components/ui/Spinner";
-import { cn } from "@/lib/cn";
 import type { ComponentProps } from "react";
 
 /**
@@ -60,9 +60,6 @@ const NAV_ITEMS = [
 
 const ALL_HREFS: string[] = NAV_ITEMS.map((item) => item.href);
 
-const ICON_CLASS = "h-5 w-5 shrink-0 text-heading";
-const ICON_STROKE = 1.75;
-
 function itemIsActive(pathname: string, href: string): boolean {
   if (href === "/app") return pathname === "/app";
   const matches = pathname === href || pathname.startsWith(`${href}/`);
@@ -72,122 +69,6 @@ function itemIsActive(pathname: string, href: string): boolean {
       other !== href &&
       other.length > href.length &&
       (pathname === other || pathname.startsWith(`${other}/`)),
-  );
-}
-
-function userInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "TC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
-}
-
-function BrandHeader({ href = "/app" as const }: { href?: "/app" }) {
-  const { open, animate } = useSidebar();
-  return (
-    <Link
-      href={href}
-      className="relative z-20 flex items-center gap-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2"
-      aria-label="TradeCatch"
-    >
-      <LogoMark className="h-8 w-8 rounded-[9px]" />
-      <motion.span
-        transition={{ duration: 0 }}
-        animate={{
-          display: animate ? (open ? "inline-block" : "none") : "inline-block",
-          opacity: animate ? (open ? 1 : 0) : 1,
-        }}
-        className="font-cabinet text-[17px] font-extrabold tracking-[-0.03em] text-heading whitespace-pre"
-      >
-        TradeCatch
-      </motion.span>
-    </Link>
-  );
-}
-
-function AccountFooter({
-  userName,
-  orgName,
-  planName,
-  isDemo,
-  demoBadge,
-  onLogout,
-  logoutPending,
-  logoutLabel,
-  loggingOutLabel,
-}: {
-  userName: string;
-  orgName: string;
-  planName: string | null;
-  isDemo: boolean;
-  demoBadge: string;
-  onLogout: () => void;
-  logoutPending: boolean;
-  logoutLabel: string;
-  loggingOutLabel: string;
-}) {
-  const { open, animate } = useSidebar();
-  const initials = userInitials(userName);
-
-  return (
-    <div className="flex flex-col gap-3 border-t border-[rgb(var(--ink-rgb)/0.08)] pt-4">
-      <div className="flex items-center gap-2 px-2 py-1">
-        <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy text-[11px] font-semibold tracking-wide text-white"
-          aria-hidden
-        >
-          {initials}
-        </span>
-        <motion.div
-          transition={{ duration: 0 }}
-          animate={{
-            display: animate ? (open ? "block" : "none") : "block",
-            opacity: animate ? (open ? 1 : 0) : 1,
-          }}
-          className="min-w-0"
-        >
-          <p className="truncate text-sm font-medium text-heading">
-            {userName}
-          </p>
-          <p className="truncate text-xs text-muted">
-            {planName ? `${orgName} · ${planName}` : orgName}
-            {isDemo ? ` · ${demoBadge}` : null}
-          </p>
-        </motion.div>
-      </div>
-      <button
-        type="button"
-        disabled={logoutPending}
-        aria-busy={logoutPending || undefined}
-        aria-label={logoutLabel}
-        title={!open && animate ? logoutLabel : undefined}
-        onClick={onLogout}
-        className={cn(
-          "group/sidebar flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-muted",
-          "hover:bg-[rgb(var(--ink-rgb)/0.05)] hover:text-heading",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2",
-          "disabled:cursor-not-allowed disabled:opacity-60",
-        )}
-      >
-        <LogOut className={ICON_CLASS} strokeWidth={ICON_STROKE} aria-hidden />
-        <motion.span
-          transition={{ duration: 0 }}
-          animate={{
-            display: animate
-              ? open
-                ? "inline-block"
-                : "none"
-              : "inline-block",
-            opacity: animate ? (open ? 1 : 0) : 1,
-          }}
-          className="whitespace-pre"
-        >
-          <BusyLabel pending={logoutPending} busyLabel={loggingOutLabel}>
-            {logoutLabel}
-          </BusyLabel>
-        </motion.span>
-      </button>
-    </div>
   );
 }
 
@@ -229,15 +110,7 @@ export function AppShell({
     setOpen(false);
   }
 
-  const logoutFlight = useSingleFlight();
-  async function logoutHandler() {
-    try {
-      await timedFetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      return;
-    }
-    window.location.href = locale === "fr" ? "/fr/connexion" : "/login";
-  }
+  const logout = useLogout(locale);
 
   const visibleItems = NAV_ITEMS.filter(
     (item) => !("professionalOnly" in item) || appointmentsEnabled,
@@ -312,12 +185,11 @@ export function AppShell({
           </div>
           <AccountFooter
             userName={userName}
-            orgName={orgName}
-            planName={planName}
-            isDemo={isDemo}
-            demoBadge={t("demoAccountBadge")}
-            onLogout={() => void logoutFlight.run(logoutHandler)}
-            logoutPending={logoutFlight.pending}
+            detail={[planName ? `${orgName} · ${planName}` : orgName, isDemo ? t("demoAccountBadge") : null]
+              .filter(Boolean)
+              .join(" · ")}
+            onLogout={logout.run}
+            logoutPending={logout.pending}
             logoutLabel={t("nav.logout")}
             loggingOutLabel={t("nav.loggingOut")}
           />

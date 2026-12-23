@@ -132,11 +132,13 @@ export function DesktopSidebar({
         width: animate ? (open ? "300px" : "60px") : "300px",
       }}
       transition={{ duration: 0.2, ease: "easeInOut" }}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocusCapture={() => setOpen(true)}
+      // Always expanded when it does not animate: opening it then would only
+      // open the hidden mobile drawer, which locks the page's scroll.
+      onMouseEnter={() => animate && setOpen(true)}
+      onMouseLeave={() => animate && setOpen(false)}
+      onFocusCapture={() => animate && setOpen(true)}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        if (animate && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
           setOpen(false);
         }
       }}
