@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { POST as resetDemo } from "../../src/app/api/ops/demo/reset/route";
-import { DEMO_RESET_CONFIRMATION } from "../../src/product/demo/reset-demo-data";
+import {
+  assertResettable,
+  DEMO_RESET_CONFIRMATION,
+  DemoResetRefusedError,
+} from "../../src/product/demo/reset-demo-data";
 
 const KEYS = [
   "NODE_ENV",
@@ -61,6 +65,34 @@ describe("demo reset API", () => {
     );
 
     assert.equal(response.status, 404);
+  });
+
+  it("returns 404 on a development server that has production settings", async () => {
+    setNodeEnv("development");
+    process.env.TRADECATCH_ENV = "production";
+    process.env.MISSED_CALL_OPS_SECRET = "ops-secret";
+    process.env.MISSED_CALL_DURABLE_STORE = "1";
+    process.env.DATABASE_URL = "postgres://nobody@127.0.0.1:1/none";
+    const response = await resetDemo(
+      new NextRequest("http://localhost/api/ops/demo/reset", {
+        method: "POST",
+        headers: { authorization: "Bearer ops-secret", "x-ops-actor": "tester", "content-type": "application/json" },
+        body: JSON.stringify({ confirm: DEMO_RESET_CONFIRMATION }),
+      }),
+    );
+    assert.equal(response.status, 404);
+  });
+
+  it("the database label outranks every setting, and an unlabelled database needs an explicit opt-in", () => {
+    const refused = (label: string | null, env: Record<string, string>) =>
+      assert.throws(() => assertResettable(label, env), DemoResetRefusedError, JSON.stringify([label, env]));
+    refused("production", { TRADECATCH_ENV: "staging", TRADECATCH_ALLOW_DEMO_RESET: "1" });
+    refused("staging", { TRADECATCH_ENV: "production", TRADECATCH_ALLOW_DEMO_RESET: "1" });
+    refused(null, { NODE_ENV: "development" });
+    assertResettable("staging", { TRADECATCH_ENV: "staging" });
+    assertResettable("development", { NODE_ENV: "development" });
+    assertResettable(null, { TRADECATCH_ENV: "staging" });
+    assertResettable(null, { NODE_ENV: "development", TRADECATCH_ALLOW_DEMO_RESET: "1" });
   });
 
   it("resets the in-memory staging demo client", async () => {

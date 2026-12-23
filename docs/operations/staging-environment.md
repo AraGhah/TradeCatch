@@ -28,6 +28,10 @@ from this agent and must not use production credentials.
    TRADECATCH_ENV=staging DATABASE_URL='postgres://…staging…' npm run db:schema
    TRADECATCH_ENV=staging DATABASE_URL='postgres://…staging…' MISSED_CALL_DURABLE_STORE=1 npm run db:seed:staging
    ```
+   Then label it, so it can never be mistaken for production:
+   ```bash
+   DATABASE_URL='postgres://…staging…' node scripts/mark-database-environment.js staging --yes
+   ```
 3. **Create the staging Worker secrets** (never commit values):
    ```bash
    wrangler secret put DATABASE_URL --env staging

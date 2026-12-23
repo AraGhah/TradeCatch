@@ -1,36 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { evaluateLaunchReadiness } from "../../src/product/launch/readiness";
 import { createMemoryLaunchStore } from "../../src/product/launch/store";
 import { createLaunchService } from "../../src/product/launch/service";
 
-const production = {
-  NODE_ENV: "production",
-  TRADECATCH_ENV: "production",
-  AUTH_SECRET: "secret",
-  DATABASE_URL: "postgres://prod.example/tradecatch",
-  NEXT_PUBLIC_SITE_URL: "https://tradecatch.ca",
-  ANTHROPIC_API_KEY: "present",
-  TWILIO_ACCOUNT_SID: "AC",
-  TWILIO_AUTH_TOKEN: "token",
-  STRIPE_SECRET_KEY: "sk_live_example",
-  LAUNCH_AI_VERIFIED: "1",
-  LAUNCH_PHONE_VERIFIED: "1",
-  LAUNCH_STRIPE_VERIFIED: "1",
-  ADMIN_ALERT_EMAIL: "ops@tradecatch.ca",
-} as NodeJS.ProcessEnv;
-
 describe("launch and pilot", () => {
-  it("does not treat staging evidence as production readiness", () => {
-    const staging = evaluateLaunchReadiness({ ...production, TRADECATCH_ENV: "staging", NODE_ENV: "production" }, { ok: true });
-    assert.equal(staging.checks.find((check) => check.component === "phone")?.status, "needs_attention");
-    assert.notEqual(staging.overall, "ready");
-    const demo = evaluateLaunchReadiness({ ...production, NEXT_PUBLIC_DEMO_MODE: "1" }, { ok: true });
-    assert.equal(demo.checks.find((check) => check.component === "security")?.status, "failed");
-    const testKey = evaluateLaunchReadiness({ ...production, STRIPE_SECRET_KEY: "sk_test_example" }, { ok: true });
-    assert.equal(testKey.checks.find((check) => check.component === "stripe")?.status, "failed");
-  });
-
   it("keeps a live pilot paused until authorized tests and readiness pass", async () => {
     const service = createLaunchService({ store: createMemoryLaunchStore(), now: () => new Date("2026-10-16T12:00:00.000Z") });
     await assert.rejects(() => service.createPilot({

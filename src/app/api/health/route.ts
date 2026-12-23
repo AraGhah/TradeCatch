@@ -19,21 +19,11 @@ import {
   validateClientConfig,
 } from "@/product/missed-call/client-config";
 import { getPgPool } from "@/lib/postgres-pool";
+import { REQUIRED_SCHEMA_MIGRATIONS } from "@/lib/required-migrations";
 import { OUTBOUND_STALE_SENDING_MS } from "@/product/missed-call/store";
 import { receptionistReadiness } from "@/product/receptionist/runtime";
 
 export const dynamic = "force-dynamic";
-
-const REQUIRED_SCHEMA_MIGRATIONS = [
-  "schema.sql",
-  "002_saas_foundation",
-  "003_starter_features",
-  "004_growth_and_settings",
-  "005_crm_webhook_dlq",
-  // Every inbound text is saved here before Twilio is answered: without it the
-  // webhook returns 503 and no customer text is ever replied to.
-  "sms_receptionist_inbox",
-] as const;
 
 /** Any of these means a single legacy MISSED_CALL_* client is (meant to be) configured. */
 const LEGACY_CLIENT_ENV_KEYS = [

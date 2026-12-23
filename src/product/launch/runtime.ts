@@ -1,4 +1,8 @@
 import { getPgPool } from "@/lib/postgres-pool";
+import { getReliabilityStore } from "@/product/reliability/runtime";
+import { getAuthSecret } from "@/product/saas/auth/secret";
+import { signSessionClaims, verifySessionClaims } from "@/product/saas/auth/session-token";
+import { collectLaunchEvidence } from "./evidence";
 import { evaluateLaunchReadiness } from "./readiness";
 import { createLaunchService } from "./service";
 import { createMemoryLaunchStore, type LaunchStore, type PilotAccount, type PilotFeature } from "./store";
@@ -18,19 +22,38 @@ export function getLaunchService() {
   return createLaunchService({ store: store(), now: () => new Date() });
 }
 
+/** Signs a throwaway session with the configured secret and checks that only the untouched one verifies. */
+async function checkSessionSigning(): Promise<boolean> {
+  const secret = getAuthSecret();
+  if (!secret) return false;
+  const token = await signSessionClaims(
+    {
+      sid: "readiness",
+      uid: "readiness",
+      oid: "readiness",
+      plan: "essential",
+      exp: Math.floor(Date.now() / 1000) + 60,
+    },
+    secret,
+  );
+  const [header, payload, signature] = token.split(".");
+  const tampered = `${header}.${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+  const [valid, forged] = await Promise.all([
+    verifySessionClaims(token, secret),
+    verifySessionClaims(tampered, secret),
+  ]);
+  return valid?.sid === "readiness" && forged === null;
+}
+
 export async function currentReadiness() {
-  let database: { ok: boolean; error?: string } = { ok: false, error: "not_checked" };
   const url = process.env.DATABASE_URL?.trim();
-  if (url) {
-    try {
-      const { getPgPool } = await import("@/lib/postgres-pool");
-      await getPgPool(url).query("SELECT 1");
-      database = { ok: true };
-    } catch {
-      database = { ok: false, error: "required query failed" };
-    }
-  }
-  return evaluateLaunchReadiness(process.env, database);
+  const evidence = await collectLaunchEvidence({
+    db: url ? getPgPool(url) : undefined,
+    now: () => new Date(),
+    listServices: () => getReliabilityStore().listHealth(),
+    checkSessionSigning,
+  });
+  return evaluateLaunchReadiness(process.env, evidence);
 }
 
 function postgresStore(connectionString: string): LaunchStore {

@@ -78,6 +78,13 @@ describe("TradeCatch environment isolation", () => {
     assert.equal(isDemoModeVisible({ ...staging, NEXT_PUBLIC_DEMO_MODE: "1" }), true);
   });
 
+  it("keeps the sandbox closed on a development server given production settings", () => {
+    const local = { NODE_ENV: "development", TRADECATCH_ENV: "production" };
+    assert.equal(isOpsSandboxEnabled(local), false);
+    assert.equal(isOpsSandboxEnabled({ ...local, MISSED_CALL_SANDBOX: "1" }), true);
+    assert.equal(isOpsSandboxEnabled({ NODE_ENV: "development" }), true);
+  });
+
   it("allows live SMS on staging only when explicitly requested", () => {
     assert.equal(
       shouldUseDryRunSms({

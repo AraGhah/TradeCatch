@@ -1,7 +1,7 @@
 import { readJsonBounded } from "@/lib/request-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isRealProductionRuntime, isStagingRuntime } from "@/lib/environment";
+import { isStagingRuntime, resolveTradeCatchEnv } from "@/lib/environment";
 import {
   authorizeOpsRequest,
   getOpsSecret,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/ops-auth";
 import {
   DEMO_RESET_CONFIRMATION,
+  DemoResetRefusedError,
   resetDemoData,
 } from "@/product/demo/reset-demo-data";
 
@@ -27,7 +28,9 @@ const bodySchema = z
  * Never available on the live production deployment.
  */
 export async function POST(request: NextRequest) {
-  if (isRealProductionRuntime()) {
+  // Not isRealProductionRuntime(): a development server started with production
+  // settings is not a production build, but its database is the live one.
+  if (resolveTradeCatchEnv() === "production") {
     return NextResponse.json(
       { error: "Demo reset is not available in production." },
       { status: 404 },
@@ -89,6 +92,8 @@ export async function POST(request: NextRequest) {
       ...result,
     });
   } catch (error) {
+    if (error instanceof DemoResetRefusedError)
+      return NextResponse.json({ error: error.message }, { status: 403 });
     console.error("[ops/demo/reset]", error);
     return NextResponse.json(
       { error: "Failed to reset demo data." },
@@ -98,7 +103,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (isRealProductionRuntime()) {
+  if (resolveTradeCatchEnv() === "production") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   if (!authorizeOpsRequest(request)) {
