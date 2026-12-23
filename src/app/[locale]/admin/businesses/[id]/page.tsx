@@ -2,6 +2,9 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { BusinessControls } from "@/components/admin/BusinessControls";
 import { BusinessProfile } from "@/components/admin/console/BusinessProfile";
+import { PageHeader, Panel } from "@/components/admin/console/ui";
+import { StatGrid } from "@/components/admin/PlatformWidgets";
+import { RetryNotice } from "@/components/admin/RetryNotice";
 import { Link } from "@/i18n/navigation";
 import { loadPlatformSnapshot } from "@/product/admin/platform-snapshot";
 import { ReceptionistSettingsForm } from "@/components/app/ReceptionistSettingsForm";
@@ -29,13 +32,17 @@ export default async function AdminBusinessPage({
   const members = await store.listMembershipsForOrganization(id);
   const users = await store.listUsers(members.map((member) => member.userId));
   const byId = new Map(users.map((user) => [user.id, user]));
-  const snapshot = await loadPlatformSnapshot();
-  const usage = snapshot.rows.find((row) => row.id === id);
-  let recording = false;
+  // Null means "could not be read", which the page says; it is not the same as zero or off.
+  const snapshot = await loadPlatformSnapshot().catch((error: unknown) => {
+    console.error("[admin] business usage failed", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
+  const usage = snapshot?.rows.find((row) => row.id === id);
+  let recording: boolean | null;
   try {
     recording = (await loadPrivacySettings(id)).callRecordingEnabled;
   } catch {
-    recording = false;
+    recording = null;
   }
 
   // The receptionist profile needs the linked phone client (hours, timezone).
@@ -53,35 +60,31 @@ export default async function AdminBusinessPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-heading text-2xl font-extrabold text-navy">
-          {org.name}
-        </h1>
-        <p className="mt-2 text-sm text-navy/70">{t("noPassword")}</p>
-      </header>
-      <section className="rounded-md border border-navy/10 bg-white p-4 text-sm text-navy">
-        <h2 className="font-semibold">{t("profile")}</h2>
-        <p className="mt-2">
-          {recording ? t("recordingOn") : t("recordingOff")}
-        </p>
-        <Link href="/admin/support" className="mt-3 inline-block underline">
+      <PageHeader title={org.name} intro={t("noPassword")} />
+      <Panel title={t("profile")}>
+        {recording === null ? (
+          <RetryNotice />
+        ) : (
+          <p className="text-sm text-navy">{recording ? t("recordingOn") : t("recordingOff")}</p>
+        )}
+        <Link href="/admin/support" className="w-fit text-sm text-navy underline">
           {t("supportLink")}
         </Link>
-      </section>
+      </Panel>
       <BusinessProfile organizationId={org.id} />
-      <section className="grid gap-3 sm:grid-cols-3">
-        <p className="rounded-md border border-navy/10 bg-white px-4 py-3 text-sm">
-          {t("leads")}: {usage?.leads ?? 0}
-        </p>
-        <p className="rounded-md border border-navy/10 bg-white px-4 py-3 text-sm">
-          {t("calls")}: {usage?.calls ?? 0}
-        </p>
-        <p className="rounded-md border border-navy/10 bg-white px-4 py-3 text-sm">
-          {t("appointments")}: {usage?.appointments ?? 0}
-        </p>
-      </section>
+      {snapshot ? (
+        <StatGrid
+          items={[
+            { label: t("leads"), value: String(usage?.leads ?? 0) },
+            { label: t("calls"), value: String(usage?.calls ?? 0) },
+            { label: t("appointments"), value: String(usage?.appointments ?? 0) },
+          ]}
+        />
+      ) : (
+        <RetryNotice />
+      )}
       <section className="flex flex-col gap-3">
-        <h2 className="font-semibold text-navy">{tr("headline")}</h2>
+        <h2 className="font-heading text-lg font-bold text-navy">{tr("headline")}</h2>
         {client ? (
           <ReceptionistSettingsForm
             organizationId={org.id}
@@ -91,7 +94,7 @@ export default async function AdminBusinessPage({
             voiceCapabilities={voiceCapabilitiesForPlan(org.plan)}
           />
         ) : (
-          <p className="rounded-md border border-navy/15 bg-white px-4 py-3 text-sm text-navy/80">
+          <p className="rounded-xl border border-navy/10 bg-white px-5 py-4 text-sm text-navy/80">
             {tr("notLinked")}
           </p>
         )}

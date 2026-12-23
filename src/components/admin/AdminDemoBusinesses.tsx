@@ -1,12 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { PlanId } from "@/product/saas/entitlements";
 
-import { BusyLabel, InlineStatus } from "@/components/ui/Spinner";
+import { BusyLabel } from "@/components/ui/Spinner";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
+import { useAdminData } from "./console/api";
+import {
+  Badge,
+  DataState,
+  Notice,
+  card,
+  dangerButton,
+  inputClass,
+  primaryButton,
+  secondaryButton,
+  statusTone,
+  useLoadErrorText,
+} from "./console/ui";
+
 type Business = {
   id: string;
   name: string;
@@ -49,14 +63,13 @@ const EMPTY_FORM: FormState = {
 export function AdminDemoBusinesses() {
   const t = useTranslations("admin");
   const locale = useLocale();
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const loadError = useLoadErrorText();
+  const list = useAdminData<{ businesses?: Business[] }>("/api/admin/demo-businesses");
+  const businesses = list.data?.businesses ?? [];
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [, startTransition] = useTransition();
-  // False until the list has been read once: "No demo businesses yet" is a claim about a list we have not seen.
-  const [loaded, setLoaded] = useState(false);
   // Which action is running ("create", "seed:<id>", ...). Only that button shows its busy words; the others wait so two changes never overlap.
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const busy = busyKey !== null;
@@ -79,33 +92,6 @@ export function AdminDemoBusinesses() {
       setBusyKey(null);
     }
   }
-
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const res = await timedFetch("/api/admin/demo-businesses");
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        businesses?: Business[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(json.error || t("errors.load"));
-        return;
-      }
-      setBusinesses(json.businesses ?? []);
-    } catch {
-      setError(t("errors.load"));
-    } finally {
-      setLoaded(true);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    startTransition(() => {
-      void load();
-    });
-  }, [load]);
 
   const createBusiness = useGuarded(createBusinessHandler);
   async function createBusinessHandler(event: React.FormEvent) {
@@ -149,7 +135,7 @@ export function AdminDemoBusinesses() {
       setFormOpen(false);
       setForm(EMPTY_FORM);
       setMessage(t("created"));
-      await load();
+      list.refresh();
     });
   }
 
@@ -207,7 +193,7 @@ export function AdminDemoBusinesses() {
         return;
       }
       setMessage(t("deleted"));
-      await load();
+      list.refresh();
     });
   }
 
@@ -231,39 +217,35 @@ export function AdminDemoBusinesses() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-heading text-xl font-extrabold text-navy">
             {t("headline")}
           </h2>
-          <p className="mt-2 max-w-2xl text-navy/70">{t("intro")}</p>
+          <p className="mt-2 max-w-2xl text-sm text-navy/70">{t("intro")}</p>
         </div>
         <button
           type="button"
           onClick={() => setFormOpen((v) => !v)}
-          className="rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/60"
+          className={primaryButton}
         >
           {formOpen ? t("cancel") : t("createButton")}
         </button>
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </p>
+        <Notice tone="bad">{error}</Notice>
       ) : null}
       {message ? (
-        <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          {message}
-        </p>
+        <Notice tone="good">{message}</Notice>
       ) : null}
 
       {formOpen ? (
         <form
           onSubmit={(e) => void createBusiness(e)}
           aria-busy={busyKey === "create"}
-          className="grid gap-4 rounded-md border border-navy/10 bg-white p-5 md:grid-cols-2"
+          className={`${card} grid gap-4 md:grid-cols-2`}
         >
           {(
             [
@@ -290,7 +272,7 @@ export function AdminDemoBusinesses() {
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, [key]: e.target.value }))
                 }
-                className="rounded-md border border-navy/20 px-3 py-2"
+                className={inputClass}
               />
             </label>
           ))}
@@ -304,7 +286,7 @@ export function AdminDemoBusinesses() {
                   language: e.target.value as "en" | "fr",
                 }))
               }
-              className="rounded-md border border-navy/20 px-3 py-2"
+              className={inputClass}
             >
               <option value="fr">Français</option>
               <option value="en">English</option>
@@ -320,7 +302,7 @@ export function AdminDemoBusinesses() {
                   subscriptionPlan: e.target.value as PlanId,
                 }))
               }
-              className="rounded-md border border-navy/20 px-3 py-2"
+              className={inputClass}
             >
               <option value="professional">Professional</option>
               <option value="essential">Essential</option>
@@ -334,7 +316,7 @@ export function AdminDemoBusinesses() {
               type="submit"
               disabled={busy}
               aria-busy={busyKey === "create"}
-              className="rounded-md bg-orange px-4 py-2.5 text-sm font-semibold text-navy hover:bg-orange/90 disabled:opacity-60"
+              className="min-h-10 rounded-md bg-orange px-4 py-2.5 text-sm font-semibold text-navy hover:bg-orange/90 disabled:opacity-60"
             >
               <BusyLabel pending={busyKey === "create"} busyLabel={t("creating")}>
                 {t("submitCreate")}
@@ -344,37 +326,37 @@ export function AdminDemoBusinesses() {
         </form>
       ) : null}
 
-      <ul className="flex flex-col gap-4">
-        {!loaded ? (
-          <li>
-            <InlineStatus>{t("loadingList")}</InlineStatus>
-          </li>
-        ) : null}
-        {loaded && businesses.length === 0 ? (
-          <li className="rounded-md border border-dashed border-navy/20 px-4 py-8 text-center text-navy/60">
-            {t("empty")}
-          </li>
-        ) : null}
+      <DataState
+        loading={list.loading}
+        error={list.error}
+        hasData={Boolean(list.data)}
+        empty={businesses.length === 0}
+        emptyText={t("empty")}
+        onRetry={list.refresh}
+        errorText={loadError(list.error, t("errors.load"))}
+        loadingLabel={t("loadingList")}
+      >
+      <ul className="flex flex-col gap-3">
         {businesses.map((biz) => (
           <li
             key={biz.id}
-            className="rounded-md border border-navy/10 bg-white px-5 py-4"
+            className={card}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-navy/50">
-                  {t("demoBadge")}
-                </p>
-                <h2 className="mt-1 text-lg font-semibold text-navy">
-                  {biz.name}
-                </h2>
-                <p className="text-sm text-navy/60">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-semibold text-navy">
+                    {biz.name}
+                  </h3>
+                  <Badge tone="info">{t("demoBadge")}</Badge>
+                  <Badge tone={statusTone(biz.status)}>{biz.status}</Badge>
+                </div>
+                <p className="mt-1 text-sm text-navy/70">
                   {biz.industry}
-                  {biz.city ? ` · ${biz.city}` : ""} · {biz.subscriptionPlan} ·{" "}
-                  {biz.status}
+                  {biz.city ? ` · ${biz.city}` : ""} · {biz.subscriptionPlan}
                 </p>
                 {biz.ownerEmail ? (
-                  <p className="mt-1 text-xs text-navy/50">{biz.ownerEmail}</p>
+                  <p className="mt-1 break-all text-xs text-navy/70">{biz.ownerEmail}</p>
                 ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -383,7 +365,7 @@ export function AdminDemoBusinesses() {
                   disabled={busy}
                   aria-busy={busyKey === `open:${biz.id}`}
                   onClick={() => void openDashboard(biz.id)}
-                  className="rounded-md bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                  className={primaryButton}
                 >
                   <BusyLabel pending={busyKey === `open:${biz.id}`} busyLabel={t("working")}>
                     {t("openDashboard")}
@@ -394,7 +376,7 @@ export function AdminDemoBusinesses() {
                   disabled={busy}
                   aria-busy={busyKey === `seed:${biz.id}`}
                   onClick={() => void seed(biz.id)}
-                  className="rounded-md border border-navy/20 px-3 py-2 text-xs font-semibold text-navy disabled:opacity-60"
+                  className={secondaryButton}
                 >
                   <BusyLabel pending={busyKey === `seed:${biz.id}`} busyLabel={t("working")}>
                     {t("generateData")}
@@ -405,7 +387,7 @@ export function AdminDemoBusinesses() {
                   disabled={busy}
                   aria-busy={busyKey === `reset:${biz.id}`}
                   onClick={() => void reset(biz.id)}
-                  className="rounded-md border border-navy/20 px-3 py-2 text-xs font-semibold text-navy disabled:opacity-60"
+                  className={secondaryButton}
                 >
                   <BusyLabel pending={busyKey === `reset:${biz.id}`} busyLabel={t("working")}>
                     {t("reset")}
@@ -416,7 +398,7 @@ export function AdminDemoBusinesses() {
                   disabled={busy}
                   aria-busy={busyKey === `delete:${biz.id}`}
                   onClick={() => void remove(biz.id)}
-                  className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-60"
+                  className={dangerButton}
                 >
                   <BusyLabel pending={busyKey === `delete:${biz.id}`} busyLabel={t("working")}>
                     {t("delete")}
@@ -427,6 +409,7 @@ export function AdminDemoBusinesses() {
           </li>
         ))}
       </ul>
+      </DataState>
     </div>
   );
 }

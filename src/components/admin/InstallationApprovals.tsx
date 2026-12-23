@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useLocale } from "next-intl";
 import type {
   InstallationDomain,
   InstallationAudit,
@@ -14,6 +13,22 @@ import {
 import { BusyLabel } from "@/components/ui/Spinner";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
+import { LoadingRegion, SkeletonRows } from "@/components/ui/Skeleton";
+import { adminFetch } from "./console/api";
+import {
+  Badge,
+  Notice,
+  PageHeader,
+  Panel,
+  card,
+  formatDateTime,
+  inputClass,
+  primaryButton,
+  secondaryButton,
+  statusTone,
+  useLocaleTag,
+} from "./console/ui";
+
 const copy = {
   en: {
     title: "Installation approvals",
@@ -84,13 +99,19 @@ const copy = {
 
 /** Names the change a command makes, e.g. "decide:<domain>:approved", so its own button can show it is running. */
 function changeKey(command: Record<string, unknown>): string {
-  return [command.action, command.domainId, command.status, command.installationId]
+  return [
+    command.action,
+    command.domainId,
+    command.status,
+    command.installationId,
+  ]
     .filter((part) => typeof part === "string" && part)
     .join(":");
 }
 
 export function InstallationApprovals() {
-  const t = copy[useLocale() === "fr" ? "fr" : "en"];
+  const locale = useLocaleTag();
+  const t = copy[locale];
   const [data, setData] = useState<{
     domains: InstallationDomain[];
     audit: InstallationAudit[];
@@ -111,12 +132,11 @@ export function InstallationApprovals() {
     setLoading(true);
     setError(false);
     try {
-      const response = await timedFetch("/api/admin/installations", {
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error();
-      const body = installationSnapshot.parse(await response.json());
-      setData(body);
+      setData(
+        installationSnapshot.parse(
+          await adminFetch("/api/admin/installations"),
+        ),
+      );
     } catch {
       setError(true);
     } finally {
@@ -167,27 +187,30 @@ export function InstallationApprovals() {
           },
     );
   }
-  const inputClass = "w-full rounded border border-navy/30 p-2";
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
-      <p className="rounded border border-orange p-3">{t.notice}</p>
-      <button
-        type="button"
-        disabled={loading || busy}
-        aria-busy={loading}
-        onClick={() => void load()}
-      >
-        <BusyLabel pending={loading} busyLabel={t.refreshing}>
-          {t.refresh}
-        </BusyLabel>
-      </button>
-      {loading && <p role="status">{t.load}</p>}
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title={t.title}
+        onRefresh={() => void load()}
+        loading={loading || busy}
+      />
+      <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        {t.notice}
+      </p>
+      {loading && !data ? (
+        <LoadingRegion label={t.load}>
+          <SkeletonRows rows={4} columns={3} />
+        </LoadingRegion>
+      ) : null}
       {error && (
-        <div role="alert">
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-3 rounded-xl border border-red-300 bg-red-50 px-5 py-5 text-sm text-red-900"
+        >
           <p>{t.error}</p>
           <button
             type="button"
+            className={secondaryButton}
             disabled={loading || busy}
             onClick={() => void load()}
           >
@@ -196,20 +219,23 @@ export function InstallationApprovals() {
         </div>
       )}
       {data && (
-        <p>
+        <p className="text-sm text-navy">
           {t.mode}: <code>{data.enforcement}</code>
         </p>
       )}
-      <form onSubmit={register} className="space-y-3">
-        <label className="block">
+      <form
+        onSubmit={register}
+        className={`${card} grid gap-4 text-sm font-medium text-navy md:grid-cols-2`}
+      >
+        <label className="flex flex-col gap-1">
           {t.label}
           <input name="label" maxLength={100} className={inputClass} />
         </label>
-        <label className="block">
+        <label className="flex flex-col gap-1">
           {t.existing}
           <input name="installationId" maxLength={36} className={inputClass} />
         </label>
-        <label className="block">
+        <label className="flex flex-col gap-1">
           {t.origin}
           <input
             required
@@ -220,7 +246,7 @@ export function InstallationApprovals() {
             className={inputClass}
           />
         </label>
-        <label className="block">
+        <label className="flex flex-col gap-1">
           {t.reason}
           <textarea
             required
@@ -232,6 +258,7 @@ export function InstallationApprovals() {
           />
         </label>
         <button
+          className={`${primaryButton} w-fit md:col-span-2`}
           disabled={
             busy ||
             !data ||
@@ -251,104 +278,140 @@ export function InstallationApprovals() {
         </button>
       </form>
       {message && (
-        <p role={message === t.failed ? "alert" : "status"}>{message}</p>
+        <Notice tone={message === t.failed ? "bad" : "good"}>{message}</Notice>
       )}
       {credential && (
-        <aside className="rounded border border-navy p-3" role="status">
+        <aside
+          className={`${card} flex flex-col items-start gap-3 border-navy/40 text-sm text-navy`}
+          role="status"
+        >
           <p>{t.credential}</p>
           <p>
             <code>{credential.installationId}</code>
           </p>
           <code className="break-all">{credential.credential}</code>
-          <button type="button" onClick={() => setCredential(null)}>
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => setCredential(null)}
+          >
             {t.clear}
           </button>
         </aside>
       )}
-      {data && data.domains.length === 0 && <p>{t.empty}</p>}
-      <ul className="space-y-3">
+      {data && data.domains.length === 0 && (
+        <p className="rounded-xl border border-dashed border-navy/20 bg-white px-5 py-10 text-center text-sm text-navy/70">
+          {t.empty}
+        </p>
+      )}
+      <ul className="flex flex-col gap-3">
         {data?.domains.map((domain) => (
           <li
             key={domain.id}
             data-domain-id={domain.id}
-            className="rounded border border-navy/20 p-3"
+            className={`${card} flex flex-col gap-3 text-sm text-navy`}
           >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold">{domain.label}</p>
+              <Badge
+                tone={
+                  domain.status === "revoked"
+                    ? "bad"
+                    : statusTone(domain.status)
+                }
+              >
+                {t[domain.status]}
+              </Badge>
+            </div>
             <p>
-              {domain.label} —{" "}
-              <code className="break-all">{domain.origin}</code> —{" "}
-              {t[domain.status]}
+              <code className="break-all">{domain.origin}</code>
             </p>
-            <p>
+            <p className="text-xs text-navy/70">
               <code className="break-all">{domain.installationId}</code>
             </p>
-            {(["approved", "rejected", "revoked"] as const)
-              .filter(
-                (status) =>
-                  status !== domain.status &&
-                  (status !== "rejected" || domain.status === "pending") &&
-                  (status !== "revoked" || domain.status === "approved"),
-              )
-              .map((status) => (
-                <button
-                  key={status}
-                  className="mr-4 underline"
-                  type="button"
-                  disabled={
-                    busy || loading || error || reason.trim().length < 5
-                  }
-                  onClick={() =>
-                    void change({
-                      action: "decide",
-                      domainId: domain.id,
-                      status,
-                      revision: domain.revision,
-                    })
-                  }
-                >
-                  <BusyLabel
-                    pending={acting === `decide:${domain.id}:${status}`}
-                    busyLabel={t.saving}
+            <div className="flex flex-wrap gap-2">
+              {(["approved", "rejected", "revoked"] as const)
+                .filter(
+                  (status) =>
+                    status !== domain.status &&
+                    (status !== "rejected" || domain.status === "pending") &&
+                    (status !== "revoked" || domain.status === "approved"),
+                )
+                .map((status) => (
+                  <button
+                    key={status}
+                    className={secondaryButton}
+                    type="button"
+                    disabled={
+                      busy || loading || error || reason.trim().length < 5
+                    }
+                    onClick={() =>
+                      void change({
+                        action: "decide",
+                        domainId: domain.id,
+                        status,
+                        revision: domain.revision,
+                      })
+                    }
                   >
-                    {status === "approved"
-                      ? t.approve
-                      : status === "rejected"
-                        ? t.reject
-                        : t.revoke}
-                  </BusyLabel>
-                </button>
-              ))}
-            <button
-              type="button"
-              className="underline"
-              disabled={busy || loading || error || reason.trim().length < 5}
-              onClick={() =>
-                void change({
-                  action: "revoke_installation",
-                  installationId: domain.installationId,
-                })
-              }
-            >
-              <BusyLabel
-                pending={acting === `revoke_installation:${domain.installationId}`}
-                busyLabel={t.saving}
+                    <BusyLabel
+                      pending={acting === `decide:${domain.id}:${status}`}
+                      busyLabel={t.saving}
+                    >
+                      {status === "approved"
+                        ? t.approve
+                        : status === "rejected"
+                          ? t.reject
+                          : t.revoke}
+                    </BusyLabel>
+                  </button>
+                ))}
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={busy || loading || error || reason.trim().length < 5}
+                onClick={() =>
+                  void change({
+                    action: "revoke_installation",
+                    installationId: domain.installationId,
+                  })
+                }
               >
-                {t === copy.fr
-                  ? "Révoquer tous les domaines de cette installation"
-                  : "Revoke all domains of this installation"}
-              </BusyLabel>
-            </button>
+                <BusyLabel
+                  pending={
+                    acting === `revoke_installation:${domain.installationId}`
+                  }
+                  busyLabel={t.saving}
+                >
+                  {t === copy.fr
+                    ? "Révoquer tous les domaines de cette installation"
+                    : "Revoke all domains of this installation"}
+                </BusyLabel>
+              </button>
+            </div>
           </li>
         ))}
       </ul>
-      <h2 className="text-xl font-semibold">{t.audit}</h2>
-      <ul className="space-y-2">
-        {data?.audit.map((row) => (
-          <li key={row.id}>
-            <code>{row.createdAt}</code> — {row.actor} — {row.domainId} —{" "}
-            {row.fromStatus ?? "—"} → {row.toStatus}: {row.reason}
-          </li>
-        ))}
-      </ul>
-    </section>
+      {data?.audit.length ? (
+        <Panel title={t.audit}>
+          <ul className="divide-y divide-navy/10 text-sm text-navy">
+            {data.audit.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-col gap-1 break-words py-3 first:pt-0 last:pb-0"
+              >
+                <span className="text-xs text-navy/70">
+                  {formatDateTime(row.createdAt, locale)} · {row.actor} ·{" "}
+                  {row.domainId}
+                </span>
+                <span>
+                  {row.fromStatus ?? "—"} → {row.toStatus}: {row.reason}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+    </div>
   );
 }

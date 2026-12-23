@@ -372,7 +372,7 @@ export function BusinessesConsole() {
         <form
           onSubmit={(event) => void submit(event)}
           aria-labelledby="create-business-title"
-          className="flex flex-col gap-4 rounded-md border border-navy/15 bg-white p-4"
+          className="flex flex-col gap-4 rounded-xl border border-navy/10 bg-white p-5"
         >
           <div>
             <h2 id="create-business-title" className="font-semibold text-navy">{t.createTitle}</h2>

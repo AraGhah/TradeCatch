@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { BusyLabel } from "@/components/ui/Spinner";
 import { timedFetch } from "@/lib/client/timed-fetch";
+import { card, inputClass, primaryButton, secondaryButton } from "./console/ui";
 const ERRORS = new Set(["status", "confirm", "own-session", "role", "last-owner", "member", "missing", "session"]);
 
 /**
@@ -96,15 +97,15 @@ export function BusinessControls({
       <form
         onSubmit={(event) => void saveStatus(event)}
         aria-busy={flight.active === "status"}
-        className="flex flex-col gap-3 rounded-md border border-navy/10 bg-white p-4"
+        className={`${card} flex flex-col gap-4`}
       >
-        <h2 className="font-semibold text-navy">{t("statusTitle")}</h2>
+        <h2 className="font-heading text-lg font-bold text-navy">{t("statusTitle")}</h2>
         <select
           aria-label={t("statusTitle")}
           value={nextStatus}
           onChange={(event) => setNextStatus(event.target.value)}
           disabled={flight.pending}
-          className="min-h-10 w-fit rounded-md border border-navy/15 px-2 py-1.5 text-sm"
+          className={`${inputClass} max-w-xs`}
         >
           <option value="active">activate</option>
           <option value="suspended">suspend</option>
@@ -117,22 +118,22 @@ export function BusinessControls({
             onChange={(event) => setConfirm(event.target.value)}
             disabled={flight.pending}
             autoComplete="off"
-            className="mt-1 block min-h-10 w-full max-w-xs rounded-md border border-navy/15 px-2 py-1.5"
+            className={`${inputClass} mt-1 block max-w-xs`}
           />
         </label>
         <button
           type="submit"
           disabled={flight.pending}
           aria-busy={flight.active === "status"}
-          className="min-h-10 min-w-28 w-fit rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${primaryButton} min-w-28 w-fit`}
         >
           <BusyLabel pending={flight.active === "status"} busyLabel={t("saving")}>
             {t("save")}
           </BusyLabel>
         </button>
       </form>
-      <div className="rounded-md border border-navy/10 bg-white p-4">
-        <h2 className="font-semibold text-navy">{t("members")}</h2>
+      <div className={card}>
+        <h2 className="font-heading text-lg font-bold text-navy">{t("members")}</h2>
         <ul className="mt-3 flex flex-col gap-3">
           {members.map((member) => (
             <MemberRole
@@ -186,7 +187,7 @@ function MemberRole({
     <li className="flex flex-wrap items-center gap-2 text-sm">
       <span className="min-w-40">
         <span className="block font-semibold text-navy">{member.name || member.email}</span>
-        <span className="break-all text-navy/60">{member.email}</span>
+        <span className="break-all text-navy/70">{member.email}</span>
       </span>
       <label className="text-navy/70">
         {label}
@@ -207,7 +208,7 @@ function MemberRole({
         aria-busy={running}
         aria-label={`${save}: ${member.name || member.email}`}
         onClick={() => void onSave(member.userId, role, confirmed)}
-        className="min-h-10 min-w-24 rounded-md border border-navy/20 px-2 py-1 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+        className={`${secondaryButton} min-w-24`}
       >
         <BusyLabel pending={running} busyLabel={saving}>
           {save}
