@@ -267,6 +267,13 @@ async function main() {
       ["src", "product", "reliability", "monitoring.sql"],
       "063_monitoring_alerts",
     );
+    // Performance monitoring: fine latency histogram and duration totals on
+    // tc_monitor_buckets, and per-route request buckets. Additive on 063.
+    await applyFile(
+      client,
+      ["src", "product", "reliability", "performance.sql"],
+      "064_monitoring_performance",
+    );
   } finally {
     await client.end();
   }
