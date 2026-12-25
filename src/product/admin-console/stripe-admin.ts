@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { PLAN_PRICES } from "@/lib/plans";
 import {
+  findStripeKey,
+  logStripeKeyRefusal,
+  stripeKeyRefusal,
+} from "@/product/saas/stripe-key";
+import {
   PLAN_DISPLAY_NAMES,
   PLAN_IDS,
   PUBLIC_PLAN_IDS,
@@ -45,6 +50,10 @@ export class StripeHttpError extends Error {
   }
 }
 
+/** The key itself is the problem (invalid, or missing a permission), not the request. */
+const isKeyRefusal = (error: unknown) =>
+  error instanceof StripeHttpError && stripeKeyRefusal(error.status) !== null;
+
 const API_VERSION = "2025-02-24.acacia";
 
 export function createStripeHttp(
@@ -56,8 +65,13 @@ export function createStripeHttp(
     "Stripe-Version": API_VERSION,
     ...extra,
   });
-  async function parse(response: Response): Promise<unknown> {
+  async function parse(
+    response: Response,
+    method: "GET" | "POST",
+    path: string,
+  ): Promise<unknown> {
     if (response.ok) return response.json();
+    logStripeKeyRefusal(response.status, method, path);
     let code: string | null = null;
     try {
       const body = (await response.json()) as { error?: { code?: string } };
@@ -82,6 +96,8 @@ export function createStripeHttp(
           signal: AbortSignal.timeout(10_000),
           cache: "no-store",
         }),
+        "GET",
+        path,
       );
     },
     async post(path, form, idempotencyKey) {
@@ -95,6 +111,8 @@ export function createStripeHttp(
           body: new URLSearchParams(form),
           signal: AbortSignal.timeout(15_000),
         }),
+        "POST",
+        path,
       );
     },
   };
@@ -111,33 +129,20 @@ export type StripeContext =
 type EnvLike = Record<string, string | undefined>;
 
 /**
- * The same rule as stripeSecretKey() in saas/stripe-key.ts, so the console and
- * the billing synchronization always talk to the same account: an `sk_` key of
- * the right mode (a test key may sit in either variable), never anything else.
- */
-function keyFor(livemode: boolean, env: EnvLike): string | null {
-  const raw = (
-    livemode
-      ? env.STRIPE_SECRET_KEY
-      : env.STRIPE_TEST_SECRET_KEY || env.STRIPE_SECRET_KEY
-  )?.trim();
-  const mode = livemode ? "live" : "test";
-  return raw && new RegExp(`^sk_${mode}_`).test(raw) ? raw : null;
-}
-
-/**
  * Live when a live key is configured, otherwise test. The page says which, so
- * an administrator never mistakes test data for real customers.
+ * an administrator never mistakes test data for real customers. The key rule is
+ * the billing synchronization's own (saas/stripe-key.ts), so both always talk to
+ * the same account.
  */
 export function resolveStripe(
   env: EnvLike = process.env,
   fetchImpl?: typeof fetch,
 ): StripeContext {
-  const live = keyFor(true, env);
+  const live = findStripeKey(true, env);
   if (live) {
     return { configured: true, livemode: true, http: createStripeHttp(live, fetchImpl) };
   }
-  const test = keyFor(false, env);
+  const test = findStripeKey(false, env);
   if (test) {
     return { configured: true, livemode: false, http: createStripeHttp(test, fetchImpl) };
   }
@@ -414,6 +419,8 @@ export async function loadPlanPrices(
           error:
             error instanceof StripeHttpError && error.status === 404
               ? "Stripe has no price with the configured id."
+              : isKeyRefusal(error)
+                ? "The Stripe API key is invalid or may not read prices."
               : "The price could not be read from Stripe.",
         };
       }
@@ -554,6 +561,7 @@ export type SubscriptionChangeError =
   | "invalid_id"
   | "confirm"
   | "stripe_unconfigured"
+  | "stripe_key_refused"
   | "not_found"
   | "not_managed"
   | "invalid_state"
@@ -624,6 +632,7 @@ export async function changeSubscription(
     current = await getStripeSubscription(deps.http, deps.livemode, input.subscriptionId, env);
   } catch (error) {
     if (error instanceof StripeHttpError && error.status === 404) return { ok: false, error: "not_found" };
+    if (isKeyRefusal(error)) return { ok: false, error: "stripe_key_refused" };
     return { ok: false, error: "unavailable" };
   }
 
@@ -665,6 +674,7 @@ export async function changeSubscription(
       if (!usable) return { ok: false, error: "price_invalid" };
     } catch (error) {
       if (error instanceof StripeHttpError && error.status === 404) return { ok: false, error: "price_invalid" };
+      if (isKeyRefusal(error)) return { ok: false, error: "stripe_key_refused" };
       return { ok: false, error: "unavailable" };
     }
     form["items[0][id]"] = current.itemId;
@@ -696,6 +706,7 @@ export async function changeSubscription(
       planPriceMap(deps.livemode, env),
     );
   } catch (error) {
+    if (isKeyRefusal(error)) return { ok: false, error: "stripe_key_refused" };
     if (error instanceof StripeHttpError && error.status >= 400 && error.status < 500 && error.status !== 429) {
       return { ok: false, error: "rejected" };
     }

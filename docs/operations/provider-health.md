@@ -13,6 +13,8 @@ The admin monitoring dashboard separates status from verification state:
 Credentials, test-mode Stripe, mock calls and simulated notifications never prove
 production operations or delivery. Twilio account and AI model-list reads prove
 connectivity only. Stripe account readiness does not prove a successful charge.
+With a restricted Stripe key (`rk_live_`) the check reads one live Price instead of the
+account, so it proves the key works but not that the account may take charges.
 Calendar reads sample one connected calendar and explicitly do not verify other
 workspaces or write permission. Notification provider acceptance is not proof
 that an email reached an inbox or an SMS reached a handset.

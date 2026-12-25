@@ -1,4 +1,5 @@
 import { fetchWithoutRedirect, type FetchLike } from "@/lib/no-redirect-fetch";
+import { describeStripeKey } from "@/product/saas/stripe-key";
 import { resolveLlmConfig } from "@/product/receptionist/llm";
 import type { Probe } from "./service";
 import type { ServiceName } from "./types";
@@ -92,23 +93,48 @@ export async function providerProbes(
     probes.push(voice, { ...voice, service: "twilio_sms" });
   } else probes.push(off("twilio_voice"), off("twilio_sms"));
   const stripe = env.STRIPE_SECRET_KEY?.trim();
-  probes.push(
-    stripe
-      ? await check(
-          "stripe",
-          "https://api.stripe.com/v1/account",
-          { authorization: `Bearer ${stripe}` },
-          (b) =>
-            b.object === "account" &&
-            typeof b.id === "string" &&
-            b.charges_enabled === true,
-        )
-      : {
-          ...off("stripe"),
-          detail:
-            "Live Stripe key not configured; test mode does not verify production billing",
-        },
-  );
+  const stripeKey = describeStripeKey(stripe);
+  if (stripe && !stripeKey)
+    // Never sent anywhere: whatever this is, it is not a Stripe server key.
+    probes.push({
+      service: "stripe",
+      status: "unavailable",
+      state: "configured",
+      detail: "STRIPE_SECRET_KEY is not a Stripe secret or restricted key",
+    });
+  else if (!stripeKey?.livemode)
+    probes.push({
+      ...off("stripe"),
+      detail:
+        "Live Stripe key not configured; test mode does not verify production billing",
+    });
+  else if (stripeKey.kind === "restricted")
+    // Stripe documents no permission for /v1/account, so a least-privilege key
+    // reads a price instead: a permission billing needs anyway, no personal data.
+    probes.push(
+      await check(
+        "stripe",
+        "https://api.stripe.com/v1/prices?limit=1",
+        { authorization: `Bearer ${stripe}` },
+        (b) =>
+          b.object === "list" &&
+          Array.isArray(b.data) &&
+          b.data.length > 0 &&
+          b.data.every((price) => price?.livemode === true),
+      ),
+    );
+  else
+    probes.push(
+      await check(
+        "stripe",
+        "https://api.stripe.com/v1/account",
+        { authorization: `Bearer ${stripe}` },
+        (b) =>
+          b.object === "account" &&
+          typeof b.id === "string" &&
+          b.charges_enabled === true,
+      ),
+    );
   const provider = env.RECEPTIONIST_LLM_PROVIDER?.trim();
   if (provider === "rules" || provider === "none")
     probes.push({

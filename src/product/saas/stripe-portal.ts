@@ -3,7 +3,7 @@ import { getPgPool } from "@/lib/postgres-pool";
 import { isE2eHarness, isProductionRuntime } from "@/lib/config";
 import type { Organization } from "./types";
 import { isStripePortalUrl } from "./billing-access";
-import { stripeSecretKey } from "./stripe-key";
+import { logStripeKeyRefusal, stripeSecretKey } from "./stripe-key";
 
 export class BillingPortalError extends Error {
   constructor(
@@ -95,7 +95,10 @@ export async function createStripePortalSession(
       cache: "no-store",
     },
   );
-  if (!response.ok) throw new BillingPortalError("unavailable");
+  if (!response.ok) {
+    logStripeKeyRefusal(response.status, "POST", "billing_portal/sessions");
+    throw new BillingPortalError("unavailable");
+  }
   const session = sessionSchema.parse(await response.json());
   if (
     session.customer !== row.customer_id ||

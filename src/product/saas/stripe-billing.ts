@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { stripeSecretKey } from "./stripe-key";
+import { logStripeKeyRefusal, stripeSecretKey } from "./stripe-key";
 import { getPgPool } from "@/lib/postgres-pool";
 import { PLAN_IDS, type PlanId } from "./entitlements";
 import { referralBillingStateChanged } from "@/product/referrals/billing-hooks";
@@ -106,8 +106,10 @@ async function stripeGet(path: string, key: string): Promise<unknown> {
     signal: AbortSignal.timeout(8_000),
     cache: "no-store",
   });
-  if (!response.ok)
+  if (!response.ok) {
+    logStripeKeyRefusal(response.status, "GET", path);
     throw new Error(`Stripe retrieval failed (${response.status}).`);
+  }
   return response.json();
 }
 

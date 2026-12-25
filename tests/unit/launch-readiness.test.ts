@@ -119,6 +119,9 @@ describe("launch readiness", () => {
       evaluate({ ...done, STRIPE_SECRET_KEY: "sk_test_x" }).at("stripe").status,
       "failed",
     );
+    assert.equal(evaluate({ ...done, STRIPE_SECRET_KEY: "rk_live_x" }).at("stripe").status, "ready");
+    for (const bad of ["rk_test_x", "pk_live_x"])
+      assert.equal(evaluate({ ...done, STRIPE_SECRET_KEY: bad }).at("stripe").status, "failed", bad);
     // An operator's flag alone proves nothing without a working connection.
     assert.equal(evaluate(done, { services: [] }).at("ai").stage, "configured");
     // A deferral list can only name the two deferrable components.

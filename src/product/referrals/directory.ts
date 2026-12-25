@@ -7,7 +7,7 @@
  * that asked fails closed; billing itself is never involved.
  */
 import type { Pool } from "pg";
-import { stripeSecretKey } from "@/product/saas/stripe-key";
+import { logStripeKeyRefusal, stripeSecretKey } from "@/product/saas/stripe-key";
 import type { SaasStore } from "@/product/saas/store";
 import type {
   OrganizationFacts,
@@ -40,7 +40,10 @@ export function createSaasReferralDirectory({
       signal: AbortSignal.timeout(8_000),
       cache: "no-store",
     });
-    if (!response.ok) throw new Error(`Stripe request failed (${response.status})`);
+    if (!response.ok) {
+      logStripeKeyRefusal(response.status, "GET", path);
+      throw new Error(`Stripe request failed (${response.status})`);
+    }
     return response.json();
   }
 

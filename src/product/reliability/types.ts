@@ -1,5 +1,5 @@
 const SECRET =
-  /(?:sk_(?:live|test)_[A-Za-z0-9]+|Bearer\s+\S+|ya29\.[A-Za-z0-9._-]+|AKIA[0-9A-Z]{16}|whsec_[A-Za-z0-9]+)/gi;
+  /(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9]+|Bearer\s+\S+|ya29\.[A-Za-z0-9._-]+|AKIA[0-9A-Z]{16}|whsec_[A-Za-z0-9]+)/gi;
 
 /**
  * Everything that must never be stored or sent from the monitoring system: a
