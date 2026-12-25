@@ -6,6 +6,7 @@ import {
 import { getProductionSafetyIssues } from "@/lib/production-safety";
 import { getSecurityWarnings } from "@/lib/security-warnings";
 import { authSecretStrength } from "@/product/saas/auth/secret";
+import { describeStripeKey } from "@/product/saas/stripe-key";
 
 /** What gates decide on. Derived from `stage`, never set on its own. */
 export type CheckStatus = "ready" | "needs_attention" | "failed";
@@ -598,6 +599,7 @@ export function evaluateLaunchReadiness(
 ): LaunchReadiness {
   const environment = describeEnvironment(env);
   const context: Context = { env, evidence, environment };
+  const stripeKey = describeStripeKey(env.STRIPE_SECRET_KEY);
   const checks = [
     websiteCheck(context),
     authenticationCheck(context),
@@ -618,9 +620,13 @@ export function evaluateLaunchReadiness(
       configured: Boolean(env.STRIPE_SECRET_KEY?.trim()),
       service: "stripe",
       attestation: "LAUNCH_STRIPE_VERIFIED",
-      fault: env.STRIPE_SECRET_KEY?.trim().startsWith("sk_test_")
-        ? "Stripe is using a test secret."
-        : undefined,
+      fault: !env.STRIPE_SECRET_KEY?.trim()
+        ? undefined
+        : !stripeKey
+          ? "The Stripe key is not a secret or restricted API key."
+          : !stripeKey.livemode
+            ? "Stripe is using a test secret."
+            : undefined,
     }),
     securityCheck(context),
     monitoringCheck(context),

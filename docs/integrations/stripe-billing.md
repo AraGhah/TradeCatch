@@ -13,7 +13,8 @@ It never uses the memory store.
 
 For live billing configure these server secrets/variables:
 
-- `STRIPE_SECRET_KEY`: the account's live secret API key.
+- `STRIPE_SECRET_KEY`: the account's live API key, secret (`sk_live_`) or
+  restricted (`rk_live_`). See [API keys and permissions](#api-keys-and-permissions).
 - `STRIPE_WEBHOOK_SECRET`: the live endpoint's signing secret.
 - `STRIPE_PRICE_ESSENTIAL` and `STRIPE_PRICE_PROFESSIONAL`: the monthly recurring
   Price IDs of the two plans on sale (see [Plans](#plans-names-prices-and-the-legacy-mapping)).
@@ -65,6 +66,56 @@ in `STRIPE_SECRET_KEY` can serve as the test API key fallback, but cannot proces
 live events. Test signatures cannot authorize live events. Test subscriptions
 may only change organizations whose `account_type` is `demo`. Never use test
 billing to activate a production organization.
+
+## API keys and permissions
+
+Every Stripe call takes its key from `src/product/saas/stripe-key.ts`. It accepts
+`sk_live_` / `rk_live_` for live and `sk_test_` / `rk_test_` for test. A key of the
+other mode, a publishable key or anything malformed is refused before a request is
+made. Prefer a restricted key in production: a leaked one can do far less.
+
+Minimum permissions of the application's restricted key. Write includes read; leave
+everything else at **None**. Names are from Stripe's
+[permissions reference](https://docs.stripe.com/keys/permissions-reference).
+
+| Permission               | Calls                                                                                      | Why                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `customer_write`         | `GET` and `POST customers/{id}`; expanded on subscriptions                                 | webhook sync; default card after the setup payment     |
+| `subscription_write`     | `GET subscriptions`, `GET` and `POST subscriptions/{id}`, `POST subscriptions`             | monthly subscription, sync, administrator changes      |
+| `checkout_session_write` | `POST checkout/sessions`, `GET checkout/sessions/{id}`                                     | setup-fee checkout; referral payment check             |
+| `customer_portal_write`  | `POST billing_portal/sessions`                                                             | customer billing portal                                |
+| `plan_read`              | `GET prices/{id}`, `GET prices` (health check)                                             | catalog price check before checkout; admin console     |
+| `product_read`           | expanded on `GET prices/{id}`                                                              | product names in the admin console                     |
+| `payment_intent_read`    | `GET payment_intents/{id}`; expanded on the checkout session                               | saved card; referral payment check                     |
+| `charge_read`            | `latest_charge`, expanded on the checkout session                                          | refund and dispute state for referral rewards          |
+| `invoice_read`           | `GET invoices`                                                                             | admin payments page                                    |
+
+Only when needed:
+
+- `invoice_write` instead of `invoice_read`, once `OVERAGE_INVOICING=1`
+  (`POST invoiceitems`).
+- `webhook_read`, for `npm run billing:audit` only. Give it to a separate audit key
+  with the read level of every row above, not to the application.
+- `product_write` and `plan_write`, for `scripts/stripe-setup-plan-prices.js` only.
+  Use a temporary key and revoke it afterwards.
+
+The application never creates a refund, so it needs no refund permission: refunds are
+made in the Stripe Dashboard and only read here.
+
+Stripe's reference does not list `GET` / `POST customers/{id}` and
+`GET payment_intents/{id}` separately, and does not say what `expand` needs. Those
+rows follow the resource's own permission. **Before the live switch, run the whole
+flow with an `rk_test_` key holding exactly these permissions**: checkout, webhook,
+portal, admin plan change, referral approval. A missing write permission shows only
+when used, and the costly one is `subscription_write`: the customer has already paid
+the setup fee when the webhook needs it (the webhook then answers 503 and Stripe
+retries; nothing is lost if the permission is added before the retries stop).
+
+When Stripe refuses the key, nothing is granted or changed: customers get the usual
+generic error, the webhook answers 503, and the admin console says the key is invalid
+or lacks a permission. The server logs `[stripe] Stripe refused the configured API
+key` with `invalid_key` (401) or `missing_permission` (403) and the permission name.
+Stripe's own message is not logged.
 
 ## Plans: names, prices and the legacy mapping
 
@@ -133,7 +184,8 @@ Read-only: it only sends GET requests, prints Price ids, amounts, event names an
 counts (never a key, secret, customer or subscription id), loads no env file
 unless you name one, and exits non-zero when a check fails. It verifies each
 configured Price against the catalog (amount, CAD, monthly vs one-time, active,
-mode), that every existing subscription's Price maps to a plan, that the webhook
+mode), that the key can read everything the application reads (write access cannot be
+proven read-only, so for a restricted key it is listed for you to confirm), that every existing subscription's Price maps to a plan, that the webhook
 endpoint carries every event the application acts on (including
 `checkout.session.completed`), the portal's plan-change setting, and it flags
 misspelt variable names such as `STRIPE_WEBHOOK_SEKRET`. Pass `--names A,B,C`

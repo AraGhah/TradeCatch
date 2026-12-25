@@ -2,7 +2,7 @@ import { qaCatalog, type QaCase } from "./catalog";
 import { qaId, type QaRun, type QaStatus, type QaStore } from "./store";
 
 function clean(value: string) {
-  return value.replace(/(?:sk_|whsec_|Bearer\s+)\S+/gi, "[secret]").slice(0, 300);
+  return value.replace(/(?:sk_|rk_(?:live|test)_|whsec_|Bearer\s+)\S+/gi, "[secret]").slice(0, 300);
 }
 
 export async function executeCases(cases: QaCase[], store: QaStore, input: { suite: string; version: string; environment: string }): Promise<QaRun> {

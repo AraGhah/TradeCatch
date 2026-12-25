@@ -27,7 +27,7 @@
  */
 import type { PlanId } from "@/lib/plans";
 import { getPgPool } from "@/lib/postgres-pool";
-import { stripeSecretKey } from "./stripe-key";
+import { logStripeKeyRefusal, stripeSecretKey } from "./stripe-key";
 import {
   confirmedOverageUnits,
   METERED_METRICS,
@@ -420,6 +420,7 @@ async function createStripeInvoiceItem(
     cache: "no-store",
   });
   if (!response.ok) {
+    logStripeKeyRefusal(response.status, "POST", "invoiceitems");
     throw new Error(`Stripe invoice item failed (${response.status})`);
   }
   const json = (await response.json()) as { id?: unknown };

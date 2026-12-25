@@ -60,6 +60,30 @@ test("provider failures, timeouts and invalid responses cannot become green or l
     assert.ok(!JSON.stringify(probes).includes("private-token"));
   }
 });
+test("a restricted Stripe key is checked with a permission it has; an unusable key is never sent", async () => {
+  const stripeProbe = async (key: string, reply: () => Response) => {
+    const urls: string[] = [];
+    const probes = await providerProbes({ STRIPE_SECRET_KEY: key }, async (input) => {
+      urls.push(String(input));
+      return reply();
+    });
+    return { urls, probe: probes.find((p) => p.service === "stripe") };
+  };
+  const prices = (livemode: boolean) => () => Response.json({ object: "list", data: [{ livemode }] });
+  const ok = await stripeProbe("rk_live_fake", prices(true));
+  assert.deepEqual(ok.urls, ["https://api.stripe.com/v1/prices?limit=1"]);
+  assert.equal(ok.probe?.state, "connected");
+  assert.equal((await stripeProbe("rk_live_fake", prices(false))).probe?.status, "degraded");
+  const denied = await stripeProbe("rk_live_fake", () => Response.json({}, { status: 403 }));
+  assert.equal(denied.probe?.status, "unavailable");
+  const garbage = await stripeProbe("pk_live_SECRETVALUE", prices(true));
+  assert.deepEqual(garbage.urls, []);
+  assert.equal(garbage.probe?.status, "unavailable");
+  assert.ok(!JSON.stringify(garbage.probe).includes("SECRETVALUE"));
+  const test = await stripeProbe("rk_test_fake", prices(true));
+  assert.deepEqual(test.urls, []);
+  assert.equal(test.probe?.state, "unconfigured");
+});
 test("a failed provider check says how it failed, by error kind only", async () => {
   const kinds: [() => never, RegExp][] = [
     [() => { throw new DOMException("signal timed out", "TimeoutError"); }, /timed out after 4 s/],
