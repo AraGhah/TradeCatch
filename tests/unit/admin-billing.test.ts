@@ -104,8 +104,16 @@ describe("resolving which Stripe account the console talks to", () => {
     assert.ok(fallback.configured && fallback.livemode === false);
   });
 
+  it("accepts a restricted key exactly like a secret key", () => {
+    const live = resolveStripe({ STRIPE_SECRET_KEY: "rk_live_abc", STRIPE_TEST_SECRET_KEY: "rk_test_abc" });
+    assert.ok(live.configured && live.livemode === true);
+    const test = resolveStripe({ STRIPE_TEST_SECRET_KEY: "rk_test_abc" });
+    assert.ok(test.configured && test.livemode === false);
+    assert.equal(resolveStripe({ STRIPE_TEST_SECRET_KEY: "rk_live_abc" }).configured, false);
+  });
+
   it("rejects anything that is not a secret or restricted key of that mode", () => {
-    for (const bad of ["pk_live_abc", "pk_test_abc", "rk_live_abc", "whsec_abc", "garbage", " "]) {
+    for (const bad of ["pk_live_abc", "pk_test_abc", "rk_abc", "whsec_abc", "garbage", " "]) {
       assert.equal(resolveStripe({ STRIPE_SECRET_KEY: bad }).configured, false, bad);
     }
     // A live key in the test slot is not a test key.

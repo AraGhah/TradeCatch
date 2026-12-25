@@ -29,6 +29,10 @@ const FAILURE: Record<SubscriptionChangeError, [number, string]> = {
   invalid_id: [400, "That is not a subscription id."],
   confirm: [400, "Type the confirmation word exactly to continue."],
   stripe_unconfigured: [503, "Stripe is not configured on this server."],
+  stripe_key_refused: [
+    503,
+    "The Stripe API key on this server is invalid or is missing a permission. Nothing was changed.",
+  ],
   not_found: [404, "Stripe has no such subscription."],
   not_managed: [
     403,

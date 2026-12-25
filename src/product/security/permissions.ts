@@ -29,6 +29,6 @@ export function redactAuditDetail(value: string): string {
   return value
     .replace(/\+\d{8,15}/g, "[phone]")
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
-    .replace(/(?:sk_|whsec_|Bearer\s+)\S+/gi, "[secret]")
+    .replace(/(?:sk_|rk_(?:live|test)_|whsec_|Bearer\s+)\S+/gi, "[secret]")
     .slice(0, 240);
 }

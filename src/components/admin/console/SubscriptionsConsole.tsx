@@ -94,6 +94,7 @@ const en = {
     rejected: "Stripe refused the change. Nothing was changed.",
     confirm: "The confirmation word did not match.",
     stripe_unconfigured: "Stripe is not configured on this server.",
+    stripe_key_refused: "The Stripe API key on this server is invalid or is missing a permission. Nothing was changed.",
   } as Record<string, string>,
   statuses: {
     all: "All statuses", active: "Active", trialing: "Trial", past_due: "Past due", unpaid: "Unpaid",
@@ -167,6 +168,7 @@ const fr: Copy = {
     rejected: "Stripe a refusé le changement. Rien n’a été modifié.",
     confirm: "Le mot de confirmation ne correspond pas.",
     stripe_unconfigured: "Stripe n’est pas configuré sur ce serveur.",
+    stripe_key_refused: "La clé API Stripe de ce serveur est invalide ou il lui manque une permission. Rien n’a été modifié.",
   },
   statuses: {
     all: "Tous les statuts", active: "Actif", trialing: "Essai", past_due: "En retard", unpaid: "Impayé",

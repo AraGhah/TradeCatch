@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 import {
   REQUIRED_WEBHOOK_EVENTS,
   auditEnvironment,
+  auditKeyPermissions,
   auditPortal,
   auditPrices,
   auditSubscriptions,
@@ -25,6 +26,7 @@ import {
   type Finding,
   type PriceView,
 } from "../../src/product/saas/stripe-plan-audit";
+import { REQUIRED_STRIPE_PERMISSIONS } from "../../src/product/saas/stripe-key";
 import { PLAN_IDS } from "../../src/product/saas/entitlements";
 
 const ids = {
@@ -154,6 +156,30 @@ describe("billing audit: environment", () => {
     const findings = auditEnvironment(env(true, { STRIPE_SECRET_KEY: "sk_test_SECRETVALUE" }), true);
     assert.deepEqual(codes(findings), ["env-wrong-mode"]);
     assert.doesNotMatch(formatReport(findings), /SECRETVALUE/);
+  });
+
+  it("accepts a restricted key of the right mode only", () => {
+    assert.equal(hasErrors(auditEnvironment(env(true, { STRIPE_SECRET_KEY: "rk_live_x" }), true)), false);
+    assert.equal(hasErrors(auditEnvironment(env(false, { STRIPE_TEST_SECRET_KEY: "rk_test_x" }), false)), false);
+    for (const bad of ["rk_test_x", "pk_live_x"])
+      assert.deepEqual(codes(auditEnvironment(env(true, { STRIPE_SECRET_KEY: bad }), true)), ["env-wrong-mode"], bad);
+  });
+
+  it("reports what the key may not read, and never claims write access was proven", () => {
+    const every = (findings: Finding[]) => findings.map((f) => f.code);
+    const paths = [...REQUIRED_STRIPE_PERMISSIONS.map((p) => p.path), "webhook_endpoints"];
+    const all = (changes: Record<string, number> = {}) => new Map(paths.map((p) => [p, changes[p] ?? 200]));
+    const restricted = env(true, { STRIPE_SECRET_KEY: "rk_live_x" });
+    assert.deepEqual(every(auditKeyPermissions(env(true), true, all())), ["permissions-ok"]);
+    const fine = auditKeyPermissions(restricted, true, all());
+    assert.deepEqual(every(fine), ["write-unverified", "permissions-ok"]);
+    assert.match(formatReport(fine), /customer_write, subscription_write, checkout_session_write, customer_portal_write\./);
+    const missing = auditKeyPermissions(restricted, true, all({ customers: 403, webhook_endpoints: 403 }));
+    assert.deepEqual(every(missing), ["permission-missing", "check-skipped", "write-unverified"]);
+    assert.match(formatReport(missing), /customer_write/);
+    assert.deepEqual(every(auditKeyPermissions(restricted, true, all({ customers: 401 }))), ["key-invalid"]);
+    assert.ok(hasErrors(auditKeyPermissions(restricted, true, all({ charges: 500 }))));
+    assert.ok(hasErrors(auditKeyPermissions(restricted, true, new Map())));
   });
 
   it("catches the misspelt webhook secret found on the live Worker", () => {

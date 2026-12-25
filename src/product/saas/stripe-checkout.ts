@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { stripeSecretKey } from "./stripe-key";
+import { logStripeKeyRefusal, stripeSecretKey } from "./stripe-key";
 import { getPgPool } from "@/lib/postgres-pool";
 import { PLAN_PRICES } from "@/lib/plans";
 import { newId } from "./ids";
@@ -96,6 +96,7 @@ async function stripeForm(
     cache: "no-store",
   });
   if (!response.ok) {
+    logStripeKeyRefusal(response.status, "POST", path);
     throw new Error(`Stripe request failed (${response.status}): ${path}`);
   }
   return response.json();
@@ -111,6 +112,7 @@ async function stripeGetJson(path: string, key: string): Promise<unknown> {
     cache: "no-store",
   });
   if (!response.ok) {
+    logStripeKeyRefusal(response.status, "GET", path);
     throw new Error(`Stripe request failed (${response.status}): ${path}`);
   }
   return response.json();

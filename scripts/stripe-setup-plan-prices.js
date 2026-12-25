@@ -52,7 +52,14 @@ async function stripe(key, method, path, body) {
   });
   const json = await response.json();
   if (!response.ok) {
-    throw new Error(`Stripe ${method} ${path} failed: ${JSON.stringify(json)}`);
+    // Stripe's 401/403 messages can quote part of the key: never print them.
+    const reason =
+      response.status === 401
+        ? "the API key is invalid, expired or revoked"
+        : response.status === 403
+          ? "the API key lacks a permission (this script needs product_write and plan_write)"
+          : json.error?.message || json.error?.code || "unknown error";
+    throw new Error(`Stripe ${method} ${path} failed (${response.status}): ${reason}`);
   }
   return json;
 }
@@ -126,9 +133,9 @@ async function main() {
   const live = process.argv.includes("--live");
   const dryRun = process.argv.includes("--dry-run");
   const key = (live ? process.env.STRIPE_SECRET_KEY : process.env.STRIPE_TEST_SECRET_KEY)?.trim();
-  if (!key || !key.startsWith(live ? "sk_live_" : "sk_test_")) {
+  if (!key || !(live ? /^(sk|rk)_live_\w+$/ : /^(sk|rk)_test_\w+$/).test(key)) {
     console.error(
-      `Set ${live ? "STRIPE_SECRET_KEY (sk_live_...)" : "STRIPE_TEST_SECRET_KEY (sk_test_...)"} first.`,
+      `Set ${live ? "STRIPE_SECRET_KEY (sk_live_... or rk_live_...)" : "STRIPE_TEST_SECRET_KEY (sk_test_... or rk_test_...)"} first.`,
     );
     process.exit(1);
   }

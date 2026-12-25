@@ -22,6 +22,12 @@ import { LEGACY_PLAN_IDS, PLAN_IDS, PUBLIC_PLAN_IDS, type PlanId } from "./entit
 import { ADD_ONS } from "./plan-catalog";
 import { BILLING_EVENTS } from "./stripe-billing";
 import { CHECKOUT_COMPLETED_EVENT } from "./stripe-checkout";
+import {
+  AUDIT_STRIPE_PERMISSION,
+  OVERAGE_STRIPE_PERMISSION,
+  REQUIRED_STRIPE_PERMISSIONS,
+  describeStripeKey,
+} from "./stripe-key";
 
 export type Severity = "error" | "warn" | "ok";
 export type Finding = { severity: Severity; code: string; message: string };
@@ -166,10 +172,9 @@ export function auditEnvironment(
   const mode = livemode ? "live" : "test";
 
   const key = `${prefix(livemode)}SECRET_KEY`;
-  const wantsKey = livemode ? "sk_live_" : "sk_test_";
   if (!has(key)) findings.push({ severity: "error", code: "env-missing", message: `${key} is not set (${mode} mode).` });
-  else if (!env[key]!.trim().startsWith(wantsKey)) {
-    findings.push({ severity: "error", code: "env-wrong-mode", message: `${key} does not look like a ${mode}-mode key (expected ${wantsKey}...).` });
+  else if (describeStripeKey(env[key])?.livemode !== livemode) {
+    findings.push({ severity: "error", code: "env-wrong-mode", message: `${key} does not look like a ${mode}-mode key (expected sk_${mode}_... or rk_${mode}_...).` });
   }
 
   const secret = `${prefix(livemode)}WEBHOOK_SECRET`;
@@ -213,6 +218,52 @@ export function auditEnvironment(
   }
   const { findings: mapping } = priceToPlan(env, livemode);
   findings.push(...mapping);
+  return findings;
+}
+
+/**
+ * What the key may read, from the HTTP status of one GET per permission (path
+ * below /v1/ -> status). Write access cannot be proven without writing, so for a
+ * restricted key it is listed for a person to confirm, never reported as passed.
+ */
+export function auditKeyPermissions(
+  env: Readonly<Record<string, string | undefined>>,
+  livemode: boolean,
+  statuses: ReadonlyMap<string, number>,
+): Finding[] {
+  const key = describeStripeKey(env[`${prefix(livemode)}SECRET_KEY`]);
+  const findings: Finding[] = [];
+  if ([...statuses.values()].includes(401)) {
+    return [{ severity: "error", code: "key-invalid", message: "Stripe rejected the API key (401): it is invalid, expired or revoked." }];
+  }
+  for (const permission of REQUIRED_STRIPE_PERMISSIONS) {
+    const status = statuses.get(permission.path);
+    if (status === 200) continue;
+    findings.push(
+      status === 403
+        ? { severity: "error", code: "permission-missing", message: `The API key lacks ${permission.name}_${permission.level} (${permission.usedFor}).` }
+        : { severity: "error", code: "permission-unverified", message: `Could not check ${permission.name}_read: ${status ? `Stripe answered ${status}` : "it was not queried"}.` },
+    );
+  }
+  if (statuses.get(AUDIT_STRIPE_PERMISSION.path) === 403) {
+    findings.push({
+      severity: "warn",
+      code: "check-skipped",
+      message: "Webhook endpoints were NOT checked: this key lacks webhook_read. The application does not need it, so run the audit with a separate key that has it.",
+    });
+  }
+  if (key?.kind === "restricted") {
+    const writes = REQUIRED_STRIPE_PERMISSIONS.filter((p) => p.level === "write").map((p) => `${p.name}_write`);
+    if (env.OVERAGE_INVOICING?.trim() === "1") writes.push(`${OVERAGE_STRIPE_PERMISSION.name}_write`);
+    findings.push({
+      severity: "warn",
+      code: "write-unverified",
+      message: `A read-only audit cannot prove write access. Confirm in the Stripe Dashboard that this restricted key has: ${writes.join(", ")}.`,
+    });
+  }
+  if (!findings.some((f) => f.severity === "error")) {
+    findings.push({ severity: "ok", code: "permissions-ok", message: "The API key can read everything the application reads." });
+  }
   return findings;
 }
 
