@@ -44,7 +44,7 @@ class SummaryTests(unittest.TestCase):
         self.assertAlmostEqual(summary.maximum, 10.0)
         self.assertEqual(
             summary.line(),
-            "reply latency summary: 5 turns, avg 4.00s, p50 3.00s, p95 8.80s, max 10.00s",
+            "reply latency summary: 5 turns, avg 4.00s, p50 3.00s, p95 8.80s, max 10.00s, 3 over 2.0s",
         )
 
     def test_negative_gaps_are_not_counted(self):

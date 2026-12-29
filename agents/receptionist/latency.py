@@ -6,13 +6,14 @@ Each caller turn becomes one log line, with no caller words in it:
     token 0.40s, model total 0.90s, voice first audio 0.21s]
 
 `gap` is what the caller feels: from the moment they stop talking to the first sound of the
-answer. The bracketed stages are the pieces LiveKit reports for that turn; a stage the
+answer (the quiet that voice detection needs before it reports the end of speech, about 0.55 s,
+is counted; logs from before 2026-12-28 left it out). The bracketed stages are the pieces LiveKit reports for that turn; a stage the
 pipeline in use does not report (a speech-to-speech model has no separate voice or
 speech-to-text step) is left out rather than guessed.
 
 At the end of the call one summary line is logged:
 
-    reply latency summary: 12 turns, avg 1.10s, p50 0.90s, p95 3.20s, max 4.80s
+    reply latency summary: 12 turns, avg 1.10s, p50 0.90s, p95 3.20s, max 4.80s, 2 over 2.0s
 
 To compare before and after a change, collect the logs of real calls (`lk agent logs`) and run
 
@@ -139,6 +140,10 @@ def percentile(values: Sequence[float], q: float) -> float:
     return ordered[low] + (ordered[high] - ordered[low]) * (rank - low)
 
 
+# The longest a caller should wait for an answer.
+TARGET_SECONDS = 2.0
+
+
 @dataclass
 class Summary:
     turns: int
@@ -146,11 +151,13 @@ class Summary:
     p50: float
     p95: float
     maximum: float
+    late: int = 0  # turns over TARGET_SECONDS
 
     def line(self) -> str:
         return (
             f"reply latency summary: {self.turns} turns, avg {self.average:.2f}s, "
-            f"p50 {self.p50:.2f}s, p95 {self.p95:.2f}s, max {self.maximum:.2f}s"
+            f"p50 {self.p50:.2f}s, p95 {self.p95:.2f}s, max {self.maximum:.2f}s, "
+            f"{self.late} over {TARGET_SECONDS:.1f}s"
         )
 
 
@@ -164,6 +171,7 @@ def summarize(gaps: Iterable[float]) -> Summary | None:
         p50=percentile(values, 50),
         p95=percentile(values, 95),
         maximum=max(values),
+        late=sum(1 for v in values if v > TARGET_SECONDS),
     )
 
 
