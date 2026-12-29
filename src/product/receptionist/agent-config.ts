@@ -276,7 +276,7 @@ export function voiceAgentContext(input: {
   );
   if (input.canTransfer || input.canTransferEmergency) {
     lines.push(
-      '* To connect the caller with a person, you MUST call the transfer_to_human tool (transfer_emergency for an emergency). Saying "I\'ll transfer you" without calling it does nothing and leaves the caller waiting in silence.',
+      '* To connect a caller who wants to speak with a person now, you MUST call the transfer_to_human tool (transfer_emergency for an emergency). Saying "I\'ll transfer you" without calling it does nothing and leaves the caller waiting in silence.',
       "* The transfer tools speak the transfer announcement themselves and only ring the business's own lines: never say or ask for a number to transfer to, and 911 is never a transfer destination.",
       "* After calling a transfer tool, say nothing more. If it returns a failure, the caller is still with you: never hang up. Tell them briefly and offer to take their details for a callback.",
       FAILED_TRANSFER_RULE[input.failedTransferAction ?? "take_message"],
@@ -287,7 +287,7 @@ export function voiceAgentContext(input: {
       );
     } else if (input.afterHours && input.canTransfer) {
       lines.push(
-        "* The office is closed, but live transfers are still allowed on this line. Call transfer_to_human when the caller asks for a person.",
+        "* The office is closed, but live transfers are still allowed on this line. Call transfer_to_human when the caller asks to speak with a person.",
       );
     }
     if (input.departments.length > 0) {

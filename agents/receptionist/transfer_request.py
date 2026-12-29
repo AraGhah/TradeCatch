@@ -8,6 +8,11 @@ A false "yes" rings an employee for nothing, so every pattern needs both a wish 
 *speak with* (or be put through to) someone and somebody to speak with. "I need someone
 to fix my sink", "I spoke to someone yesterday", "are you a real person?" and "can
 someone call me back?" are not requests for a transfer.
+
+`caller_intent` sorts the sentences in between. A home-services caller who says "je voudrais
+un spécialiste" usually wants one at the house: on 2026-12-28 the model took exactly those
+words for a transfer. They are "unclear" (one short question settles it), "send me a
+technician" is a "visit", and only asking to *speak* with one is "speak".
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ _ADJ_EN = r"(?:(?:real|live|actual|human|physical|different|other) )*"
 _PERSON_EN = (
     r"(?:(?:a|an|the|your|some|another|any|one of your) )?" + _ADJ_EN + r"(?:person|persons|people|human|humans|"
     r"human being|someone|somebody|anyone|anybody|agent|representative|rep|operator|"
-    r"manager|supervisor|boss|owner|technician|tech|plumber|electrician|employee|"
+    r"manager|supervisor|boss|owner|technician|tech|specialist|expert|plumber|electrician|employee|"
     r"attendant|receptionist|team member|member of (?:the|your) team|staff|team|office|"
     r"department|dispatcher|dispatch)"
 )
@@ -43,7 +48,7 @@ _PERSON_FR = (
     r"un de|une de|d) )*"
     r"(?:humain|humaine|etre humain|quelqu un|agent|agente|representant|representante|"
     r"conseiller|conseillere|gerant|gerante|directeur|directrice|patron|patronne|boss|"
-    r"proprietaire|proprio|responsable|superviseur|superviseure|technicien|technicienne|"
+    r"proprietaire|proprio|responsable|superviseur|superviseure|technicien|technicienne|specialiste|expert|experte|"
     r"plombier|electricien|employe|employee|receptionniste|repartiteur|prepose|preposee|"
     r"membre de (?:l|votre) equipe|equipe|bureau|departement|service a la clientele|"
     r"vrai monde)"
@@ -56,6 +61,8 @@ _AGENT_FR = (
     r"(?:humain|humaine|etre humain|agent|agente|representant|representante|conseiller|"
     r"conseillere|gerant|gerante|superviseur|vraie personne)"
 )
+# "Donnez-moi un technicien" may be a visit; "donnez-moi quelqu'un" on the phone is not.
+_GIVE_FR = rf"(?:{_AGENT_FR}|quelqu un)"
 _POLITE = r"(?: (?:please|svp|s il vous plait|s il te plait|now|maintenant|right now))*"
 _FILLER = r"(?:(?:uh|um|euh|ok|okay|oui|yes|no|non|bon|please|so|well|just|juste) )*"
 # Not a person at the business: the caller's own people, the receptionist herself.
@@ -84,10 +91,11 @@ _PATTERNS = tuple(
         rf"\b(?:parler|jaser|discuter) (?:a|avec|au) {_QUI_FR}\b",
         rf"\b(?:veux|voudrais|peux|pourrais|aimerais|puis je) parle (?:a|avec|au) {_QUI_FR}\b",
         rf"\b(?:veux|voudrais|peux|peut on|pourrais|aimerais|puis)(?: je)? parler (?:a|avec) (?!{_NOT_A_NAME_FR})[a-z]+",
-        r"\b(?:transferez|transferer|transfere|transferes|connectez) (?:moi|nous|mon appel|l appel)\b",
+        r"\b(?:transferez|transferer|transfere|transferes|transfert|transferts|connectez) (?:moi|nous|mon appel|l appel)\b",
         r"\b(?:me|nous) (?:transferer|transferez|transfere|connecter)\b",
-        rf"\b(?:passez|passe|passer|donnez) moi (?:a )?{_QUI_FR}\b",
-        rf"\bme (?:passer|donner) (?:a )?{_QUI_FR}\b",
+        rf"\b(?:passez|passe|passer) moi (?:a )?{_QUI_FR}\b",
+        rf"\bme passer (?:a )?{_QUI_FR}\b",
+        rf"\b(?:donnez moi|donne moi|me donner) {_GIVE_FR}\b",
         rf"\b(?:mettez moi|me mettre|mets moi) en (?:contact|communication|ligne|relation)\b",
         rf"\b(?:veux|voudrais|aimerais|prefere|prefererais|besoin d)(?: avoir)? {_AGENT_FR}\b",
         rf"^{_FILLER}(?:{_AGENT_FR}|transfert){_POLITE}$",
@@ -125,6 +133,62 @@ def wants_person(text: str | None) -> bool:
     return False
 
 
+# Tradespeople: asked for by name, they may be wanted at the house or on the phone.
+_TRADE = re.compile(
+    r"\b(?:technicians?|techs?|specialists?|experts?|plumbers?|electricians?|roofers?|painters?|"
+    r"contractors?|repair ?man|handyman|carpenters?|"
+    r"technicien(?:ne)?s?|specialistes?|expertes?|plombiers?|plombieres?|electricien(?:ne)?s?|"
+    r"couvreurs?|peintres?|reparateurs?|entrepreneurs?|menuisiers?|chauffagistes?|frigoristes?)\b"
+)
+_SOMEONE = re.compile(r"\b(?:someone|somebody|anyone|quelqu un|un gars|une personne)\b")
+# Asking for one, rather than mentioning one ("your technician was great").
+_WANT = re.compile(
+    r"\b(?:need|want|wanna|would like|d like|looking for|get|have|can i|could i|give me|"
+    r"veux|voudrais|voudrait|aimerais|aimerait|besoin|faut|faudrait|cherche|avoir|"
+    r"donnez moi|donne moi|puis je|est ce que je peux)\b"
+)
+# What only a visit has: coming over, a time, an appointment, the work itself.
+_VISIT = re.compile(
+    r"\b(?:send|sent|sending|come|comes|coming|visit|appointment|booking|book|schedule|dispatch|"
+    r"fix|repair|replace|install|inspect|look at|take a look|check (?:my|the|our|it)|estimate|quote|"
+    r"on site|to my (?:house|home|place|address)|at my (?:house|home|place)|tomorrow|this week|"
+    r"next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"envoyez|envoyer|envoie|envoies|venir|vienne|viennent|vient|viens|viendrait|visite|"
+    r"rendez vous|rdv|deplace|deplacer|se deplacer|passer (?:chez|voir|a la)|passe (?:chez|voir)|"
+    r"reparer|repare|fixer|arranger|remplacer|changer|installer|inspecter|regarder|regarde|"
+    r"verifier|soumission|estimation|sur place|a domicile|chez (?:moi|nous)|a la maison|demain|"
+    r"cette semaine|semaine prochaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b"
+)
+_NOT_WANTED = re.compile(r"\b(?:don t|do not|no longer|pas|plus) (?:need|want|besoin|de|d)\b")
+_BARE_TRADE_WORDS = 7
+
+
+def caller_intent(text: str | None) -> str | None:
+    """What a caller who mentions a person is after, in one sentence of theirs:
+
+    "speak"    be put through to someone, now
+    "visit"    someone to come to them (an appointment)
+    "unclear"  a specialist or technician, without saying which of the two
+    None       neither
+    """
+    if wants_person(text):
+        return "speak"
+    words = _words(text)
+    if not words or _CANCEL.search(words):
+        return None
+    trade = bool(_TRADE.search(words))
+    if not trade and not _SOMEONE.search(words):
+        # "Prenez-moi un rendez-vous": a visit, whoever comes.
+        return "visit" if re.search(r"\b(?:rendez vous|rdv|appointment)\b", words) else None
+    if _NOT_WANTED.search(words):
+        return None
+    if _VISIT.search(words):
+        return "visit"
+    if trade and (_WANT.search(words) or len(words.split()) <= _BARE_TRADE_WORDS):
+        return "unclear"
+    return None
+
+
 # The receptionist offering to put the caller through ("Voulez-vous que je vous transfère
 # à quelqu'un de l'équipe ?"): the caller's "oui" then asks for the transfer.
 _OFFER = re.compile(
@@ -142,10 +206,23 @@ _ACCEPT = re.compile(
 )
 
 
+def asks_visit_or_person(agent_text: str | None) -> bool:
+    """The receptionist asked which of the two the caller wants: a visit, or a person on the
+    phone now. A bare "yes" to that chooses neither."""
+    raw = (agent_text or "").strip()
+    words = _words(raw)
+    return (
+        "?" in raw
+        and bool(re.search(r"\b(?:or|ou)\b", words))
+        and bool(_OFFER.search(words))
+        and bool(_VISIT.search(words))
+    )
+
+
 def offers_transfer(agent_text: str | None) -> bool:
     """The receptionist asked whether the caller wants to be put through to a person."""
     raw = (agent_text or "").strip()
-    return "?" in raw and bool(_OFFER.search(_words(raw)))
+    return "?" in raw and bool(_OFFER.search(_words(raw))) and not asks_visit_or_person(raw)
 
 
 # The receptionist saying it IS putting the caller through ("Bien sûr, je vous transfère à
