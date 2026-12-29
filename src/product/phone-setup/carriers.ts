@@ -10,6 +10,11 @@
 
 export const CHECKED_ON = "2026-12-28";
 
+/** Carriers change their codes: after this long, staff are asked to read the pages again. */
+const RECHECK_AFTER_MS = 120 * 24 * 3_600_000;
+export const codesNeedRecheck = (now: Date) =>
+  now.getTime() - Date.parse(CHECKED_ON) > RECHECK_AFTER_MS;
+
 export const CARRIERS = [
   "rogers",
   "bell",
@@ -137,6 +142,7 @@ export type ForwardingStep = {
 export type ForwardingInstructions = {
   kind: CarrierGuide["kind"];
   carrier: CarrierId;
+  device: DeviceId;
   source: string | null;
   checkedOn: string;
   /** False until the TradeCatch line answers calls: forwarding now would lose them. */
@@ -164,7 +170,7 @@ export function forwardingInstructions(input: {
   const digits = (input.tradecatchNumberE164 ?? "")
     .replace(/\D/g, "")
     .replace(/^1(?=\d{10}$)/, "");
-  const base = { carrier: input.carrier, checkedOn: CHECKED_ON, ready: digits.length > 0 };
+  const base = { carrier: input.carrier, device: input.device, checkedOn: CHECKED_ON, ready: digits.length > 0 };
   if (!mobile) {
     return { ...base, kind: "contact", source: null, steps: [], notes: [] };
   }

@@ -5,7 +5,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ADMINS, adminSession } from "./support/admin-session";
+import { ADMINS, OPS_SECRET, adminSession } from "./support/admin-session";
 import { workspaceSession } from "./support/workspace-session";
 
 const SHOTS = process.env.PHONE_SETUP_SHOTS;
@@ -197,6 +197,84 @@ test.describe("phone setup", () => {
     await expect(customer.getByText(/Do not turn forwarding on yet/)).toBeVisible();
     await shot(customer, "settings-existing-en");
     await customer.context().close();
+  });
+
+  test("a live forwarded line: codes to copy or dial, and an automatic check", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await workspaceSession(page, "en", "essential");
+    const id = await orgIdOf(page);
+    expect((await put(page, id, 0, { ...forwarding, device: "android" })).status()).toBe(200);
+    const number = `+1438202${String(Date.now()).slice(-4)}`;
+    const staff = await (await browser.newContext()).newPage();
+    await adminSession(staff, ADMINS.super("20"));
+    await staff.goto("/admin");
+    expect(
+      await staff.evaluate(
+        ([url, value]) =>
+          fetch(url!, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "assign_number", number: value }),
+          }).then((r) => r.status),
+        [`/api/admin/businesses/${id}/phone-setup`, number],
+      ),
+    ).toBe(200);
+    await staff.context().close();
+    // Without a transfer number, activation needs an email address for messages.
+    const { settings } = await (await page.request.get("/api/app/receptionist")).json();
+    const saved = await page.request.put("/api/app/receptionist", {
+      data: { ...settings, notifyEmail: "owner@example.test" },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    const live = await page.request.post("/api/receptionist/ops/profile", {
+      headers: { Authorization: `Bearer ${OPS_SECRET}`, "X-Ops-Actor": "e2e" },
+      data: { organizationId: id, phoneNumberE164: number, activated: true },
+    });
+    expect(live.status(), await live.text()).toBe(200);
+
+    // The harness has no checking number: the server offers nothing and dials nothing.
+    const api = `/api/businesses/${id}/phone-setup/forwarding-check`;
+    expect((await (await page.request.get(api)).json()).forwardingCheck.available).toBe(false);
+    const refused = await page.request.post(api, { data: { action: "start" } });
+    expect([refused.status(), (await refused.json()).code]).toEqual([503, "check_not_configured"]);
+    await page.goto("/app/calls/settings");
+    const code = `*61*${number.slice(2)}#`;
+    await expect(page.getByText(code)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check my forwarding" })).toHaveCount(0);
+    await page.getByRole("button", { name: `Copy: Turn on ${code}` }).click();
+    await expect(page.getByText("Copied")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+    await expect(page.getByRole("link", { name: `Open in phone app: Turn on ${code}` })).toHaveAttribute(
+      "href",
+      `tel:${encodeURIComponent(code)}`,
+    );
+
+    // With the feature on (simulated answers): idle, calling, then the result.
+    let latest: object | null = null;
+    let polls = 0;
+    let weekly = false;
+    await page.route(`**${api}`, async (route) => {
+      const body = route.request().postDataJSON() as { action: string; enabled?: boolean } | null;
+      const at = new Date().toISOString();
+      if (body?.action === "start") latest = { status: "pending", trigger: "manual", mode: "missed_calls_only", startedAt: at, finishedAt: null };
+      else if (body) weekly = body.enabled === true;
+      else if (latest && ++polls >= 1) latest = { ...latest, status: "not_forwarded", finishedAt: at };
+      await route.fulfill({
+        json: { ok: true, forwardingCheck: { available: true, latest, weekly: { enabled: weekly, nextDueAt: weekly ? at : null }, canEnableWeekly: true } },
+      });
+    });
+    await page.reload();
+    await page.getByRole("button", { name: "Check my forwarding" }).click();
+    await expect(page.getByText(/We are calling your number now/)).toBeVisible();
+    await expect(page.getByText(/Forwarding looks turned off/)).toBeVisible();
+    await page.getByLabel("Check every week").click();
+    await expect(page.getByLabel("Check every week")).toBeChecked();
+    await expect(page.getByText(/Next check:/)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page, "main");
+    await shot(page, "forwarding-check-en-mobile");
   });
 
   for (const [path, title, compare] of [

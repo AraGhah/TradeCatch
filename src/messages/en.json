@@ -4429,7 +4429,8 @@
           "waiting": "Waiting for your test call. Call now, then press Check.",
           "expired": "No call arrived within 15 minutes. Start a new test.",
           "verified": "Test call received. This mode is now verified.",
-          "other_path": "A call arrived, but it took another route: {path}."
+          "other_path": "A call arrived, but it took another route: {path}.",
+          "unproven": "A call arrived, but nothing shows that your carrier forwarded it. Use the automatic forwarding check above."
         },
         "noRealCalls": "TradeCatch never places calls during a test. Only the call you make counts."
       },
@@ -4696,7 +4697,10 @@
         "newTab": "(opens in a new tab)",
         "checkedOn": "Checked on {date}",
         "notYet": "Do not turn forwarding on yet. We tell you here when your line is ready to answer, so no call is lost.",
-        "codeLater": "Shown when your line is ready"
+        "codeLater": "Shown when your line is ready",
+        "copy": "Copy",
+        "copied": "Copied",
+        "dial": "Open in phone app"
       },
       "actions": {
         "complete_form": "Finish choosing your phone setup.",
@@ -4806,6 +4810,33 @@
           "forbidden": "Your role cannot do this.",
           "invalid": "Check the number and try again.",
           "default": "The phone setup could not be changed. Try again."
+        },
+        "recheckCodes": "These carrier steps were checked more than four months ago. Read the carrier’s page again before you share them."
+      },
+      "check": {
+        "title": "Check forwarding automatically",
+        "intro": "We call your business number and see whether the call reaches TradeCatch. Your phone may ring. Let it ring without answering.",
+        "start": "Check my forwarding",
+        "running": "Checking",
+        "result": {
+          "pending": "We are calling your number now. This takes about a minute.",
+          "passed": "Forwarding works. Our call reached TradeCatch.",
+          "not_forwarded": "Our call did not reach TradeCatch. Forwarding looks turned off. Follow your carrier’s steps, then check again.",
+          "answered_missed_calls_only": "Someone answered our call, so we could not check forwarding. Run the check again and let the phone ring.",
+          "answered_ai_answers_all": "Our call was answered before it reached TradeCatch. Forwarding for all calls looks turned off.",
+          "busy": "Your line was busy. Try again in a few minutes.",
+          "failed": "Our call could not be placed. Try again in a few minutes."
+        },
+        "weekly": "Check every week",
+        "weeklyHint": "We call on a weekday between 10 a.m. and 4 p.m. and email you if forwarding stops working.",
+        "next": "Next check: {date}.",
+        "errors": {
+          "too_many_checks": "You reached the limit for now. Try again later.",
+          "check_in_progress": "A check is already in progress.",
+          "not_forwarding": "This line does not use call forwarding.",
+          "check_first": "Run a successful check first.",
+          "provider_failed": "Our call could not be placed. Try again in a few minutes.",
+          "default": "The check could not run. Try again."
         }
       }
     }

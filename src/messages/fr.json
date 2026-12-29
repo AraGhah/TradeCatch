@@ -4429,7 +4429,8 @@
           "waiting": "En attente de votre appel test. Appelez maintenant, puis appuyez sur Vérifier.",
           "expired": "Aucun appel n'est arrivé en 15 minutes. Démarrez un nouveau test.",
           "verified": "Appel test reçu. Ce mode est maintenant vérifié.",
-          "other_path": "Un appel est arrivé, mais il a suivi un autre parcours : {path}."
+          "other_path": "Un appel est arrivé, mais il a suivi un autre parcours : {path}.",
+          "unproven": "Un appel est arrivé, mais rien ne montre que votre fournisseur l’a renvoyé. Utilisez la vérification automatique du renvoi plus haut."
         },
         "noRealCalls": "TradeCatch ne fait jamais d'appel pendant un test. Seul l'appel que vous faites compte."
       },
@@ -4696,7 +4697,10 @@
         "newTab": "(s’ouvre dans un nouvel onglet)",
         "checkedOn": "Vérifié le {date}",
         "notYet": "N’activez pas encore le renvoi. Nous vous l’indiquerons ici quand votre ligne sera prête à répondre, pour qu’aucun appel ne soit perdu.",
-        "codeLater": "Affiché quand votre ligne sera prête"
+        "codeLater": "Affiché quand votre ligne sera prête",
+        "copy": "Copier",
+        "copied": "Copié",
+        "dial": "Ouvrir dans l’application Téléphone"
       },
       "actions": {
         "complete_form": "Terminez le choix de votre configuration téléphonique.",
@@ -4806,6 +4810,33 @@
           "forbidden": "Votre rôle ne permet pas cette action.",
           "invalid": "Vérifiez le numéro et réessayez.",
           "default": "Impossible de modifier la configuration. Réessayez."
+        },
+        "recheckCodes": "Ces étapes ont été vérifiées il y a plus de quatre mois. Relisez la page du fournisseur avant de les transmettre."
+      },
+      "check": {
+        "title": "Vérifier le renvoi automatiquement",
+        "intro": "Nous appelons votre numéro d’affaires et vérifions si l’appel arrive chez TradeCatch. Votre téléphone pourrait sonner. Laissez-le sonner sans répondre.",
+        "start": "Vérifier mon renvoi",
+        "running": "Vérification en cours",
+        "result": {
+          "pending": "Nous appelons votre numéro. Cela prend environ une minute.",
+          "passed": "Le renvoi fonctionne. Notre appel est arrivé chez TradeCatch.",
+          "not_forwarded": "Notre appel n’est pas arrivé chez TradeCatch. Le renvoi semble désactivé. Suivez les étapes de votre fournisseur, puis vérifiez de nouveau.",
+          "answered_missed_calls_only": "Quelqu’un a répondu à notre appel : nous n’avons pas pu vérifier le renvoi. Recommencez et laissez sonner le téléphone.",
+          "answered_ai_answers_all": "Quelqu’un ou une boîte vocale a répondu avant TradeCatch. Le renvoi de tous les appels semble désactivé.",
+          "busy": "Votre ligne était occupée. Réessayez dans quelques minutes.",
+          "failed": "Notre appel n’a pas pu être fait. Réessayez dans quelques minutes."
+        },
+        "weekly": "Vérifier chaque semaine",
+        "weeklyHint": "Nous appelons un jour de semaine entre 10 h et 16 h et vous écrivons si le renvoi ne fonctionne plus.",
+        "next": "Prochaine vérification : {date}.",
+        "errors": {
+          "too_many_checks": "Vous avez atteint la limite pour l’instant. Réessayez plus tard.",
+          "check_in_progress": "Une vérification est déjà en cours.",
+          "not_forwarding": "Cette ligne n’utilise pas le renvoi d’appels.",
+          "check_first": "Réussissez d’abord une vérification.",
+          "provider_failed": "Notre appel n’a pas pu être fait. Réessayez dans quelques minutes.",
+          "default": "La vérification n’a pas pu se faire. Réessayez."
         }
       }
     }

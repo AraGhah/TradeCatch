@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { CarrierInstructions, prettyPhone, StageList } from "@/components/app/phone-setup/shared";
-import { CARRIER_GUIDES } from "@/product/phone-setup/carriers";
+import { ForwardingCheck } from "@/components/app/phone-setup/ForwardingCheck";
+import { CARRIER_GUIDES, codesNeedRecheck } from "@/product/phone-setup/carriers";
 import type { PhoneSetupView } from "@/product/phone-setup/model";
 import { adminFetch, useAdminAction, useAdminData, useAdminPermissions } from "./api";
 import {
@@ -59,6 +60,7 @@ export function PhoneSetupAdmin({
   const [number, setNumber] = useState("");
   const [confirm, setConfirm] = useState("");
   const [done, setDone] = useState(false);
+  const [recheck] = useState(() => codesNeedRecheck(new Date()));
   const view = data?.phoneSetup;
   const writable = known && can("business.write");
   const canBuy = known && can("admin.manage");
@@ -180,6 +182,10 @@ export function PhoneSetupAdmin({
             </div>
 
             {view.instructions ? <CarrierInstructions data={view.instructions} /> : null}
+            {view.instructions && recheck ? <Notice tone="warn">{t("admin.recheckCodes")}</Notice> : null}
+            {writable && view.activated && view.current.method === "carrier_forwarding" ? (
+              <ForwardingCheck organizationId={organizationId} onPassed={refresh} />
+            ) : null}
 
             {action.error ? (
               <Notice tone="bad">

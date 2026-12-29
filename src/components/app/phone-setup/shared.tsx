@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ExternalLink } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, ExternalLink, Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   CARRIER_GUIDES,
@@ -65,9 +66,46 @@ export function StageList({
   );
 }
 
+const CODE_ACTION =
+  "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-sans text-sm font-semibold text-navy underline underline-offset-2 hover:bg-navy/5";
+
+/**
+ * A code to dial, with a copy button. On Android it also opens in the phone app
+ * (the customer still presses call); iPhones refuse links with * and #.
+ */
+function DialCode({ code, label, dial }: { code: string; label: string; dial: boolean }) {
+  const t = useTranslations("app.phoneSetup.guide");
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard access: the code stays on screen to be typed.
+    }
+  }
+  return (
+    <dd className="flex flex-wrap items-center gap-x-2 font-mono text-[15px] text-navy">
+      <span className="break-all">{code}</span>
+      <button type="button" className={CODE_ACTION} onClick={() => void copy()} aria-label={`${t("copy")}: ${label} ${code}`}>
+        {copied ? <Check aria-hidden className="h-4 w-4" /> : <Copy aria-hidden className="h-4 w-4" />}
+        <span aria-live="polite">{copied ? t("copied") : t("copy")}</span>
+      </button>
+      {dial ? (
+        <a href={`tel:${encodeURIComponent(code)}`} className={CODE_ACTION} aria-label={`${t("dial")}: ${label} ${code}`}>
+          <Phone aria-hidden className="h-4 w-4" />
+          {t("dial")}
+        </a>
+      ) : null}
+    </dd>
+  );
+}
+
 export function CarrierInstructions({ data }: { data: ForwardingInstructions }) {
   const t = useTranslations("app.phoneSetup");
   const guide = CARRIER_GUIDES[data.carrier];
+  const android = data.device === "android";
   const named = data.carrier !== "other" && data.carrier !== "voip";
   return (
     <div className="rounded-lg border border-navy/10 bg-navy/[0.03] p-4 text-sm text-navy/80">
@@ -87,17 +125,19 @@ export function CarrierInstructions({ data }: { data: ForwardingInstructions }) 
               <li key={step.case} className="border-t border-navy/10 pt-3">
                 <p className="font-medium text-navy">{t(`guide.cases.${step.case}`)}</p>
                 {step.cancel ? (
-                  <dl className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+                  <dl className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr] sm:items-center">
                     <dt>{t("guide.turnOn")}</dt>
-                    <dd className="font-mono text-[15px] break-all text-navy">
-                      {step.activate ?? t("guide.codeLater")}
-                    </dd>
+                    {step.activate ? (
+                      <DialCode code={step.activate} label={t("guide.turnOn")} dial={android} />
+                    ) : (
+                      <dd className="text-navy">{t("guide.codeLater")}</dd>
+                    )}
                     <dt>{t("guide.turnOff")}</dt>
-                    <dd className="font-mono text-[15px] text-navy">{step.cancel}</dd>
+                    <DialCode code={step.cancel} label={t("guide.turnOff")} dial={android} />
                     {step.status ? (
                       <>
                         <dt>{t("guide.checkStatus")}</dt>
-                        <dd className="font-mono text-[15px] text-navy">{step.status}</dd>
+                        <DialCode code={step.status} label={t("guide.checkStatus")} dial={android} />
                       </>
                     ) : null}
                   </dl>

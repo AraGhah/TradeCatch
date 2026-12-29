@@ -9,6 +9,7 @@ import { timedFetch } from "@/lib/client/timed-fetch";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { CARRIER_GUIDES } from "@/product/phone-setup/carriers";
 import type { PhoneSetupView } from "@/product/phone-setup/model";
+import { ForwardingCheck } from "./ForwardingCheck";
 import { PhoneSetupFlow } from "./PhoneSetupFlow";
 import { CarrierInstructions, prettyPhone, StageList } from "./shared";
 
@@ -140,6 +141,10 @@ export function PhoneConnectionPanel({
           </button>
           <p className="text-sm text-navy/80">{t("panel.forwardingDoneHint")}</p>
         </div>
+      ) : null}
+      {view.current.method === "carrier_forwarding" && view.activated && view.canEdit ? (
+        // The page reads the new verification from the server once a check passes.
+        <ForwardingCheck organizationId={organizationId} onPassed={() => window.location.reload()} />
       ) : null}
       {error ? <p role="alert" className="text-sm text-red-700">{t("errors.save")}</p> : null}
       {notice ? <p role="status" className="text-sm font-medium text-green-800">{notice}</p> : null}
