@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PhoneSettings, PhoneSettingsView } from "./types";
 
-const CANADIAN_AREA_CODES = new Set(
+export const CANADIAN_AREA_CODES = new Set(
   (
     "204 226 236 249 250 263 289 306 343 354 365 367 368 382 403 416 418 428 431 437 438 450 468 474 " +
     "506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 " +
@@ -9,7 +9,7 @@ const CANADIAN_AREA_CODES = new Set(
   ).split(" "),
 );
 
-function isCanadianE164(e164: string): boolean {
+export function isCanadianE164(e164: string): boolean {
   const m = /^\+1(\d{3})([2-9]\d{2})\d{4}$/.exec(e164.trim());
   if (!m) return false;
   const [, area, exchange] = m;

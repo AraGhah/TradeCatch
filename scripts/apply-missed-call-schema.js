@@ -274,6 +274,13 @@ async function main() {
       ["src", "product", "reliability", "performance.sql"],
       "064_monitoring_performance",
     );
+    // How each business asked to receive its calls, and the lock that keeps a
+    // phone number from being purchased twice. New table only.
+    await applyFile(
+      client,
+      ["src", "product", "phone-setup", "schema.sql"],
+      "065_phone_setups",
+    );
   } finally {
     await client.end();
   }

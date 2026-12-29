@@ -41,6 +41,7 @@ export const DEMO_RESET_TABLES = [
   "tc_timeline_events",
   "tc_crm_dlq",
   "tc_org_settings",
+  "tc_phone_setups",
   "tc_organizations",
   // Receptionist
   "rc_call_sessions",
