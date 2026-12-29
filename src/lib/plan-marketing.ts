@@ -40,6 +40,19 @@ export function comparisonRowsFromCatalog(): {
   })).filter((row) => row.values.includes("y"));
 }
 
+/**
+ * Phone connection lines of the comparison table. These describe the service
+ * every plan comes with, not a gated feature, so no entitlement stands behind
+ * them: choosing a number never depends on the plan.
+ */
+export const PHONE_SETUP_COMPARISON_ROWS = [
+  { id: "dedicatedNumber", mark: "y" },
+  { id: "keepNumber", mark: "y" },
+  { id: "setupChoice", mark: "y" },
+  { id: "assistedSetup", mark: "y" },
+  { id: "noExtraSim", mark: "yes" },
+] as const;
+
 /** The card's lines that the plan really has today (a switched-off launch feature drops out). */
 export function planCardCapabilityIds(
   plan: keyof typeof PLAN_CATALOG,

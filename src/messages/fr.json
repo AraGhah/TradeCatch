@@ -215,7 +215,8 @@
       "cta": "Voir tous les tarifs",
       "receptionistCta": "Comment fonctionne la réceptionniste",
       "note": "Besoin d’un site web aussi? Ajoutez-le pour 699,99 $, seulement si vous le choisissez.",
-      "billingNote": "Vous payez les frais d’installation à la caisse. Votre premier paiement mensuel a lieu un mois plus tard."
+      "billingNote": "Vous payez les frais d’installation à la caisse. Votre premier paiement mensuel a lieu un mois plus tard.",
+      "numberNote": "Avec les deux forfaits : conservez votre numéro actuel ou obtenez un numéro professionnel dédié."
     },
     "founder": {
       "eyebrow": "Qui vous embauchez vraiment",
@@ -273,7 +274,7 @@
         },
         {
           "q": "Peut-il fonctionner avec notre numéro actuel?",
-          "a": "Habituellement. Cela dépend de votre fournisseur et de votre configuration. L’appel de démonstration permet de repérer la façon la plus sûre de le brancher sans perturber votre ligne actuelle."
+          "a": "Oui. Conservez votre numéro grâce au renvoi d’appels, lorsqu’il est pris en charge, ou obtenez un numéro d’affaires local dédié. Les deux sont inclus dans tous les forfaits. Le renvoi dépend de votre fournisseur, et nous le vérifions avec vous avant la mise en service."
         },
         {
           "q": "Que paie-t-on le premier mois?",
@@ -688,7 +689,7 @@
     "tiers": [
       {
         "name": "Essential",
-        "tagline": "Nous répondons à vos appels et captons vos clients.",
+        "tagline": "Ne manquez plus jamais un client.",
         "outcome": "Chaque appel reçoit une réponse, jour et nuit, en français ou en anglais. Vous recevez le nom, le numéro et le besoin de l’appelant, pour qu’aucun travail ne vous file entre les doigts. Les demandes de rendez-vous sont transmises à votre équipe, qui les confirme.",
         "price": "1 999,99 $ d’installation",
         "setupAmount": "1 999,99 $",
@@ -741,7 +742,7 @@
         "name": "Professional",
         "badge": "Recommandé",
         "emphasis": "featured",
-        "tagline": "La réceptionniste complète : elle répond, qualifie et réserve le travail.",
+        "tagline": "Transformez vos appels en travaux réservés.",
         "outcome": "Tout ce qui est dans Essential, plus des rendez-vous confirmés. Pendant l’appel, la réceptionniste vérifie vos vraies disponibilités, réserve une plage réellement libre et l’ajoute à votre Google Agenda. Le client reçoit une confirmation et un rappel par texto.",
         "price": "1 999,99 $ d’installation",
         "setupAmount": "1 999,99 $",
@@ -830,6 +831,30 @@
       {
         "title": "Puis-je choisir entre une réceptionniste par texto et une réceptionniste vocale?",
         "body": "Oui. Essentiel inclut un mode de réceptionniste, que vous choisissez vous-même dans les paramètres de votre tableau de bord : une réceptionniste par texto qui fait le suivi auprès des clients par message texte, ou une réceptionniste vocale qui répond à votre téléphone. Vous pouvez changer en tout temps. Professionnel répond toujours de vive voix, car il prend le rendez-vous pendant l'appel."
+      },
+      {
+        "title": "Dois-je changer le numéro de téléphone de mon entreprise?",
+        "body": "Non. Vous pouvez conserver votre numéro actuel grâce au renvoi d’appels, lorsqu’il est pris en charge, ou recevoir un numéro d’affaires local dédié. Les deux options sont incluses dans tous les forfaits."
+      },
+      {
+        "title": "Puis-je utiliser mon cellulaire personnel?",
+        "body": "Oui. Avec un numéro professionnel dédié, vous utilisez votre cellulaire actuel tout en séparant vos appels personnels et professionnels."
+      },
+      {
+        "title": "Vais-je perdre ma boîte vocale personnelle?",
+        "body": "Votre boîte vocale personnelle ne change pas si vous utilisez un numéro professionnel dédié sans renvoyer votre ligne personnelle. Si vous reliez un numéro existant par renvoi d’appels, le comportement de la boîte vocale dépend de votre fournisseur et de votre configuration."
+      },
+      {
+        "title": "Ai-je besoin d’une autre carte SIM ou d’un autre téléphone?",
+        "body": "Aucune carte SIM ni aucun cellulaire supplémentaire n’est requis pour un numéro d’affaires virtuel dédié de TradeCatch."
+      },
+      {
+        "title": "Puis-je changer ma configuration téléphonique plus tard?",
+        "body": "Votre configuration peut être revue avec notre équipe. Nous vous aidons à passer d’une méthode prise en charge à l’autre tout en protégeant votre configuration actuelle."
+      },
+      {
+        "title": "Y a-t-il des frais pour choisir ma configuration téléphonique?",
+        "body": "Les deux options sont incluses dans votre forfait TradeCatch. Votre fournisseur de téléphonie mobile peut facturer séparément le renvoi ou l’utilisation."
       }
     ],
     "cta": "Réserver une démo gratuite",
@@ -845,7 +870,23 @@
       "notIncludedLabel": "Non inclus",
       "plannedLabel": "Prévu",
       "note": "La planification de Professional fonctionne avec Google Agenda, que nous branchons avec vous pendant l’installation.",
-      "limitedLabel": "Limité"
+      "limitedLabel": "Limité",
+      "yesLabel": "Oui",
+      "groups": {
+        "phone": "Téléphone et gestion des appels",
+        "answering": "Réponse et suivi",
+        "dashboard": "Tableau de bord et compte",
+        "appointments": "Rendez-vous",
+        "transfer": "Parler à votre équipe"
+      },
+      "phoneRows": {
+        "dedicatedNumber": "Numéro d’affaires local dédié",
+        "keepNumber": "Conservez votre numéro d’affaires actuel*",
+        "setupChoice": "Choix de la configuration téléphonique",
+        "assistedSetup": "Aide à la configuration téléphonique",
+        "noExtraSim": "Aucune carte SIM supplémentaire requise"
+      },
+      "footnote": "*Le renvoi d’un numéro existant dépend de la compatibilité de votre fournisseur."
     },
     "onceLabel": "payé une fois",
     "monthlyEyebrow": "Chaque mois",
@@ -873,6 +914,36 @@
         "description": "Transférez instantanément l'appel à une vraie personne lorsque le client demande à parler à quelqu'un.",
         "exclusive": "Professionnel seulement"
       }
+    },
+    "numberChoice": {
+      "cardLine": "Conservez votre numéro actuel ou obtenez un numéro professionnel dédié.",
+      "title": "Votre entreprise. Votre numéro. Votre choix.",
+      "intro": "Conservez le numéro que vos clients connaissent déjà, ou obtenez un numéro local dédié pour séparer le travail de vos appels personnels. Les deux options sont incluses dans tous les forfaits TradeCatch.",
+      "options": [
+        {
+          "title": "Obtenir un numéro professionnel dédié",
+          "body": "Obtenez un numéro d’affaires local qui fonctionne avec votre téléphone actuel. Vos appels personnels et votre boîte vocale restent séparés pendant que TradeCatch s’occupe de vos appels d’affaires.",
+          "badge": "Recommandé pour les travailleurs autonomes",
+          "benefits": [
+            "Un numéro d’affaires local dédié.",
+            "Aucune carte SIM supplémentaire requise.",
+            "Des appels personnels et professionnels séparés.",
+            "Votre boîte vocale personnelle conservée."
+          ]
+        },
+        {
+          "title": "Conserver votre numéro actuel",
+          "body": "Gardez le numéro que vos clients connaissent déjà. Nous vous aidons à relier votre ligne d’affaires à TradeCatch grâce au renvoi d’appels, lorsqu’il est pris en charge.",
+          "badge": "Recommandé pour les entreprises établies",
+          "benefits": [
+            "Conservez le numéro que vous annoncez déjà.",
+            "Aucun matériel publicitaire à refaire.",
+            "Configuration guidée selon votre fournisseur.",
+            "Vérification du branchement avec notre aide."
+          ]
+        }
+      ],
+      "note": "Le renvoi d’un numéro existant dépend de la compatibilité de votre fournisseur. Il peut modifier votre boîte vocale ou entraîner des frais de votre fournisseur."
     }
   },
   "roiCalculator": {
@@ -1362,7 +1433,7 @@
       },
       {
         "q": "Peut-il fonctionner avec notre numéro actuel?",
-        "a": "Habituellement. Cela dépend de votre fournisseur et de votre configuration. L’appel de démonstration permet de repérer la façon la plus sûre de le brancher sans perturber votre ligne actuelle."
+        "a": "Oui. Conservez votre numéro grâce au renvoi d’appels, lorsqu’il est pris en charge, ou obtenez un numéro d’affaires local dédié. Les deux sont inclus dans tous les forfaits. Le renvoi dépend de votre fournisseur, et nous le vérifions avec vous avant la mise en service."
       },
       {
         "q": "Combien ça coûte?",
@@ -3246,7 +3317,12 @@
         "body": "Facultatif. Demandez-nous de créer un nouveau site ou d'améliorer le site actuel. Cela ne change pas votre abonnement, et rien n'est facturé avant que vous approuviez une portée et un prix écrits.",
         "open": "Demander le service de site web",
         "close": "Pas maintenant"
-      }
+      },
+      "stepPhone": "Choisissez votre configuration téléphonique",
+      "phoneSaved": "Votre configuration téléphonique est enregistrée. Suivez son état dans Réglages téléphoniques.",
+      "phoneMissing": "Votre configuration téléphonique n’est pas terminée. Vous pouvez la faire maintenant ou plus tard dans Réglages téléphoniques.",
+      "phoneReview": "Revoir la configuration",
+      "goPhone": "Voir la configuration téléphonique"
     },
     "websiteLeads": {
       "headline": "Leads site web",
@@ -3889,11 +3965,6 @@
         "disconnected": "Déconnecté",
         "error": "Erreur"
       },
-      "numbersTitle": "Numéros",
-      "businessPhone": "Téléphone d’affaires",
-      "tradecatchNumber": "Numéro TradeCatch",
-      "forwardingHelp": "Pour conserver votre numéro public, configurez un renvoi compatible chez votre opérateur vers le numéro TradeCatch, puis validez-le avant d’activer le service.",
-      "forwardingAck": "J’ai vérifié que le renvoi d’appels fonctionne avec mon opérateur.",
       "routingTitle": "Routage",
       "aiEnabled": "Réceptionniste activée",
       "recordingTitle": "Enregistrement",
@@ -3902,7 +3973,8 @@
       "save": "Enregistrer",
       "saving": "Enregistrement…",
       "saved": "Paramètres téléphone enregistrés.",
-      "error": "Impossible d’enregistrer."
+      "error": "Impossible d’enregistrer.",
+      "setupUnavailable": "Impossible de charger votre configuration téléphonique. Votre ligne n’est pas touchée. Rechargez la page pour réessayer."
     },
     "livePhoneTesting": {
       "headline": "Test téléphonique en direct",
@@ -4246,11 +4318,11 @@
       "modeLegend": "Quand votre réceptionniste doit-elle répondre?",
       "modes": {
         "missed_calls_only": {
-          "name": "Appels manqués seulement",
+          "name": "Répondre uniquement aux appels manqués",
           "description": "Votre téléphone sonne normalement. Si vous ne pouvez pas répondre, votre réceptionniste prend le relais pour que vous ne manquiez aucun client potentiel."
         },
         "ai_answers_all": {
-          "name": "L'IA répond à tous les appels",
+          "name": "Répondre à tous les appels",
           "description": "Votre réceptionniste répond tout de suite aux appels d’affaires entrants et note les détails du client."
         }
       },
@@ -4299,11 +4371,11 @@
       "routing": {
         "tradecatch_number": {
           "name": "Les clients appellent mon numéro TradeCatch",
-          "description": "TradeCatch fait d'abord sonner votre téléphone (Appels manqués seulement) ou répond tout de suite."
+          "description": "TradeCatch fait d’abord sonner votre téléphone (appels manqués seulement) ou répond tout de suite."
         },
         "carrier_forwarding": {
           "name": "Mon fournisseur renvoie mon numéro d'entreprise",
-          "description": "Les clients appellent votre numéro habituel. Votre fournisseur renvoie les appels vers TradeCatch à l'aide des codes ci-dessous."
+          "description": "Vos clients composent votre numéro habituel et votre fournisseur renvoie les appels. Ses instructions sont affichées plus haut."
         }
       },
       "fields": {
@@ -4313,16 +4385,6 @@
         "businessPhoneHelp": "Le numéro que vos clients appellent déjà. TradeCatch ne le rappelle jamais.",
         "ringTimeout": "Durée de sonnerie (secondes)",
         "ringTimeoutHelp": "Gardez-le plus court que le décrochage de votre boîte vocale, habituellement de 15 à 20 secondes."
-      },
-      "forwarding": {
-        "title": "Configurez le renvoi sur votre téléphone",
-        "honest": "Composez ces codes depuis votre téléphone d'entreprise. TradeCatch ne peut pas modifier le renvoi chez votre fournisseur à votre place.",
-        "noAnswer": "Sans réponse",
-        "busy": "Occupé ou refusé",
-        "unreachable": "Éteint ou injoignable",
-        "all": "Tous les appels",
-        "cancel": "Annuler tous les renvois",
-        "carriersVary": "Les codes varient selon le fournisseur et le forfait. Si un code ne fonctionne pas, demandez le renvoi d'appels conditionnel à votre fournisseur."
       },
       "contacts": {
         "legend": "Contacts personnels",
@@ -4393,7 +4455,8 @@
         "plan": "Votre forfait n'inclut pas la réceptionniste téléphonique.",
         "forbidden": "Seul un propriétaire ou un administrateur peut modifier la gestion des appels.",
         "notLinked": "Votre ligne téléphonique n'est pas encore reliée. Contactez le soutien."
-      }
+      },
+      "changeConnection": "Changer le branchement de votre téléphone"
     },
     "professionalOnly": {
       "title": "Les rendez-vous sont inclus avec Professional",
@@ -4446,6 +4509,305 @@
         "low": "Faible"
       },
       "legacyService": "Demande de service"
+    },
+    "phoneSetup": {
+      "heading": "Comment souhaitez-vous recevoir vos appels d’affaires?",
+      "intro": "Choisissez la configuration qui convient le mieux à votre entreprise. Les deux options sont incluses dans votre forfait.",
+      "yes": "Oui",
+      "no": "Non",
+      "methods": {
+        "tradecatch_number": {
+          "title": "Obtenir un numéro professionnel dédié",
+          "body": "Séparez vos appels personnels et professionnels grâce à un numéro local qui fonctionne avec votre téléphone actuel.",
+          "benefits": [
+            "Votre propre numéro d’affaires local",
+            "Aucune carte SIM supplémentaire",
+            "Votre boîte vocale personnelle reste telle quelle"
+          ],
+          "badge": "Recommandé pour les travailleurs autonomes"
+        },
+        "carrier_forwarding": {
+          "title": "Conserver mon numéro professionnel actuel",
+          "body": "Gardez le numéro que vos clients connaissent déjà. Nous vous aidons à le relier à TradeCatch.",
+          "benefits": [
+            "Le même numéro sur vos camions, vos cartes et vos publicités",
+            "Des instructions étape par étape pour votre fournisseur",
+            "Un appel test confirme le branchement"
+          ],
+          "badge": "Recommandé pour les entreprises établies"
+        }
+      },
+      "helper": {
+        "title": "Vous hésitez entre les deux?",
+        "question": "Utilisez-vous le même numéro pour vos appels personnels et professionnels?",
+        "recommendDedicated": "Nous recommandons un numéro professionnel dédié. Vos appels personnels et votre boîte vocale restent séparés de votre entreprise.",
+        "recommendExisting": "Si vos clients connaissent déjà votre numéro et que votre fournisseur permet le renvoi d’appels, nous recommandons de le conserver.",
+        "choose": "Choisir : {option}",
+        "selected": "C’est l’option que vous avez choisie."
+      },
+      "details": {
+        "tradecatch_number": "Votre numéro dédié",
+        "carrier_forwarding": "Votre numéro actuel"
+      },
+      "fields": {
+        "city": "Ville ou région souhaitée",
+        "cityPlaceholder": "Montréal",
+        "areaCode": "Indicatif régional souhaité",
+        "areaCodeHint": "Un indicatif canadien. S’il n’y a rien de disponible, nous vous proposons le plus proche.",
+        "cellphone": "Votre cellulaire",
+        "cellphoneHint": "Le téléphone que vous utilisez déjà. Il peut sonner en premier si vous le choisissez plus bas.",
+        "existingNumber": "Votre numéro d’affaires actuel",
+        "existingNumberHint": "Le numéro que vos clients composent aujourd’hui.",
+        "carrier": "Fournisseur de téléphonie",
+        "device": "Type de téléphone",
+        "voicemail": "Boîte vocale de ce numéro",
+        "voicemailHint": "Certains fournisseurs ne renvoient les appels manqués que si leur boîte vocale est désactivée.",
+        "personalUse": "Utilisez-vous aussi ce numéro pour vos appels personnels?",
+        "choose": "Choisir…",
+        "notifyEmail": "Courriel pour les avis d’appels",
+        "notifyEmailHint": "Les résumés d’appels et les alertes sont envoyés à cette adresse.",
+        "language": "Langue préférée"
+      },
+      "carriers": {
+        "voip": "Fournisseur de téléphonie IP",
+        "other": "Autre"
+      },
+      "devices": {
+        "iphone": "iPhone",
+        "android": "Android",
+        "landline": "Ligne fixe",
+        "business_system": "Système téléphonique d’entreprise",
+        "voip": "Téléphone IP",
+        "other": "Autre"
+      },
+      "voicemail": {
+        "carrier": "La boîte vocale du fournisseur est activée",
+        "none": "Aucune boîte vocale",
+        "unknown": "Je ne sais pas"
+      },
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais"
+      },
+      "personalWarning": "Avec le renvoi, vos appels personnels peuvent aussi arriver à votre réceptionniste, et votre boîte vocale pourrait cesser de prendre les messages. Un numéro professionnel dédié évite les deux.",
+      "switchToDedicated": "Prendre plutôt un numéro dédié",
+      "dedicatedNote": "Aucun numéro n’est commandé quand vous enregistrez. Notre équipe examine votre demande et vous attribue un numéro.",
+      "existingNote": "Un numéro TradeCatch reçoit les appels renvoyés, en arrière-plan. Vos clients n’ont jamais besoin de le connaître. Vous activez le renvoi vous-même, en suivant les instructions de votre fournisseur.",
+      "modeTitle": "Quand votre réceptionniste doit-elle répondre?",
+      "modes": {
+        "ai_answers_all": {
+          "title": "Répondre à tous les appels",
+          "body": "Votre réceptionniste répond immédiatement aux appels d’affaires."
+        },
+        "missed_calls_only": {
+          "title": "Répondre uniquement aux appels manqués",
+          "body": "Votre téléphone sonne en premier. Votre réceptionniste répond quand vous n’êtes pas disponible."
+        }
+      },
+      "modeSupport": {
+        "available": "Votre numéro le permet : votre téléphone sonne en premier.",
+        "pending": "Nous confirmons que votre numéro peut faire sonner votre téléphone en premier avant d’activer ce choix. D’ici là, il est affiché comme étant en attente.",
+        "unavailable": "Pas encore offert sur votre numéro : ses appels vont directement à votre réceptionniste. Vous pouvez demander ce choix. Notre équipe doit modifier l’acheminement du numéro pour qu’il fonctionne, et nous ne changerons pas votre choix sans vous le dire.",
+        "carrier": "C’est votre fournisseur qui décide quels appels sont renvoyés. Pour obtenir ce résultat, renvoyez seulement les appels manqués. Certains fournisseurs exigent que leur boîte vocale soit désactivée."
+      },
+      "path": {
+        "title": "Ce qui se passe quand un client appelle",
+        "callsDedicated": "Le client compose votre numéro professionnel dédié",
+        "callsExisting": "Le client compose le numéro qu’il connaît déjà",
+        "ringsFirst": "Votre téléphone sonne en premier",
+        "carrierForwards": "Votre fournisseur renvoie l’appel à TradeCatch",
+        "answersMissed": "Si vous ne répondez pas, votre réceptionniste prend l’appel",
+        "answersNow": "Votre réceptionniste répond tout de suite",
+        "personalUnaffected": "Les appels faits directement à votre numéro personnel ne changent pas."
+      },
+      "forwardingOff": "J’ai désactivé le renvoi d’appels sur mon ancien numéro. S’il reste activé, un appel qui fait d’abord sonner mon téléphone serait renvoyé et ne me parviendrait jamais.",
+      "contactTitle": "Où vous joindre",
+      "liveStays": "Votre configuration actuelle continue de répondre aux appels jusqu’à ce que la nouvelle soit prête et que notre équipe l’active.",
+      "saving": "Enregistrement…",
+      "saveDraft": "Enregistrer et terminer plus tard",
+      "draftSaved": "C’est enregistré. Vous pourrez terminer plus tard.",
+      "saved": "Configuration téléphonique enregistrée.",
+      "errors": {
+        "required": "Ce champ est obligatoire.",
+        "loop": "C’est votre numéro TradeCatch. Entrez votre propre numéro de téléphone.",
+        "check": "Vérifiez les champs indiqués.",
+        "conflict": "Cette configuration a été modifiée dans une autre fenêtre. Rechargez la page pour voir la dernière version.",
+        "forbidden": "Seul un propriétaire ou un administrateur peut modifier la configuration téléphonique.",
+        "save": "Impossible d’enregistrer. Vérifiez votre connexion et réessayez.",
+        "field": {
+          "method": "Choisissez une des deux options.",
+          "mode": "Choisissez quand votre réceptionniste répond.",
+          "preferredAreaCode": "Entrez un indicatif régional canadien, par exemple 514.",
+          "contractorPhoneE164": "Entrez un numéro de téléphone canadien à 10 chiffres.",
+          "existingNumberE164": "Entrez un numéro de téléphone canadien à 10 chiffres.",
+          "carrier": "Choisissez votre fournisseur.",
+          "device": "Choisissez votre type de téléphone.",
+          "usedForPersonal": "Choisissez oui ou non.",
+          "notifyEmail": "Entrez une adresse courriel valide."
+        }
+      },
+      "stagesLabel": "État du branchement",
+      "stageDone": "terminé",
+      "stages": {
+        "setup_pending": "Configuration en attente",
+        "number_assigned": "Numéro attribué",
+        "routing_configured": "Acheminement configuré",
+        "verification_required": "Vérification requise",
+        "active": "Actif",
+        "awaiting_configuration": "Configuration à compléter",
+        "carrier_action_required": "Action requise chez votre fournisseur",
+        "awaiting_test_call": "En attente de l’appel test",
+        "verified": "Vérifié"
+      },
+      "guide": {
+        "title": "Activer le renvoi d’appels",
+        "titleCarrier": "Activer le renvoi d’appels avec {carrier}",
+        "youDoIt": "Vous activez le renvoi vous-même. TradeCatch ne peut pas modifier les réglages de votre fournisseur.",
+        "dialFromPhone": "Composez ces codes depuis votre téléphone d’affaires, un à la fois, puis appuyez sur la touche d’appel.",
+        "turnOn": "Activer",
+        "turnOff": "Désactiver",
+        "checkStatus": "Vérifier",
+        "noCode": "Votre fournisseur ne publie pas de code pour ce cas. Demandez à son service à la clientèle de le configurer.",
+        "cases": {
+          "all": "Tous les appels",
+          "no_answer": "Quand vous ne répondez pas",
+          "busy": "Quand vous êtes déjà en ligne",
+          "unreachable": "Quand votre téléphone est éteint ou sans réseau"
+        },
+        "menu": {
+          "open": "Ouvrez les réglages d’appel de votre téléphone, puis Renvoi d’appels.",
+          "chooseAll": "Choisissez de toujours renvoyer les appels.",
+          "chooseMissed": "Choisissez les options sans réponse, occupé et injoignable. Si votre téléphone n’affiche qu’un seul bouton pour tous les appels, demandez à votre fournisseur.",
+          "enter": "Entrez votre numéro TradeCatch.",
+          "confirm": "Enregistrez, puis faites un appel test."
+        },
+        "contact": "Nous n’avons pas de codes confirmés pour ce téléphone ou ce fournisseur. Demandez à son service à la clientèle comment renvoyer vos appels vers votre numéro TradeCatch, ou laissez notre équipe vous aider.",
+        "notes": {
+          "conditional_needs_no_voicemail": "Ce fournisseur ne renvoie les appels manqués que si sa boîte vocale est désactivée.",
+          "voicemail_restore_menu": "Pour retrouver la boîte vocale de votre fournisseur, choisissez Tout désactiver dans le même menu.",
+          "pay_per_use": "Ce fournisseur peut facturer les minutes renvoyées, selon votre forfait.",
+          "long_distance": "Des frais d’interurbain peuvent s’appliquer.",
+          "canada_only": "Les appels peuvent être renvoyés vers des numéros canadiens seulement.",
+          "prepaid_unreachable_only": "Avec un forfait prépayé, seuls les appels qui n’arrivent pas à joindre votre téléphone sont renvoyés.",
+          "all_calls_ask_carrier": "Pour renvoyer tous les appels, adressez-vous au service à la clientèle de ce fournisseur."
+        },
+        "voicemail": "Tant que le renvoi est activé, vos appelants pourraient ne plus joindre la boîte vocale de votre fournisseur. Votre fournisseur peut facturer le renvoi.",
+        "source": "Soutien de {carrier}",
+        "newTab": "(s’ouvre dans un nouvel onglet)",
+        "checkedOn": "Vérifié le {date}",
+        "notYet": "N’activez pas encore le renvoi. Nous vous l’indiquerons ici quand votre ligne sera prête à répondre, pour qu’aucun appel ne soit perdu.",
+        "codeLater": "Affiché quand votre ligne sera prête"
+      },
+      "actions": {
+        "complete_form": "Terminez le choix de votre configuration téléphonique.",
+        "assign_number": "Notre équipe vous attribue un numéro TradeCatch.",
+        "review_purchase": "Notre équipe confirme votre numéro.",
+        "check_routing": "L’acheminement de votre numéro doit être vérifié.",
+        "fix_routing": "Notre équipe doit terminer le branchement de votre numéro.",
+        "enable_ring_first": "Notre équipe doit modifier l’acheminement de votre numéro pour que votre téléphone sonne en premier.",
+        "turn_off_forwarding": "Désactivez le renvoi sur votre ancien numéro, puis confirmez-le dans la configuration.",
+        "apply_setup": "Notre équipe examine votre nouvelle configuration et l’active.",
+        "activate_receptionist": "Votre réceptionniste doit être activée.",
+        "resume_receptionist": "Votre réceptionniste est en pause. Réactivez-la plus bas.",
+        "forward_at_carrier": "Activez le renvoi d’appels chez votre fournisseur.",
+        "place_test_call": "Faites un appel test pour confirmer le branchement."
+      },
+      "panel": {
+        "title": "Comment vos appels vous parviennent",
+        "intro": "Votre branchement téléphonique, son état et ce qu’il reste à faire. Les deux options sont incluses dans votre forfait.",
+        "method": "Branchement",
+        "mode": "Réponse",
+        "dedicatedNumber": "Numéro TradeCatch",
+        "existingNumber": "Numéro d’affaires actuel",
+        "cellphone": "Votre cellulaire",
+        "carrier": "Fournisseur",
+        "lastVerified": "Dernière confirmation par appel test",
+        "notSet": "Non défini",
+        "noNumber": "Pas encore attribué",
+        "neverVerified": "Pas encore confirmé",
+        "changePending": "Nouvelle configuration demandée : {method}, {mode}",
+        "changePendingBody": "La configuration ci-dessous continue de répondre à vos appels jusqu’à ce que la nouvelle soit prête.",
+        "outstanding": "Ce qu’il reste à faire",
+        "forwardingDone": "J’ai activé le renvoi",
+        "forwardingDoneHint": "Cela ne confirme pas le branchement. Seul un appel test le confirme.",
+        "change": "Changer la configuration",
+        "start": "Choisir ma configuration",
+        "close": "Fermer",
+        "test": "Tester le branchement",
+        "request": "Demander cette configuration",
+        "save": "Enregistrer la configuration",
+        "requested": "Demande reçue. Notre équipe l’examine avant de changer quoi que ce soit sur votre ligne."
+      },
+      "admin": {
+        "title": "Configuration téléphonique",
+        "intro": "Ce que ce client a demandé, ce qui est en service et ce qu’il reste avant l’activation.",
+        "loadError": "Impossible de charger la configuration téléphonique.",
+        "pending": "Le client demande une nouvelle configuration. L’actuelle répond aux appels jusqu’à ce que vous fassiez le changement.",
+        "business": "Entreprise",
+        "plan": "Forfait",
+        "request": "Demande",
+        "requestStatus": {
+          "none": "Pas commencée",
+          "draft": "En cours",
+          "submitted": "À examiner",
+          "applied": "Appliquée"
+        },
+        "area": "Région souhaitée",
+        "assigned": "Numéro attribué",
+        "routing": "Acheminement du numéro",
+        "routingResult": {
+          "webhook": "Les appels passent d’abord par TradeCatch",
+          "sip_trunk": "Les appels vont directement à la réceptionniste",
+          "elsewhere": "Les appels ne vont pas à TradeCatch",
+          "unknown": "Non vérifié"
+        },
+        "answering": "Répond aux appels",
+        "readiness": "Reste à faire avant l’activation",
+        "nothingLeft": "Rien. Le branchement est confirmé par un appel test.",
+        "actions": {
+          "complete_form": "Le client n’a pas terminé le formulaire.",
+          "assign_number": "Attribuer un numéro TradeCatch.",
+          "review_purchase": "Vérifier dans le compte du fournisseur si la dernière commande a été acceptée.",
+          "check_routing": "Vérifier l’acheminement du numéro.",
+          "fix_routing": "Diriger le numéro vers TradeCatch dans le compte du fournisseur.",
+          "enable_ring_first": "Retirer le numéro de l’acheminement direct pour que le téléphone du client sonne en premier.",
+          "turn_off_forwarding": "Le client doit désactiver le renvoi sur l’ancien numéro.",
+          "apply_setup": "Examiner la demande, puis faire le changement.",
+          "activate_receptionist": "Activer la ligne de la réceptionniste.",
+          "resume_receptionist": "La réceptionniste est en pause.",
+          "forward_at_carrier": "Le client doit activer le renvoi chez son fournisseur.",
+          "place_test_call": "Un appel test doit confirmer le branchement."
+        },
+        "checkRouting": "Vérifier l’acheminement",
+        "apply": "Passer à cette configuration",
+        "restore": "Rétablir la configuration précédente",
+        "assignLabel": "Attribuer un numéro que TradeCatch possède déjà",
+        "assignHint": "Rien n’est acheté. Un numéro utilisé par une autre entreprise est refusé.",
+        "assign": "Attribuer le numéro",
+        "buyLabel": "Commander un nouveau numéro",
+        "buyHint": "Le compte du fournisseur est facturé. Tapez BUY pour confirmer.",
+        "buy": "Commander le numéro",
+        "uncertain": "Le fournisseur n’a pas répondu clairement à la dernière commande. Vérifiez le compte du fournisseur avant toute autre commande.",
+        "releaseLock": "J’ai vérifié : aucun numéro n’a été acheté",
+        "done": "C’est fait.",
+        "readOnly": "Votre rôle permet de voir cette configuration, mais pas de la modifier.",
+        "errors": {
+          "line_is_live": "Cette ligne répond à des appels : son numéro ne peut pas être remplacé ici.",
+          "already_assigned": "Cette entreprise a déjà un numéro.",
+          "number_in_use": "Une autre entreprise utilise ce numéro.",
+          "customer_own_number": "C’est le numéro du client. Attribuez un numéro TradeCatch.",
+          "owner_phone_missing": "Ajoutez d’abord un numéro de téléphone à cette entreprise.",
+          "setup_not_submitted": "Le client n’a pas encore envoyé sa configuration.",
+          "purchase_locked": "Une commande a déjà été passée ou est en vérification.",
+          "provider_not_configured": "La commande de numéros n’est pas configurée dans cet environnement.",
+          "no_number_available": "Aucun numéro n’a été commandé. Il n’y en a peut-être pas dans cet indicatif.",
+          "provider_failed": "Le fournisseur n’a pas confirmé la commande. Vérifiez le compte du fournisseur.",
+          "not_ready": "Cette configuration n’est pas prête. Voyez ce qu’il reste avant l’activation.",
+          "forbidden": "Votre rôle ne permet pas cette action.",
+          "invalid": "Vérifiez le numéro et réessayez.",
+          "default": "Impossible de modifier la configuration. Réessayez."
+        }
+      }
     }
   },
   "aiReceptionist": {

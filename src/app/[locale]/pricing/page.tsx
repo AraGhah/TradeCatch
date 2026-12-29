@@ -20,9 +20,10 @@ import {
   ReferralProgramTeaser,
   type ReferralProgramTeaserCopy,
 } from "@/components/ReferralProgramTeaser";
+import { NumberChoiceSection, type NumberChoiceCopy } from "@/components/NumberChoiceSection";
 import { RoiCalculatorBlock } from "@/components/roi-calculator/RoiCalculatorBlock";
 import { schedulingVerified } from "@/lib/launch-flags";
-import { comparisonRowsFromCatalog } from "@/lib/plan-marketing";
+import { comparisonRowsFromCatalog, PHONE_SETUP_COMPARISON_ROWS } from "@/lib/plan-marketing";
 import { planDisplayName } from "@/lib/plan-names";
 import {
   formatPlanMoney,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/plans";
 import { buildMetadata } from "@/lib/seo";
 import {
+  getCapability,
   hasReceptionistModeChoice,
   isCapabilityIncluded,
   PLAN_ORDER,
@@ -184,6 +186,7 @@ export default async function PricingPage({
         label: tier.ctaLabel ?? t("cta"),
         href: { pathname: "/book-audit", query: { plan: planId } },
       },
+      assurance: t("numberChoice.cardLine"),
       footnote: (
         <a
           href="#website-service"
@@ -203,15 +206,32 @@ export default async function PricingPage({
   // enforces, so it cannot show Essential with a feature it does not have.
   const comparisonCopy = t.raw("comparison") as Omit<
     PlanComparisonData,
-    "columns" | "rows"
+    "columns" | "groups"
   >;
+  const catalogRows = comparisonRowsFromCatalog();
   const comparison: PlanComparisonData = {
     ...comparisonCopy,
     columns: PLAN_ORDER.map((id) => plans(`names.${id}`)),
-    rows: comparisonRowsFromCatalog().map((row) => ({
-      feature: plans(`capabilities.${row.capabilityId}.label`),
-      values: row.values,
-    })),
+    groups: [
+      {
+        title: t("comparison.groups.phone"),
+        rows: PHONE_SETUP_COMPARISON_ROWS.map((row) => ({
+          feature: t(`comparison.phoneRows.${row.id}`),
+          values: PLAN_ORDER.map(() => row.mark),
+        })),
+      },
+      ...(["answering", "dashboard", "appointments", "transfer"] as const)
+        .map((group) => ({
+          title: t(`comparison.groups.${group}`),
+          rows: catalogRows
+            .filter((row) => getCapability(row.capabilityId).group === group)
+            .map((row) => ({
+              feature: plans(`capabilities.${row.capabilityId}.label`),
+              values: row.values,
+            })),
+        }))
+        .filter((group) => group.rows.length > 0),
+    ],
   };
 
   const faqSchema = {
@@ -294,6 +314,9 @@ export default async function PricingPage({
               ))}
             </ul>
             <p className="m-0 text-center text-[13.5px] text-muted">{t("reassurance")}</p>
+            <div className="mt-[clamp(40px,5vw,64px)] mb-[clamp(16px,2vw,28px)]">
+              <NumberChoiceSection copy={t.raw("numberChoice") as NumberChoiceCopy} />
+            </div>
             <div className="mt-[clamp(24px,3vw,36px)]">
               <WebsiteServiceAddOn copy={websiteServiceCopy} />
             </div>

@@ -215,7 +215,8 @@
       "cta": "See full pricing",
       "receptionistCta": "How the receptionist works",
       "note": "Need a website too? Add it for $699.99, only if you choose it.",
-      "billingNote": "You pay the setup fee at checkout. Your first monthly charge comes one month later."
+      "billingNote": "You pay the setup fee at checkout. Your first monthly charge comes one month later.",
+      "numberNote": "On both plans: keep your existing number or get a dedicated business number."
     },
     "founder": {
       "eyebrow": "Who you're actually hiring",
@@ -273,7 +274,7 @@
         },
         {
           "q": "Can it work with our current phone number?",
-          "a": "Usually. It depends on your phone provider and setup. The demo call identifies the safest way to connect without disrupting your existing line."
+          "a": "Yes. Keep your number through supported call forwarding, or get a dedicated local business number. Both are included with every plan. Forwarding depends on your carrier, and we check it with you before your line goes live."
         },
         {
           "q": "What do I pay in the first month?",
@@ -688,7 +689,7 @@
     "tiers": [
       {
         "name": "Essential",
-        "tagline": "We answer your calls and capture your customers.",
+        "tagline": "Never miss another customer.",
         "outcome": "Every call is answered, day or night, in French or English. You get the caller’s name, number and what they need, so no job slips away. Appointment requests go to your team to confirm.",
         "price": "$1,999.99 setup",
         "setupAmount": "$1,999.99",
@@ -741,7 +742,7 @@
         "name": "Professional",
         "badge": "Recommended",
         "emphasis": "featured",
-        "tagline": "The complete receptionist: it answers, qualifies and books the job.",
+        "tagline": "Turn incoming calls into booked jobs.",
         "outcome": "Everything in Essential, plus confirmed appointments. During the call, the receptionist checks your real availability, books a time that is actually free and adds it to your Google Calendar. The customer gets a text confirmation and a reminder.",
         "price": "$1,999.99 setup",
         "setupAmount": "$1,999.99",
@@ -830,6 +831,30 @@
       {
         "title": "Can I choose between an SMS and a voice receptionist?",
         "body": "Yes. Essential includes one receptionist mode, and you pick it yourself in your dashboard settings: an SMS receptionist that follows up with customers by text, or a voice receptionist that answers your phone. You can switch at any time. Professional always answers by voice, because it books the appointment during the call."
+      },
+      {
+        "title": "Do I have to change my business phone number?",
+        "body": "No. You can keep your existing business number through supported call forwarding or receive a dedicated local business number. Both options are included with every plan."
+      },
+      {
+        "title": "Can I use my personal cellphone?",
+        "body": "Yes. A dedicated business number lets you use your existing cellphone while keeping personal and business calls separate."
+      },
+      {
+        "title": "Will I lose my personal voicemail?",
+        "body": "Your personal voicemail remains unchanged when you use a dedicated business number without forwarding your personal line. If you connect an existing number through call forwarding, voicemail behavior depends on your carrier and configuration."
+      },
+      {
+        "title": "Do I need another SIM card or another phone?",
+        "body": "No additional physical SIM card or cellphone is required for a dedicated TradeCatch virtual business number."
+      },
+      {
+        "title": "Can I change my phone setup later?",
+        "body": "Your phone setup can be reviewed with our team. We’ll help you transition between supported connection methods while protecting your existing configuration."
+      },
+      {
+        "title": "Is there an extra charge for choosing my phone setup?",
+        "body": "Both phone setup options are included in your TradeCatch plan. Your mobile carrier may apply separate forwarding or usage charges."
       }
     ],
     "cta": "Book a Free Demo",
@@ -845,7 +870,23 @@
       "notIncludedLabel": "Not included",
       "plannedLabel": "Planned",
       "note": "Professional scheduling works with Google Calendar, which we connect with you during setup.",
-      "limitedLabel": "Limited"
+      "limitedLabel": "Limited",
+      "yesLabel": "Yes",
+      "groups": {
+        "phone": "Phone & Call Management",
+        "answering": "Answering and follow-up",
+        "dashboard": "Dashboard and account",
+        "appointments": "Appointments",
+        "transfer": "Speaking with your team"
+      },
+      "phoneRows": {
+        "dedicatedNumber": "Dedicated local business number",
+        "keepNumber": "Keep your existing business number*",
+        "setupChoice": "Choice of phone setup",
+        "assistedSetup": "Assisted phone configuration",
+        "noExtraSim": "No additional SIM card required"
+      },
+      "footnote": "*Existing-number forwarding is subject to carrier compatibility."
     },
     "onceLabel": "paid once",
     "monthlyEyebrow": "Each month",
@@ -873,6 +914,36 @@
         "description": "Instantly transfer calls to a real person when customers request human assistance.",
         "exclusive": "Professional only"
       }
+    },
+    "numberChoice": {
+      "cardLine": "Keep your existing number or get a dedicated business number.",
+      "title": "Your business. Your number. Your choice.",
+      "intro": "Keep the business number your customers already know, or get a dedicated local number to separate work from personal calls. Both options are included with every TradeCatch plan.",
+      "options": [
+        {
+          "title": "Get a Dedicated Business Number",
+          "body": "Get a local business number that works with your existing phone. Keep personal calls and voicemail separate while TradeCatch handles your business calls.",
+          "badge": "Recommended for solo contractors",
+          "benefits": [
+            "Dedicated local business number.",
+            "No additional SIM card required.",
+            "Separate personal and business calls.",
+            "Keep your personal voicemail."
+          ]
+        },
+        {
+          "title": "Keep Your Existing Number",
+          "body": "Keep the number your customers already know. We’ll help you connect your existing business line to TradeCatch through supported call forwarding.",
+          "badge": "Recommended for established businesses",
+          "benefits": [
+            "Keep your advertised business number.",
+            "No need to update your existing marketing materials.",
+            "Guided carrier setup.",
+            "Assisted connection verification."
+          ]
+        }
+      ],
+      "note": "Existing-number forwarding is subject to carrier compatibility and may affect voicemail or incur carrier charges."
     }
   },
   "roiCalculator": {
@@ -1362,7 +1433,7 @@
       },
       {
         "q": "Can it work with our current phone number?",
-        "a": "Usually. It depends on your phone provider and setup. The demo call identifies the safest way to connect without disrupting your existing line."
+        "a": "Yes. Keep your number through supported call forwarding, or get a dedicated local business number. Both are included with every plan. Forwarding depends on your carrier, and we check it with you before your line goes live."
       },
       {
         "q": "How much does it cost?",
@@ -3246,7 +3317,12 @@
         "body": "Optional. Ask us to build a new website or improve your current one. This does not change your subscription, and nothing is charged until you approve a written scope and price.",
         "open": "Request the website service",
         "close": "Not now"
-      }
+      },
+      "stepPhone": "Choose your phone setup",
+      "phoneSaved": "Your phone setup is saved. You can follow its status in Phone settings.",
+      "phoneMissing": "Your phone setup is not finished yet. You can do it now or later in Phone settings.",
+      "phoneReview": "Review phone setup",
+      "goPhone": "See phone setup"
     },
     "websiteLeads": {
       "headline": "Website leads",
@@ -3889,11 +3965,6 @@
         "disconnected": "Disconnected",
         "error": "Error"
       },
-      "numbersTitle": "Numbers",
-      "businessPhone": "Business phone",
-      "tradecatchNumber": "TradeCatch number",
-      "forwardingHelp": "To keep your public number, set up compatible carrier forwarding to the TradeCatch number and verify it before going live.",
-      "forwardingAck": "I verified that call forwarding works with my carrier.",
       "routingTitle": "Routing",
       "aiEnabled": "Receptionist enabled",
       "recordingTitle": "Recording",
@@ -3902,7 +3973,8 @@
       "save": "Save",
       "saving": "Saving…",
       "saved": "Phone settings saved.",
-      "error": "Could not save."
+      "error": "Could not save.",
+      "setupUnavailable": "Your phone setup could not be loaded. Your phone line is not affected. Reload the page to try again."
     },
     "livePhoneTesting": {
       "headline": "Live phone testing",
@@ -4240,17 +4312,17 @@
       }
     },
     "aiCallHandling": {
-      "title": "AI Call Handling",
+      "title": "Call handling",
       "intro": "Choose when your receptionist picks up. Your setting is only active once a test call proves it.",
       "recommended": "Recommended",
       "modeLegend": "When should your receptionist answer?",
       "modes": {
         "missed_calls_only": {
-          "name": "Missed Calls Only",
+          "name": "Answer missed calls only",
           "description": "Your phone rings normally. If you can't answer, your receptionist takes over so you don't miss potential customers."
         },
         "ai_answers_all": {
-          "name": "AI Answers All Calls",
+          "name": "Answer every call",
           "description": "Your receptionist answers incoming business calls right away and takes the customer’s details."
         }
       },
@@ -4299,11 +4371,11 @@
       "routing": {
         "tradecatch_number": {
           "name": "Customers call my TradeCatch number",
-          "description": "TradeCatch rings your phone first (Missed Calls Only) or answers right away."
+          "description": "TradeCatch rings your phone first (missed calls only) or answers right away."
         },
         "carrier_forwarding": {
           "name": "My carrier forwards my business number",
-          "description": "Customers call your usual number. Your carrier forwards calls to TradeCatch, using the codes below."
+          "description": "Customers call your usual number and your carrier forwards the calls. Your carrier’s instructions are shown above."
         }
       },
       "fields": {
@@ -4313,16 +4385,6 @@
         "businessPhoneHelp": "The number customers already call. TradeCatch never rings it back.",
         "ringTimeout": "Ring for (seconds)",
         "ringTimeoutHelp": "Keep it shorter than your voicemail pick-up, usually 15 to 20 seconds."
-      },
-      "forwarding": {
-        "title": "Set up forwarding on your phone",
-        "honest": "Dial these codes from your business phone. TradeCatch cannot change your carrier's forwarding for you.",
-        "noAnswer": "No answer",
-        "busy": "Busy or declined",
-        "unreachable": "Off or unreachable",
-        "all": "All calls",
-        "cancel": "Cancel all forwarding",
-        "carriersVary": "Codes differ between carriers and plans. If a code fails, ask your carrier for conditional call forwarding."
       },
       "contacts": {
         "legend": "Personal contacts",
@@ -4393,7 +4455,8 @@
         "plan": "Your plan does not include the phone receptionist.",
         "forbidden": "Only an owner or admin can change call handling.",
         "notLinked": "Your phone line is not linked yet. Contact support."
-      }
+      },
+      "changeConnection": "Change how your phone is connected"
     },
     "professionalOnly": {
       "title": "Appointments come with Professional",
@@ -4446,6 +4509,305 @@
         "low": "Low"
       },
       "legacyService": "Service request"
+    },
+    "phoneSetup": {
+      "heading": "How would you like to receive business calls?",
+      "intro": "Choose the setup that works best for your business. Both options are included in your plan.",
+      "yes": "Yes",
+      "no": "No",
+      "methods": {
+        "tradecatch_number": {
+          "title": "Get a dedicated business number",
+          "body": "Keep work and personal calls separate with a local business number that works with your existing phone.",
+          "benefits": [
+            "Your own local business number",
+            "No additional SIM card",
+            "Your personal voicemail stays as it is"
+          ],
+          "badge": "Recommended for solo contractors"
+        },
+        "carrier_forwarding": {
+          "title": "Keep my existing business number",
+          "body": "Continue using the number your customers already know. We’ll help you connect it to TradeCatch.",
+          "benefits": [
+            "Same number on your trucks, cards and ads",
+            "Step-by-step instructions for your carrier",
+            "A test call confirms the connection"
+          ],
+          "badge": "Recommended for established businesses"
+        }
+      },
+      "helper": {
+        "title": "Not sure which option to choose?",
+        "question": "Do you currently use the same phone number for personal and business calls?",
+        "recommendDedicated": "We recommend a dedicated business number. Your personal calls and voicemail stay separate from your business.",
+        "recommendExisting": "If customers already know your business number and your carrier supports call forwarding, we recommend keeping it.",
+        "choose": "Select: {option}",
+        "selected": "This is the option you have selected."
+      },
+      "details": {
+        "tradecatch_number": "Your dedicated number",
+        "carrier_forwarding": "Your existing number"
+      },
+      "fields": {
+        "city": "Preferred city or region",
+        "cityPlaceholder": "Montréal",
+        "areaCode": "Preferred area code",
+        "areaCodeHint": "Canadian area code. If none is available, we suggest the closest one.",
+        "cellphone": "Your cellphone",
+        "cellphoneHint": "The phone you already use. It can ring first if you choose that below.",
+        "existingNumber": "Your existing business number",
+        "existingNumberHint": "The number your customers call today.",
+        "carrier": "Phone carrier",
+        "device": "Type of phone",
+        "voicemail": "Voicemail on this number",
+        "voicemailHint": "Some carriers forward missed calls only when their voicemail is off.",
+        "personalUse": "Do you also use this number for personal calls?",
+        "choose": "Choose…",
+        "notifyEmail": "Email for call notifications",
+        "notifyEmailHint": "Call summaries and alerts go to this address.",
+        "language": "Preferred language"
+      },
+      "carriers": {
+        "voip": "VoIP provider",
+        "other": "Other"
+      },
+      "devices": {
+        "iphone": "iPhone",
+        "android": "Android",
+        "landline": "Landline",
+        "business_system": "Business phone system",
+        "voip": "VoIP phone",
+        "other": "Other"
+      },
+      "voicemail": {
+        "carrier": "Carrier voicemail is on",
+        "none": "No voicemail",
+        "unknown": "I’m not sure"
+      },
+      "languages": {
+        "fr": "French",
+        "en": "English"
+      },
+      "personalWarning": "With forwarding, personal calls to this number can also reach your receptionist, and your voicemail may stop taking messages. A dedicated business number avoids both.",
+      "switchToDedicated": "Use a dedicated number instead",
+      "dedicatedNote": "No number is ordered when you save. Our team reviews your request and assigns your number.",
+      "existingNote": "A TradeCatch number works behind the scenes to receive the forwarded calls. Your customers never need to know it. You turn forwarding on yourself, with your carrier’s instructions.",
+      "modeTitle": "When should your receptionist answer?",
+      "modes": {
+        "ai_answers_all": {
+          "title": "Answer every call",
+          "body": "Your receptionist answers incoming business calls immediately."
+        },
+        "missed_calls_only": {
+          "title": "Answer missed calls only",
+          "body": "Your phone rings first. Your receptionist answers when you are unavailable."
+        }
+      },
+      "modeSupport": {
+        "available": "Your number supports this: your phone rings first.",
+        "pending": "We confirm that your number can ring your phone first before this is switched on. Until then, it is shown as pending.",
+        "unavailable": "Not available on your number yet: its calls go straight to your receptionist. You can request this choice. Our team has to change the number’s routing before it works, and we will not switch you to another choice without telling you.",
+        "carrier": "Your carrier decides which calls are forwarded. Forward only missed calls to get this result. Some carriers require their voicemail to be off."
+      },
+      "path": {
+        "title": "What happens when a customer calls",
+        "callsDedicated": "The customer calls your dedicated business number",
+        "callsExisting": "The customer calls the number they already know",
+        "ringsFirst": "Your phone rings first",
+        "carrierForwards": "Your carrier forwards the call to TradeCatch",
+        "answersMissed": "If you don’t answer, your receptionist takes the call",
+        "answersNow": "Your receptionist answers right away",
+        "personalUnaffected": "Calls made directly to your personal number are not affected."
+      },
+      "forwardingOff": "I have turned off call forwarding on my old number. If it stays on, a call that rings my phone first would be sent back and never reach me.",
+      "contactTitle": "Where we reach you",
+      "liveStays": "Your current setup keeps answering calls until the new one is ready and our team switches it on.",
+      "saving": "Saving…",
+      "saveDraft": "Save and finish later",
+      "draftSaved": "Saved. You can finish later.",
+      "saved": "Phone setup saved.",
+      "errors": {
+        "required": "This field is required.",
+        "loop": "This is your TradeCatch number. Enter your own phone number.",
+        "check": "Check the highlighted fields.",
+        "conflict": "This setup was changed in another window. Reload the page to see the latest version.",
+        "forbidden": "Only an owner or admin can change the phone setup.",
+        "save": "Could not save. Check your connection and try again.",
+        "field": {
+          "method": "Choose one of the two options.",
+          "mode": "Choose when your receptionist answers.",
+          "preferredAreaCode": "Enter a Canadian area code, for example 514.",
+          "contractorPhoneE164": "Enter a 10-digit Canadian phone number.",
+          "existingNumberE164": "Enter a 10-digit Canadian phone number.",
+          "carrier": "Choose your carrier.",
+          "device": "Choose your type of phone.",
+          "usedForPersonal": "Choose yes or no.",
+          "notifyEmail": "Enter a valid email address."
+        }
+      },
+      "stagesLabel": "Connection status",
+      "stageDone": "done",
+      "stages": {
+        "setup_pending": "Setup pending",
+        "number_assigned": "Number assigned",
+        "routing_configured": "Routing configured",
+        "verification_required": "Verification required",
+        "active": "Active",
+        "awaiting_configuration": "Awaiting configuration",
+        "carrier_action_required": "Carrier action required",
+        "awaiting_test_call": "Awaiting test call",
+        "verified": "Verified"
+      },
+      "guide": {
+        "title": "Turn on call forwarding",
+        "titleCarrier": "Turn on call forwarding with {carrier}",
+        "youDoIt": "You turn forwarding on yourself. TradeCatch cannot change your carrier’s settings.",
+        "dialFromPhone": "Dial these codes from your business phone, one at a time, then press call.",
+        "turnOn": "Turn on",
+        "turnOff": "Turn off",
+        "checkStatus": "Check",
+        "noCode": "Your carrier does not publish a code for this. Ask its support team to set it up.",
+        "cases": {
+          "all": "All calls",
+          "no_answer": "When you don’t answer",
+          "busy": "When you are on another call",
+          "unreachable": "When your phone is off or has no signal"
+        },
+        "menu": {
+          "open": "Open the call settings on your phone, then Call Forwarding.",
+          "chooseAll": "Choose to always forward calls.",
+          "chooseMissed": "Choose the options for no answer, busy and unreachable. If your phone shows only one switch for all calls, ask your carrier.",
+          "enter": "Enter your TradeCatch number.",
+          "confirm": "Save, then place a test call."
+        },
+        "contact": "We don’t have confirmed codes for this phone or provider. Ask your provider’s support team how to forward calls to your TradeCatch number, or let our team help you.",
+        "notes": {
+          "conditional_needs_no_voicemail": "This carrier forwards missed calls only when its voicemail is off.",
+          "voicemail_restore_menu": "To bring your carrier’s voicemail back, choose Deactivate All in the same menu.",
+          "pay_per_use": "This carrier may charge for forwarded minutes, depending on your plan.",
+          "long_distance": "Long-distance charges may apply.",
+          "canada_only": "Calls can be forwarded to Canadian numbers only.",
+          "prepaid_unreachable_only": "On a prepaid plan, only calls that cannot reach your phone are forwarded.",
+          "all_calls_ask_carrier": "To forward every call, ask this carrier’s support team."
+        },
+        "voicemail": "While forwarding is on, callers may no longer reach your carrier’s voicemail. Your carrier may charge for forwarding.",
+        "source": "{carrier} support",
+        "newTab": "(opens in a new tab)",
+        "checkedOn": "Checked on {date}",
+        "notYet": "Do not turn forwarding on yet. We tell you here when your line is ready to answer, so no call is lost.",
+        "codeLater": "Shown when your line is ready"
+      },
+      "actions": {
+        "complete_form": "Finish choosing your phone setup.",
+        "assign_number": "Our team assigns your TradeCatch number.",
+        "review_purchase": "Our team is confirming your number.",
+        "check_routing": "The routing of your number has to be checked.",
+        "fix_routing": "Our team has to finish connecting your number.",
+        "enable_ring_first": "Our team has to change your number’s routing so your phone can ring first.",
+        "turn_off_forwarding": "Turn off forwarding on your old number, then confirm it in the setup.",
+        "apply_setup": "Our team reviews your new setup and switches it on.",
+        "activate_receptionist": "Your receptionist has to be activated.",
+        "resume_receptionist": "Your receptionist is paused. Turn it back on below.",
+        "forward_at_carrier": "Turn on call forwarding with your carrier.",
+        "place_test_call": "Place a test call to confirm the connection."
+      },
+      "panel": {
+        "title": "How your calls reach you",
+        "intro": "Your phone connection, its status and what is left to do. Both options are included in your plan.",
+        "method": "Connection",
+        "mode": "Answering",
+        "dedicatedNumber": "TradeCatch number",
+        "existingNumber": "Existing business number",
+        "cellphone": "Your cellphone",
+        "carrier": "Carrier",
+        "lastVerified": "Last confirmed by a test call",
+        "notSet": "Not set",
+        "noNumber": "Not assigned yet",
+        "neverVerified": "Not confirmed yet",
+        "changePending": "New setup requested: {method}, {mode}",
+        "changePendingBody": "The setup below keeps answering your calls until the new one is ready.",
+        "outstanding": "What is left to do",
+        "forwardingDone": "I turned forwarding on",
+        "forwardingDoneHint": "This does not confirm the connection. Only a test call does.",
+        "change": "Change phone setup",
+        "start": "Choose phone setup",
+        "close": "Close",
+        "test": "Test the connection",
+        "request": "Request this setup",
+        "save": "Save phone setup",
+        "requested": "Request received. Our team reviews it before anything changes on your line."
+      },
+      "admin": {
+        "title": "Phone setup",
+        "intro": "What this customer asked for, what is live, and what is left before activation.",
+        "loadError": "The phone setup could not be loaded.",
+        "pending": "The customer asked for a new setup. The current one keeps answering calls until you switch it.",
+        "business": "Business",
+        "plan": "Plan",
+        "request": "Request",
+        "requestStatus": {
+          "none": "Not started",
+          "draft": "In progress",
+          "submitted": "Waiting for review",
+          "applied": "Applied"
+        },
+        "area": "Preferred area",
+        "assigned": "Assigned number",
+        "routing": "Number routing",
+        "routingResult": {
+          "webhook": "Calls go to TradeCatch first",
+          "sip_trunk": "Calls go straight to the receptionist",
+          "elsewhere": "Calls do not go to TradeCatch",
+          "unknown": "Not checked"
+        },
+        "answering": "Answering calls",
+        "readiness": "Left before activation",
+        "nothingLeft": "Nothing. The connection is confirmed by a test call.",
+        "actions": {
+          "complete_form": "The customer has not finished the form.",
+          "assign_number": "Assign a TradeCatch number.",
+          "review_purchase": "Check in the provider account whether the last order went through.",
+          "check_routing": "Check the number’s routing.",
+          "fix_routing": "Point the number at TradeCatch in the provider account.",
+          "enable_ring_first": "Move the number off direct routing so the customer’s phone can ring first.",
+          "turn_off_forwarding": "The customer must turn off forwarding on the old number.",
+          "apply_setup": "Review the request, then switch to it.",
+          "activate_receptionist": "Activate the receptionist line.",
+          "resume_receptionist": "The receptionist is paused.",
+          "forward_at_carrier": "The customer must turn on forwarding with their carrier.",
+          "place_test_call": "A test call must confirm the connection."
+        },
+        "checkRouting": "Check routing",
+        "apply": "Switch to this setup",
+        "restore": "Restore previous setup",
+        "assignLabel": "Assign a number TradeCatch already owns",
+        "assignHint": "Nothing is purchased. A number used by another business is refused.",
+        "assign": "Assign number",
+        "buyLabel": "Order a new number",
+        "buyHint": "This charges the provider account. Type BUY to confirm.",
+        "buy": "Order number",
+        "uncertain": "The provider did not clearly answer the last order. Check the provider account before anyone orders again.",
+        "releaseLock": "I checked: no number was purchased",
+        "done": "Done.",
+        "readOnly": "Your role can view this setup but not change it.",
+        "errors": {
+          "line_is_live": "This line is answering calls, so its number cannot be replaced here.",
+          "already_assigned": "This business already has a number.",
+          "number_in_use": "Another business uses this number.",
+          "customer_own_number": "This is the customer’s own number. Assign a TradeCatch number.",
+          "owner_phone_missing": "Add a phone number for this business first.",
+          "setup_not_submitted": "The customer has not submitted a phone setup yet.",
+          "purchase_locked": "An order was already placed or is being checked.",
+          "provider_not_configured": "Ordering numbers is not configured in this environment.",
+          "no_number_available": "No number was ordered. None may be available in this area code.",
+          "provider_failed": "The provider did not confirm the order. Check the provider account.",
+          "not_ready": "This setup is not ready. See what is left before activation.",
+          "forbidden": "Your role cannot do this.",
+          "invalid": "Check the number and try again.",
+          "default": "The phone setup could not be changed. Try again."
+        }
+      }
     }
   },
   "aiReceptionist": {
