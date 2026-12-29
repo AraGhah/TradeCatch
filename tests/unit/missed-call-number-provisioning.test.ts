@@ -86,11 +86,11 @@ describe("purchaseNumber", () => {
     );
     assert.equal(
       sentBody?.get("VoiceUrl"),
-      "https://tradecatch.ca/api/twilio/voice/inbound",
+      "https://tradecatch.ca/api/webhooks/twilio/voice",
     );
     assert.equal(
       sentBody?.get("StatusCallback"),
-      "https://tradecatch.ca/api/twilio/voice/status",
+      "https://tradecatch.ca/api/webhooks/twilio/status",
     );
   });
 

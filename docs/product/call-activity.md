@@ -26,7 +26,7 @@ mandatory in production (`runtime.ts` refuses the memory store), so a refresh
 cannot lose a call to a per-isolate store.
 
 A second, separate path exists: numbers bought through TradeCatch provisioning
-point at the Module A (missed-call text-back) routes, `/api/twilio/voice/inbound`
+before 2026-12-28 (newer ones point at the receptionist) point at the Module A (missed-call text-back) routes, `/api/twilio/voice/inbound`
 and `/api/twilio/voice/status`. Those write Module A's own call/lead tables
 (`mc_calls`) and never `rc_call_sessions`, so they did not appear on
 `/app/calls` (problem 10 below, fixed by reading both at display time).
