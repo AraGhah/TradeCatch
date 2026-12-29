@@ -5,6 +5,7 @@ import { BusyLabel } from "@/components/ui/Spinner";
 import { Link } from "@/i18n/navigation";
 import type { BusinessDetail } from "@/product/admin-console/businesses";
 import { adminFetch, useAdminAction, useAdminData, useAdminPermissions } from "./api";
+import { PhoneSetupAdmin } from "./PhoneSetupAdmin";
 import { ORG_STATUS_TONE } from "./BusinessesConsole";
 import {
   Badge,
@@ -324,6 +325,12 @@ export function BusinessProfile({ organizationId }: { organizationId: string }) 
                 setSaved(true);
                 refresh();
               }}
+            />
+
+            <PhoneSetupAdmin
+              organizationId={organizationId}
+              businessName={business.name}
+              planLabel={business.planLabel}
             />
 
             <div className={card}>
