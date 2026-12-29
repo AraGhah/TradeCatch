@@ -1,4 +1,5 @@
 import { readJsonBounded } from "@/lib/request-body";
+import { forwardingCheckNumber } from "@/product/phone-setup/forwarding-call";
 import { NextRequest, NextResponse } from "next/server";
 import { allows } from "@/product/security/permissions";
 import { voiceCapabilitiesForPlan } from "@/product/receptionist/plan-limits";
@@ -299,7 +300,13 @@ export async function POST(request: NextRequest, { params }: Params) {
           limit: 25,
         })
       : [];
-    test = observeTestCall({ phone, mode: view.requestedMode, sessions, now });
+    test = observeTestCall({
+      phone,
+      mode: view.requestedMode,
+      sessions,
+      now,
+      requireForwardingProof: forwardingCheckNumber() !== null,
+    });
     if (test.status === "verified") {
       phone = {
         ...phone,

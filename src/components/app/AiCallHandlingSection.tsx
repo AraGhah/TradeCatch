@@ -25,7 +25,7 @@ const SECONDARY =
 type Contact = { e164: string; label: string };
 
 type TestState =
-  | { status: "not_started" | "expired" | "waiting" | "verified" }
+  | { status: "not_started" | "expired" | "waiting" | "verified" | "unproven" }
   | { status: "other_path"; path: string };
 
 /** "+15145550142" → "514 555-0142" for reading; the stored value stays E.164. */

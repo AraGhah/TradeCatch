@@ -275,7 +275,9 @@ export type TestCallResult =
   | { status: "expired" }
   | { status: "waiting" }
   | { status: "verified"; verification: RoutingVerification }
-  | { status: "other_path"; path: RoutingTestPath };
+  | { status: "other_path"; path: RoutingTestPath }
+  /** A call arrived, but nothing shows that the carrier forwarded it. */
+  | { status: "unproven" };
 
 /**
  * Look for the owner's test call among this business's recent calls. Only
@@ -287,6 +289,8 @@ export function observeTestCall(input: {
   mode: AiCallMode;
   sessions: CallSession[];
   now: Date;
+  /** Set when the automatic check is available: a direct call then never counts. */
+  requireForwardingProof?: boolean;
 }): TestCallResult {
   const started = input.phone.routingTestStartedAt;
   if (!started) return { status: "not_started" };
@@ -310,7 +314,9 @@ export function observeTestCall(input: {
   const expected = expectedPaths(input.mode, method);
   // A LiveKit-handled webhook call leaves a webhook record and an agent
   // report; any expected path among the test window's calls proves it.
+  const needsProof = method === "carrier_forwarding" && input.requireForwardingProof === true;
   for (const s of candidates) {
+    if (needsProof && !s.routing?.forwardedFrom) continue;
     const path = routingPathOf(s, method);
     if (expected.includes(path)) {
       return {
@@ -324,6 +330,7 @@ export function observeTestCall(input: {
       };
     }
   }
+  if (needsProof) return { status: "unproven" };
   return { status: "other_path", path: routingPathOf(candidates[0]!, method) };
 }
 

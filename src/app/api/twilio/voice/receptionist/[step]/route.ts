@@ -27,6 +27,8 @@ import {
   type RelayLeg,
 } from "@/product/telephony/conversation-relay";
 import { planToRelay } from "@/product/telephony/relay-plan";
+import { takeForwardingCheckCall } from "@/product/phone-setup/forwarding-check";
+import { forwardingCheckDeps } from "@/product/phone-setup/runtime";
 import { callEventId } from "@/product/telephony/call-events";
 import {
   recordDialEvents,
@@ -209,6 +211,22 @@ async function handlePost(
   });
   if (!(await assertTwilioWebhook(request, form))) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
+  }
+
+  // TradeCatch's own forwarding check: note that it arrived, then refuse it. It
+  // is not a customer, so nothing is answered, recorded or notified.
+  if (step === "incoming" || step === "status") {
+    const checkCall = await takeForwardingCheckCall(forwardingCheckDeps, {
+      from: form.From || form.Caller,
+      to: form.To || form.Called || "",
+    });
+    if (checkCall) {
+      return step === "status"
+        ? emptyTwiml()
+        : xml(
+            `<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>`,
+          );
+    }
   }
 
   const callbackUrl = callbackUrlFor(request);
