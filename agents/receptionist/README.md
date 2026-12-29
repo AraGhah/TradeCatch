@@ -268,6 +268,12 @@ ranges: `AGENT_VOICE`, `AGENT_REALTIME_MODEL`, `AGENT_ENDPOINTING_MODE`,
 `AGENT_PREEMPTIVE_GENERATION`, `AGENT_HANG_UP_TAIL_SECONDS` (default 0.9: the line stays
 open that long after the goodbye has left the agent, so its last words reach the phone),
 and `AGENT_{CONFIG,AVAILABILITY,BOOK}_TIMEOUT_SECONDS`.
+
+Response time (ElevenLabs-voice calls; target 2 s from the caller's last word, explained in
+`turn_patience.py` and `tuning.py`): `AGENT_TURN_PATIENCE=off` restores the fixed 2.5 s wait on
+a doubtful end of turn, `AGENT_LLM_REASONING` (default `none`, raised to `low` by itself in an
+emergency; `default` sends nothing) and `AGENT_LLM_PRIORITY` (default off; may cost more).
+Measure with `live_eval/latency_bench.py`; check conversations with `live_eval/run_live_eval.py`.
 ElevenLabs-voice calls default to phone-line interruption settings (two words and 0.6 s of
 speech before the voice yields, quick resume after a false interruption); any
 `AGENT_INTERRUPTION_*` variable overrides them. The voice streams 24 kHz PCM and is told the
