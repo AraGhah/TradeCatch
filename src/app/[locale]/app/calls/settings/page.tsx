@@ -9,6 +9,9 @@ import {
   parsePhoneSettings,
 } from "@/product/telephony/phone-settings";
 import { PhoneSettingsForm } from "@/components/app/PhoneSettingsForm";
+import { PhoneConnectionPanel } from "@/components/app/phone-setup/PhoneConnectionPanel";
+import { phoneSetupDeps } from "@/product/phone-setup/runtime";
+import { loadPhoneSetupView } from "@/product/phone-setup/service";
 import { AiCallHandlingSection } from "@/components/app/AiCallHandlingSection";
 import { buildAiCallHandlingView } from "@/product/telephony/ai-call-handling-service";
 import { livekitHandoffReady } from "@/product/telephony/livekit-handoff";
@@ -63,10 +66,18 @@ export default async function PhoneSettingsPage({
     ],
   });
 
+  // The rest of this page must keep working if the setup record cannot be read.
+  const phoneSetup = await loadPhoneSetupView(phoneSetupDeps(), organization, {
+    canEdit: allows(membership.role, "manage_settings", false),
+  }).catch((error: unknown) => {
+    console.error("[phone-setup] load failed", error instanceof Error ? error.message : "unknown");
+    return null;
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-navy/50">
+        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-navy/70">
           <Link href="/app/calls" className="hover:underline">
             {t("backToCalls")}
           </Link>
@@ -76,10 +87,22 @@ export default async function PhoneSettingsPage({
         </h1>
         <p className="mt-2 text-navy/70">{t("intro")}</p>
       </header>
-      <AiCallHandlingSection
-        organizationId={organization.id}
-        initial={aiCallHandling}
-      />
+      {phoneSetup ? (
+        <PhoneConnectionPanel organizationId={organization.id} initial={phoneSetup} />
+      ) : (
+        <p role="alert" className="text-sm text-red-700">
+          {t("setupUnavailable")}
+        </p>
+      )}
+      {/* Nothing to fine-tune or test before a setup is chosen. Applying one
+          changes these fields, so the form restarts from them. */}
+      {phoneSetup && !phoneSetup.current.method ? null : (
+        <AiCallHandlingSection
+          key={phoneSetup?.version ?? 0}
+          organizationId={organization.id}
+          initial={aiCallHandling}
+        />
+      )}
       <PhoneSettingsForm
         organizationId={organization.id}
         initial={view}

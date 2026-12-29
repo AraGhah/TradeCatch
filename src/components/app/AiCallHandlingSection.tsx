@@ -34,12 +34,6 @@ function pretty(e164: string | null | undefined): string {
   return m ? `${m[1]} ${m[2]}-${m[3]}` : (e164 ?? "");
 }
 
-/** Dial code with the TradeCatch number's 10 digits. */
-function code(prefix: string, number: string | null) {
-  const digits = (number ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-  return `${prefix}${digits || "XXXXXXXXXX"}#`;
-}
-
 export function AiCallHandlingSection({
   organizationId,
   initial,
@@ -51,7 +45,8 @@ export function AiCallHandlingSection({
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [mode, setMode] = useState<AiCallMode>(initial.requestedMode);
-  const [method, setMethod] = useState<CallRoutingMethod>(initial.routingMethod);
+  // How the phone is connected is chosen in the panel above, never here.
+  const method: CallRoutingMethod = initial.routingMethod;
   const [contractor, setContractor] = useState(initial.contractorPhoneE164 ?? "");
   const [businessPhone, setBusinessPhone] = useState(initial.businessPhoneE164 ?? "");
   const [ringTimeout, setRingTimeout] = useState(Math.min(initial.ringTimeoutSeconds, 40));
@@ -255,29 +250,19 @@ export function AiCallHandlingSection({
               </label>
             ))}
           </div>
-          <p className="mt-3 text-xs text-navy/60">{t("switchBack")}</p>
+          <p className="mt-3 text-xs text-navy/70">{t("switchBack")}</p>
         </fieldset>
 
         <fieldset className={CARD} disabled={disabled}>
           <legend className="px-1 text-sm font-semibold text-navy">{t("routingLegend")}</legend>
-          <div className="mt-3 flex flex-col gap-2">
-            {(["tradecatch_number", "carrier_forwarding"] as const).map((r) => (
-              <label key={r} className="flex gap-2 text-sm text-navy">
-                <input
-                  type="radio"
-                  name="routingMethod"
-                  value={r}
-                  checked={method === r}
-                  onChange={() => setMethod(r)}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="font-semibold">{t(`routing.${r}.name`)}</span>
-                  <span className="block text-xs text-navy/60">{t(`routing.${r}.description`)}</span>
-                </span>
-              </label>
-            ))}
-          </div>
+          <p className="mt-3 text-sm font-semibold text-navy">{t(`routing.${method}.name`)}</p>
+          <p className="mt-0.5 text-sm text-navy/70">{t(`routing.${method}.description`)}</p>
+          <a
+            href="#phone-connection-title"
+            className="mt-1 inline-block py-1.5 text-sm font-semibold text-navy underline underline-offset-2"
+          >
+            {t("changeConnection")}
+          </a>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {method === "tradecatch_number" ? (
@@ -292,7 +277,7 @@ export function AiCallHandlingSection({
                   placeholder="514 555-0142"
                   aria-invalid={hasError("contractorPhoneE164")}
                 />
-                <span className="mt-1 block text-navy/50">{t("fields.contractorPhoneHelp")}</span>
+                <span className="mt-1 block text-navy/70">{t("fields.contractorPhoneHelp")}</span>
               </label>
             ) : (
               <label className="text-xs text-navy/70">
@@ -305,7 +290,7 @@ export function AiCallHandlingSection({
                   placeholder="514 555-0100"
                   aria-invalid={hasError("businessPhoneE164")}
                 />
-                <span className="mt-1 block text-navy/50">{t("fields.businessPhoneHelp")}</span>
+                <span className="mt-1 block text-navy/70">{t("fields.businessPhoneHelp")}</span>
               </label>
             )}
             {method === "tradecatch_number" && mode === "missed_calls_only" ? (
@@ -319,35 +304,16 @@ export function AiCallHandlingSection({
                   onChange={(e) => setRingTimeout(Number(e.target.value) || 20)}
                   className={INPUT}
                 />
-                <span className="mt-1 block text-navy/50">{t("fields.ringTimeoutHelp")}</span>
+                <span className="mt-1 block text-navy/70">{t("fields.ringTimeoutHelp")}</span>
               </label>
             ) : null}
           </div>
 
-          {method === "carrier_forwarding" ? (
-            <div className="mt-4 rounded-md bg-navy/5 px-3 py-3 text-xs text-navy/80">
-              <p className="font-semibold text-navy">{t("forwarding.title")}</p>
-              <p className="mt-1">{t("forwarding.honest")}</p>
-              {mode === "missed_calls_only" ? (
-                <ul className="mt-2 flex flex-col gap-1 font-mono">
-                  <li>{t("forwarding.noAnswer")}: {code("**61*", tc)}</li>
-                  <li>{t("forwarding.busy")}: {code("**67*", tc)}</li>
-                  <li>{t("forwarding.unreachable")}: {code("**62*", tc)}</li>
-                </ul>
-              ) : (
-                <ul className="mt-2 flex flex-col gap-1 font-mono">
-                  <li>{t("forwarding.all")}: {code("**21*", tc)}</li>
-                </ul>
-              )}
-              <p className="mt-2 font-mono">{t("forwarding.cancel")}: ##002#</p>
-              <p className="mt-2">{t("forwarding.carriersVary")}</p>
-            </div>
-          ) : null}
         </fieldset>
 
         <fieldset className={CARD} disabled={disabled}>
           <legend className="px-1 text-sm font-semibold text-navy">{t("contacts.legend")}</legend>
-          <p className="mt-2 text-xs text-navy/60">{t("contacts.help")}</p>
+          <p className="mt-2 text-xs text-navy/70">{t("contacts.help")}</p>
           {view.personalContacts === null ? (
             <p className="mt-3 text-sm text-navy/70">
               {t("contacts.countOnly", { count: view.personalContactCount })}
@@ -448,7 +414,7 @@ export function AiCallHandlingSection({
               <option value="message">{t("contacts.unknownPolicies.message")}</option>
             </select>
           </label>
-          <p className="mt-2 text-xs text-navy/50">{t("contacts.spoofNote")}</p>
+          <p className="mt-2 text-xs text-navy/70">{t("contacts.spoofNote")}</p>
         </fieldset>
 
         {error ? (
@@ -461,14 +427,14 @@ export function AiCallHandlingSection({
             {t("saved")}
           </p>
         ) : null}
-        {readOnly ? <p className="text-xs text-navy/60">{t("readOnly")}</p> : null}
+        {readOnly ? <p className="text-xs text-navy/70">{t("readOnly")}</p> : null}
 
         <button type="submit" disabled={disabled} aria-busy={busy === "save"} className={`${BUTTON} self-start`}>
           <BusyLabel pending={busy === "save"} busyLabel={t("saving")}>{t("save")}</BusyLabel>
         </button>
       </form>
 
-      <div className={CARD}>
+      <div className={CARD} id="connection-test">
         <p className="text-sm font-semibold text-navy">{t("test.title")}</p>
         <p className="mt-1 text-xs text-navy/70">
           {t(`test.how.${method === "carrier_forwarding" ? "forwarding" : mode}`)}
@@ -510,11 +476,11 @@ export function AiCallHandlingSection({
           </p>
         ) : null}
         {view.numberRoutingCheckedAt ? (
-          <p className="mt-2 text-xs text-navy/60">
+          <p className="mt-2 text-xs text-navy/70">
             {t(`numberRouting.${view.numberRouting}`)}
           </p>
         ) : null}
-        <p className="mt-3 text-xs text-navy/50">{t("test.noRealCalls")}</p>
+        <p className="mt-3 text-xs text-navy/70">{t("test.noRealCalls")}</p>
       </div>
     </section>
   );

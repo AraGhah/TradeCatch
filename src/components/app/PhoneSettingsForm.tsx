@@ -10,8 +10,6 @@ import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { APP_CARD } from "@/components/app/card-classes";
-const INPUT =
-  "mt-1 w-full rounded-md border border-navy/20 px-3 py-2 text-sm text-navy disabled:bg-navy/5";
 const CARD = APP_CARD;
 const BUTTON =
   "rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -27,12 +25,10 @@ export function PhoneSettingsForm({
 }) {
   const t = useTranslations("app.phoneSettings");
   const router = useRouter();
-  const [businessPhone, setBusinessPhone] = useState(
-    initial.businessPhoneE164 ?? "",
-  );
-  const [tradecatchNumber, setTradecatchNumber] = useState(
-    initial.tradecatchNumberE164 ?? "",
-  );
+  // Numbers are chosen in the phone connection panel and assigned by TradeCatch.
+  // They are sent back as saved, so this form can never change a phone line.
+  const businessPhone = initial.businessPhoneE164 ?? "";
+  const tradecatchNumber = initial.tradecatchNumberE164 ?? "";
   const [aiEnabled, setAiEnabled] = useState(initial.aiEnabled);
   // Call transfer is withheld at launch: these are kept as saved, never edited here.
   const strategy = initial.inboundStrategy;
@@ -43,9 +39,7 @@ export function PhoneSettingsForm({
   // Recording is a privacy setting now (Privacy page). The old value here is
   // sent back unchanged so saving this form never rewrites it.
   const recording = initial.callRecordingEnabled;
-  const [forwardAck, setForwardAck] = useState(
-    initial.forwardingInstructionsAck,
-  );
+  const forwardAck = initial.forwardingInstructionsAck;
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,41 +106,6 @@ export function PhoneSettingsForm({
           <p className="mt-1 text-xs opacity-90">{initial.connectionDetail}</p>
         ) : null}
       </div>
-
-      <fieldset className={CARD} disabled={dis}>
-        <legend className="px-1 text-sm font-semibold text-navy">
-          {t("numbersTitle")}
-        </legend>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-navy/70">
-            {t("businessPhone")}
-            <input
-              value={businessPhone}
-              onChange={(e) => setBusinessPhone(e.target.value)}
-              className={INPUT}
-              placeholder="+15145550100"
-            />
-          </label>
-          <label className="text-xs text-navy/70">
-            {t("tradecatchNumber")}
-            <input
-              value={tradecatchNumber}
-              onChange={(e) => setTradecatchNumber(e.target.value)}
-              className={INPUT}
-              placeholder="+14385597001"
-            />
-          </label>
-        </div>
-        <p className="mt-2 text-xs text-navy/60">{t("forwardingHelp")}</p>
-        <label className="mt-3 flex items-center gap-2 text-sm text-navy">
-          <input
-            type="checkbox"
-            checked={forwardAck}
-            onChange={(e) => setForwardAck(e.target.checked)}
-          />
-          {t("forwardingAck")}
-        </label>
-      </fieldset>
 
       <fieldset className={CARD} disabled={dis}>
         <legend className="px-1 text-sm font-semibold text-navy">
