@@ -281,6 +281,12 @@ async function main() {
       ["src", "product", "phone-setup", "schema.sql"],
       "065_phone_setups",
     );
+    // Automatic forwarding checks and their weekly schedule. New tables only.
+    await applyFile(
+      client,
+      ["src", "product", "phone-setup", "forwarding-checks.sql"],
+      "066_forwarding_checks",
+    );
   } finally {
     await client.end();
   }

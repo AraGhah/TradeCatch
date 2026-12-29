@@ -42,6 +42,8 @@ export const DEMO_RESET_TABLES = [
   "tc_crm_dlq",
   "tc_org_settings",
   "tc_phone_setups",
+  "tc_forwarding_checks",
+  "tc_forwarding_monitors",
   "tc_organizations",
   // Receptionist
   "rc_call_sessions",
