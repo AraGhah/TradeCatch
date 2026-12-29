@@ -4,6 +4,9 @@ import { getGrowthStore } from "@/product/growth";
 import { OnboardingWizard } from "@/components/app/OnboardingWizard";
 import { OnboardingWebsiteOffer } from "@/components/app/OnboardingWebsiteOffer";
 import { canManageBilling } from "@/product/saas/billing-access";
+import { phoneSetupDeps } from "@/product/phone-setup/runtime";
+import { loadPhoneSetupView } from "@/product/phone-setup/service";
+import { allows } from "@/product/security/permissions";
 import { orgHasFeature } from "@/product/saas/entitlements";
 
 export default async function AppOnboardingPage({
@@ -22,6 +25,13 @@ export default async function AppOnboardingPage({
     auth.ctx.organization.id,
   );
 
+  const phoneSetup = await loadPhoneSetupView(phoneSetupDeps(), auth.ctx.organization, {
+    canEdit: allows(auth.ctx.membership.role, "manage_settings", false),
+  }).catch((error: unknown) => {
+    console.error("[phone-setup] load failed", error instanceof Error ? error.message : "unknown");
+    return null;
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -32,6 +42,8 @@ export default async function AppOnboardingPage({
       </header>
 
       <OnboardingWizard
+        organizationId={auth.ctx.organization.id}
+        phoneSetup={phoneSetup}
         initialNotifyEmail={settings.notifyEmail}
         initialGoogleReviewUrl={settings.googleReviewUrl}
         reviewsIncluded={orgHasFeature(

@@ -8,21 +8,43 @@ import { useState } from "react";
 import { useGuarded } from "@/lib/client/use-single-flight";
 import { timedFetch } from "@/lib/client/timed-fetch";
 import { BusyLabel } from "@/components/ui/Spinner";
+import { PhoneSetupFlow } from "@/components/app/phone-setup/PhoneSetupFlow";
+import type { PhoneSetupView } from "@/product/phone-setup/model";
+
+const NOTIFY = 0;
+const REVIEW = 1;
+const PHONE = 2;
+const FINISH = 3;
+const DONE = 4;
+
 export function OnboardingWizard({
   initialNotifyEmail,
   initialGoogleReviewUrl,
   reviewsIncluded,
   alreadyComplete,
+  organizationId,
+  phoneSetup: initialPhoneSetup,
 }: {
   initialNotifyEmail?: string;
   initialGoogleReviewUrl?: string;
   /** The plan includes review automation, so the Google review link step is shown. */
   reviewsIncluded: boolean;
   alreadyComplete: boolean;
+  organizationId: string;
+  /** Null when it could not be read: the rest of the setup still works. */
+  phoneSetup: PhoneSetupView | null;
 }) {
   const t = useTranslations("app");
   const router = useRouter();
-  const [step, setStep] = useState(alreadyComplete ? 3 : 0);
+  const [phoneSetup, setPhoneSetup] = useState(initialPhoneSetup);
+  // Someone who left in the middle comes back to where they stopped.
+  const [step, setStep] = useState(() => {
+    if (alreadyComplete) return DONE;
+    const status = initialPhoneSetup?.requestStatus ?? "none";
+    if (status === "draft") return PHONE;
+    return status === "none" ? NOTIFY : FINISH;
+  });
+  const afterReview = initialPhoneSetup ? PHONE : FINISH;
   const [notifyEmail, setNotifyEmail] = useState(initialNotifyEmail ?? "");
   const [googleReviewUrl, setGoogleReviewUrl] = useState(
     initialGoogleReviewUrl ?? "",
@@ -50,7 +72,7 @@ export function OnboardingWizard({
         setError(data?.error || t("onboarding.error"));
         return;
       }
-      setStep(reviewsIncluded ? 1 : 2);
+      setStep(reviewsIncluded ? REVIEW : afterReview);
     } catch {
       setError(t("onboarding.error"));
     } finally {
@@ -82,7 +104,7 @@ export function OnboardingWizard({
         setError(data?.error || t("onboarding.error"));
         return;
       }
-      setStep(2);
+      setStep(afterReview);
     } catch {
       setError(t("onboarding.error"));
     } finally {
@@ -110,7 +132,7 @@ export function OnboardingWizard({
         setError(data?.error || t("onboarding.error"));
         return;
       }
-      setStep(3);
+      setStep(DONE);
       router.refresh();
     } catch {
       setError(t("onboarding.error"));
@@ -127,7 +149,7 @@ export function OnboardingWizard({
         </p>
       ) : null}
 
-      {step === 0 ? (
+      {step === NOTIFY ? (
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold text-navy">
             {t("onboarding.stepNotify")}
@@ -154,7 +176,7 @@ export function OnboardingWizard({
         </div>
       ) : null}
 
-      {step === 1 ? (
+      {step === REVIEW ? (
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold text-navy">
             {t("onboarding.stepReview")}
@@ -182,7 +204,7 @@ export function OnboardingWizard({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setStep(2)}
+              onClick={() => setStep(afterReview)}
               className="rounded-md border border-navy/20 px-4 py-2 text-sm font-medium text-navy hover:bg-navy/5"
             >
               {t("onboarding.skip")}
@@ -191,12 +213,56 @@ export function OnboardingWizard({
         </div>
       ) : null}
 
-      {step === 2 ? (
+      {step === PHONE && phoneSetup ? (
+        <div className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold text-navy">
+            {t("onboarding.stepPhone")}
+          </h2>
+          <PhoneSetupFlow
+            organizationId={organizationId}
+            initial={phoneSetup}
+            submitLabel={t("onboarding.next")}
+            onSaved={(view, { submitted }) => {
+              setPhoneSetup(view);
+              if (submitted) setStep(FINISH);
+            }}
+            extraAction={
+              <button
+                type="button"
+                onClick={() => setStep(FINISH)}
+                className="min-h-11 rounded-md px-3 py-2 text-sm font-medium text-navy underline underline-offset-2"
+              >
+                {t("onboarding.skip")}
+              </button>
+            }
+          />
+        </div>
+      ) : null}
+
+      {step === FINISH ? (
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold text-navy">
             {t("onboarding.stepFinish")}
           </h2>
           <p className="text-sm text-navy/70">{t("onboarding.stepFinishIntro")}</p>
+          {phoneSetup ? (
+            <div className="rounded-lg bg-navy/[0.04] p-4 text-sm text-navy/80">
+              <p>
+                {t(
+                  phoneSetup.requestStatus === "none" || phoneSetup.requestStatus === "draft"
+                    ? "onboarding.phoneMissing"
+                    : "onboarding.phoneSaved",
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => setStep(PHONE)}
+                className="mt-1 py-1.5 font-semibold text-navy underline underline-offset-2"
+              >
+                {t("onboarding.phoneReview")}
+              </button>
+            </div>
+          ) : null}
           <button aria-busy={busy}
             type="button"
             disabled={busy}
@@ -208,12 +274,18 @@ export function OnboardingWizard({
         </div>
       ) : null}
 
-      {step === 3 ? (
+      {step === DONE ? (
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold text-navy">
             {t("onboarding.done")}
           </h2>
           <p className="text-sm text-navy/70">{t("onboarding.doneIntro")}</p>
+          <Link
+            href="/app/calls/settings"
+            className="self-start rounded-md bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy/90"
+          >
+            {t("onboarding.goPhone")}
+          </Link>
           <Link
             href="/app/settings"
             className="self-start rounded-md border border-navy/20 px-4 py-2 text-sm font-medium text-navy hover:bg-navy/5"
