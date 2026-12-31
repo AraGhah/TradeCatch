@@ -69,6 +69,8 @@ export type TradeCatchOffer = {
   cta?: { label: string; href: ComponentProps<typeof CTAButton>["href"] };
   /** Small line under the button. */
   footnote?: ReactNode;
+  /** One line under the button that holds on every plan, e.g. the number choice. */
+  assurance?: string;
 };
 
 export type OfferStep = { title: string; description: string };
@@ -244,6 +246,11 @@ function OfferCard({
           >
             {offer.cta.label}
           </CTAButton>
+        ) : null}
+        {offer.assurance ? (
+          <p className="mt-3 text-center text-[14px] leading-[1.45] font-medium text-heading">
+            {offer.assurance}
+          </p>
         ) : null}
         {offer.footnote ? (
           <p className="mt-2 text-center text-[13px] leading-[1.45] text-muted">

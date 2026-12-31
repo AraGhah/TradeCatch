@@ -6,6 +6,7 @@
  * ever confirmed by the backend (see service.ts), never by the model.
  */
 
+import { hoursByTimes, type BusinessHours } from "@/product/business-hours/model";
 import { z } from "zod";
 import { isAfterHours } from "@/product/missed-call/call-handling";
 import { claimsBooking, spokenSlotLabel } from "@/product/receptionist/booking";
@@ -20,7 +21,7 @@ export type BusinessContext = {
   name: string;
   assistantName?: string;
   timezone: string;
-  hours: { start: string; end: string; days: number[] };
+  hours: BusinessHours;
   serviceAreaNotes?: string;
   businessFacts?: string;
   personality?: string;
@@ -187,11 +188,11 @@ const WEEKDAY_NAMES: Record<SmsLanguage, string[]> = {
 };
 
 function hoursLine(context: BusinessContext, language: SmsLanguage): string {
-  const days = [...context.hours.days]
-    .sort()
-    .map((d) => WEEKDAY_NAMES[language][d])
-    .join(", ");
-  return `${days} ${context.hours.start}-${context.hours.end} (${context.timezone})`;
+  const lines = hoursByTimes(context.hours).map(
+    ({ range, days }) =>
+      `${days.map((d) => WEEKDAY_NAMES[language][d]).join(", ")} ${range.start}-${range.end}`,
+  );
+  return `${lines.join("; ")} (${context.timezone})`;
 }
 
 /** Fixed first-line wording; also how the duplicate-fallback guard recognises it. */

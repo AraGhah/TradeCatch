@@ -7,6 +7,7 @@ const {
   parseNameList,
 } = require("./check-worker-database");
 const { stripBundledEnvFile } = require("./strip-bundled-env-secrets");
+const { releaseSchema } = require("./release-schema");
 const { checkBundledDemoConfigFile } = require("./check-bundled-demo-config");
 
 const args = process.argv.slice(2);
@@ -24,42 +25,48 @@ const cli = path.resolve(
 );
 const run = (file, values) =>
   execFileSync(process.execPath, [file, ...values], { stdio: "inherit" });
-const approved = check({ staging });
-checkWorkerDatabase({ staging });
-run(path.resolve("scripts/clear-open-next.js"), []);
-run(cli, ["build"]);
-// OpenNext embeds `.env*` into next-env.mjs as runtime fallbacks. Strip secrets
-// before upload so a missing Worker binding cannot revive a stale local password.
-const { removedKeys } = stripBundledEnvFile();
-// Those fallbacks are also how demo call routing (client_demo, 555 numbers)
-// reached production on 2026-10-25. Staging runs on demo fixtures by design.
-if (!staging) checkBundledDemoConfigFile();
-const final = check({ staging });
-if (approved.head_sha !== final.head_sha)
-  throw new Error(
-    "Revision changed during the build; rebuild the tested revision.",
-  );
-// Anything the strip removed must already be an encrypted Worker secret, or
-// the release would silently take a credential away from production.
-checkWorkerDatabase({
-  staging,
-  strippedSecrets: removedKeys,
-  allowUnbound: parseNameList(process.env.RELEASE_ALLOW_UNBOUND_SECRETS),
-});
-// OpenNext's deploy command constructs a local platform proxy before deploying.
-// That proxy cannot load same-Worker Durable Objects and emits misleading
-// warnings. This project uses dummy caches, so deploy the built custom Worker
-// directly; fail closed if a future cache configuration needs population.
-import("./release-worker-artifact.mjs")
-  .then(({ releaseArgs, assertNoCachePopulation }) =>
-    assertNoCachePopulation().then(() =>
-      run(
-        path.resolve("node_modules/wrangler/bin/wrangler.js"),
-        releaseArgs({ mode, staging, sha: final.head_sha, runId: final.id }),
-      ),
-    ),
-  )
-  .catch((error) => {
-    console.error(error.message);
-    process.exitCode = 1;
+async function release() {
+  const approved = check({ staging });
+  checkWorkerDatabase({ staging });
+  // Read-only here: a database problem should stop the release before the build.
+  await releaseSchema({ staging, apply: false });
+  run(path.resolve("scripts/clear-open-next.js"), []);
+  run(cli, ["build"]);
+  // OpenNext embeds `.env*` into next-env.mjs as runtime fallbacks. Strip secrets
+  // before upload so a missing Worker binding cannot revive a stale local password.
+  const { removedKeys } = stripBundledEnvFile();
+  // Those fallbacks are also how demo call routing (client_demo, 555 numbers)
+  // reached production on 2026-10-25. Staging runs on demo fixtures by design.
+  if (!staging) checkBundledDemoConfigFile();
+  const final = check({ staging });
+  if (approved.head_sha !== final.head_sha)
+    throw new Error(
+      "Revision changed during the build; rebuild the tested revision.",
+    );
+  // Anything the strip removed must already be an encrypted Worker secret, or
+  // the release would silently take a credential away from production.
+  checkWorkerDatabase({
+    staging,
+    strippedSecrets: removedKeys,
+    allowUnbound: parseNameList(process.env.RELEASE_ALLOW_UNBOUND_SECRETS),
   });
+  // New tables and columns must exist before the code that reads them is live. An
+  // upload serves nobody yet, so only a deploy changes the database.
+  if (mode === "deploy") await releaseSchema({ staging, apply: true });
+  // OpenNext's deploy command constructs a local platform proxy before deploying.
+  // That proxy cannot load same-Worker Durable Objects and emits misleading
+  // warnings. This project uses dummy caches, so deploy the built custom Worker
+  // directly; fail closed if a future cache configuration needs population.
+  const { releaseArgs, assertNoCachePopulation } =
+    await import("./release-worker-artifact.mjs");
+  await assertNoCachePopulation();
+  run(
+    path.resolve("node_modules/wrangler/bin/wrangler.js"),
+    releaseArgs({ mode, staging, sha: final.head_sha, runId: final.id }),
+  );
+}
+
+release().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

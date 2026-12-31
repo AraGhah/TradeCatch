@@ -3,15 +3,18 @@
  */
 
 import { isAfterHours } from "@/product/missed-call/call-handling";
-import { shouldAnswerCall } from "@/product/receptionist/call-handling";
+import { lineIsOn, shouldAnswerCall } from "@/product/receptionist/call-handling";
 import type { ReceptionistConfig } from "@/product/receptionist/types";
 import { callerPolicyFor, type CallerPolicyDecision } from "./caller-policy";
+import { coverageAt } from "./coverage";
 import { defaultPhoneSettings } from "./phone-settings";
 import type { InboundStrategy, PhoneSettings } from "./types";
 
 export type RoutingDecision =
   | { action: "reject"; reason: string }
   | { action: "ai"; reason: string; strategy: InboundStrategy }
+  /** Nobody to ring while the AI is off: the caller leaves a message. */
+  | { action: "voicemail"; reason: string }
   | {
       action: "ring_human";
       reason: string;
@@ -42,8 +45,50 @@ export function decideInboundRouting(input: {
     return { action: "reject", reason: "ai_disabled_no_human" };
   }
 
-  if (!shouldAnswerCall(input.config, now)) {
+  if (!lineIsOn(input.config)) {
     return { action: "reject", reason: `mode_${input.config.callHandlingMode}` };
+  }
+
+  // The AI is off for this period, not the line: ring the business, then take a
+  // voicemail. The caller is never turned away.
+  if (!shouldAnswerCall(input.config, now)) {
+    const phoneE164 = input.phone.humanTransferE164;
+    return phoneE164
+      ? {
+          action: "ring_human",
+          reason: "human_only",
+          phoneE164,
+          timeoutSeconds: input.phone.humanRingTimeoutSeconds,
+          then: "voicemail",
+        }
+      : { action: "voicemail", reason: "ai_off_no_phone" };
+  }
+
+  const mode = input.config.aiCallMode;
+  if (mode && mode !== "missed_calls_only" && mode !== "ai_answers_all") {
+    const ringFirst =
+      input.config.ringFirstE164 &&
+      input.config.routingMethod !== "carrier_forwarding" &&
+      coverageAt(
+        {
+          mode,
+          schedule: input.config.aiSchedule,
+          hours: input.config.businessHours,
+          timezone: input.config.timezone,
+        },
+        now,
+      ) === "human_first"
+        ? input.config.ringFirstE164
+        : undefined;
+    return ringFirst
+      ? {
+          action: "ring_human",
+          reason: "human_first",
+          phoneE164: ringFirst,
+          timeoutSeconds: input.phone.humanRingTimeoutSeconds,
+          then: "ai",
+        }
+      : { action: "ai", reason: "scheduled_ai", strategy: "ai_first" };
   }
 
   const afterHours = isAfterHours(input.config, now);

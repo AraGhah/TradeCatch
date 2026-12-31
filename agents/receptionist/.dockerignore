@@ -24,6 +24,7 @@
 !transfer.py
 !transfer_request.py
 !tuning.py
+!turn_patience.py
 !urgency.py
 !vad_settings.py
 !voice.py

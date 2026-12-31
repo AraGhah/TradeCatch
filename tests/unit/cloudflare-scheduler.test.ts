@@ -200,6 +200,7 @@ describe("Cloudflare scheduler", () => {
       "/api/notifications/daily-summary/tick",
       "/api/growth/email/tick",
       "/api/scheduling/reconcile",
+      "/api/phone-setup/forwarding-checks/tick",
       "/api/monitoring/tick",
     ]);
     assert.deepEqual(routesForCloudflareCron("15 6 * * *"), [

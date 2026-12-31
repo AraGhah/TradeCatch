@@ -122,9 +122,12 @@ export async function purchaseNumber(
     FriendlyName: input.friendlyName,
     SmsUrl: `${base}/api/twilio/sms/inbound`,
     SmsMethod: "POST",
-    VoiceUrl: `${base}/api/twilio/voice/inbound`,
+    // The receptionist's webhook, not a SIP trunk: it is the only route on
+    // which the customer's phone can ring first, and it hands calls to the
+    // voice agent by itself. See docs/product/ai-call-routing.md.
+    VoiceUrl: `${base}/api/webhooks/twilio/voice`,
     VoiceMethod: "POST",
-    StatusCallback: `${base}/api/twilio/voice/status`,
+    StatusCallback: `${base}/api/webhooks/twilio/status`,
     StatusCallbackMethod: "POST",
   });
 

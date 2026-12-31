@@ -1,21 +1,50 @@
 /**
- * Whether an activated receptionist config should answer *right now*, based on
- * the owner-configured callHandlingMode and business hours.
+ * Whether an activated receptionist line takes a call *right now*, and whether
+ * the AI has a part in it, from the owner's settings and business hours.
  */
 
 import { isAfterHours } from "@/product/missed-call/call-handling";
+import { coverageAt } from "@/product/telephony/coverage";
 import type { CallHandlingMode, ReceptionistConfig } from "./types";
 
+type AnsweringConfig = Pick<
+  ReceptionistConfig,
+  "enabled" | "callHandlingMode" | "businessHours" | "timezone"
+> &
+  Partial<Pick<ReceptionistConfig, "aiCallMode" | "aiSchedule">>;
+
+/**
+ * False only when the owner switched the line off. A period without AI
+ * coverage is not a line that is off: those calls still ring the business.
+ */
+export function lineIsOn(
+  config: Pick<ReceptionistConfig, "enabled" | "callHandlingMode">,
+): boolean {
+  return config.enabled && config.callHandlingMode !== "disabled";
+}
+
+/** True when the AI answers now, at once or after the business's phone rings. */
 export function shouldAnswerCall(
-  config: Pick<
-    ReceptionistConfig,
-    "enabled" | "callHandlingMode" | "businessHours" | "timezone"
-  >,
+  config: AnsweringConfig,
   now: Date = new Date(),
 ): boolean {
   if (!config.enabled) return false;
   const mode: CallHandlingMode = config.callHandlingMode ?? "always";
   if (mode === "disabled") return false;
+  if (
+    config.aiCallMode &&
+    coverageAt(
+      {
+        mode: config.aiCallMode,
+        schedule: config.aiSchedule,
+        hours: config.businessHours,
+        timezone: config.timezone,
+      },
+      now,
+    ) === "human_only"
+  ) {
+    return false;
+  }
   // Overflow: AI answers when telephony forwards unanswered calls (Task 4).
   // Until live routing exists, treat overflow like always-on for activated lines.
   if (mode === "always" || mode === "overflow") return true;

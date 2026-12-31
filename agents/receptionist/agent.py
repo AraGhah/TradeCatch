@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import logging
 import os
 import time
@@ -49,7 +50,8 @@ from livekit.agents import (
     inference,
     room_io,
 )
-from livekit.agents.llm import RealtimeModel, StopResponse, ToolError
+from livekit.agents.llm import FunctionTool, RealtimeModel, StopResponse, ToolError
+from livekit.agents.llm.utils import build_legacy_openai_schema
 from livekit.agents.voice.events import CloseReason
 from livekit.plugins import ai_coustics
 
@@ -57,7 +59,7 @@ import phrases
 from address import PART_LABELS, caller_objected
 from call_record import CallRecord, FoundAppointment, TransferAttempt, is_e164
 from calendar_sounds import CALENDAR_KINDS, CalendarSounds
-from urgency import EMERGENCY
+from urgency import EMERGENCY, classify as classify_urgency
 from caller_policy import CallerPolicy, parse_caller_policy, say_exactly_instruction
 from delivery import (
     DELIVERY_POLICY,
@@ -118,15 +120,20 @@ from transfer import (
 from transfer_request import (
     accepts_offer,
     announces_transfer,
+    asks_visit_or_person,
+    caller_intent,
     cancels_request,
     offers_transfer,
     wants_person,
 )
 from vad_settings import describe as describe_vad, vad_load_options
+from turn_patience import UNFINISHED_SECONDS, patience_enabled, least_wait_for, turn_state, wait_for
 from tuning import (
     cascade_turn_handling,
     delegation_options,
     hang_up_tail_seconds,
+    llm_priority,
+    llm_reasoning,
     persona_voice_settings,
     turn_handling_from_env,
 )
@@ -174,10 +181,19 @@ If the check fails, offer to take a message and explain that delivery is unconfi
 # Appended to every business's instructions, after the backend's text, so the
 # tool names and the rules are right even before the backend is redeployed.
 TRANSFER_POLICY = """# HUMAN TRANSFERS (these rules override anything above about transfers)
-* When the caller asks for a person (a human, the owner, a manager, a technician, someone from \
-the team, or a department), call transfer_to_human. Pass the department only if the caller named \
-one that is offered. Call it at once: do not first ask why, ask for details, ask them to \
-confirm, or try to keep the caller; the person is told what you already know.
+* When the caller asks to SPEAK with a person now (a human, the owner, a manager, someone from \
+the team, a department, "transfer me", "je veux parler à quelqu'un"), call transfer_to_human. \
+Pass the department only if the caller named one that is offered. Call it at once: do not first \
+ask why, ask for details, ask them to confirm, or try to keep the caller; the person is told \
+what you already know.
+* A specialist, technician, plumber or electrician is usually wanted AT THE HOUSE, not on the \
+phone. "Send me a technician", "I need someone to come fix my tap", "prends rendez-vous pour un \
+spécialiste": that is an appointment. Never transfer it; take the request and book the visit.
+* If they only say they want one ("Je voudrais un spécialiste", "I'd like a technician") and \
+nothing they said settles which, ask one short question before anything else, for example \
+"Voulez-vous qu'un spécialiste se déplace chez vous, ou parler à quelqu'un maintenant?" / "Would \
+you like someone to come to you, or to speak with someone now?" Then do what they answer. Do not \
+ask when it is already clear, and never ask twice.
 * For an emergency (gas smell, fire or smoke, carbon-monoxide alarm, flooding, sparking or \
 burning electrical, no heat in freezing weather, injury), call transfer_emergency.
 * If there is any danger to life (gas, fire, smoke, carbon monoxide, injury), first tell the \
@@ -202,8 +218,13 @@ CONVERSATION_POLICY = """# LISTENING AND TAKING DETAILS (these rules override an
 wait for them; never cut in mid-sentence or finish their sentence for them.
 * Callers often give several details at once ("Marie Tremblay, 1230 Saint-Denis, my water \
 heater is leaking"). Take all of it, save it in one record_details call, and ask only for \
-what is still missing. Never ask again for something the caller already said or that is on \
+what is still missing. Each save makes the caller wait: never call record_details when they \
+gave nothing new. Never ask again for something the caller already said or that is on \
 file; if you are unsure of one part, ask about that part only ("Was that 1230 or 1320?").
+* Never save in silence: the caller hears nothing while you do. When you call record_details, \
+first say a few words that answer what they just said ("Enchantée, Marc." / "Ah, pas drôle, ça." \
+/ "Perfect, Mark."), as text in that same reply, with no question in it. Ask your next question \
+once the tool answers, without thanking or acknowledging again.
 * A correction replaces only what was corrected. Acknowledge it in a few words and move on.
 * Addresses: save exactly what you heard, part by part (number, street, unit, city, postal \
 code). Never invent, guess or complete any part: if the caller did not say the city or \
@@ -235,6 +256,15 @@ PERSON_REQUEST_MAX_WAIT_SECONDS = 3.0
 PERSON_REQUEST_DEDUPE_SECONDS = 8.0
 # A yes counts as accepting the receptionist's offer of a transfer for this long.
 TRANSFER_OFFER_SECONDS = 30.0
+# "A visit, or speak with someone now?" is asked at most this often before the model's own
+# reading of the answers is trusted: a check, never a wall between a caller and a person.
+MAX_INTENT_QUESTIONS = 2
+# How many of the caller's last lines may carry their request for a person: they can give a
+# name or answer a question between asking and being transferred.
+INTENT_LINES = 4
+# The caller stops talking about this long before LiveKit says so: Silero's quiet period
+# (min_silence_duration, LiveKit's default). The caller hears it as part of the wait.
+VAD_SILENCE_SECONDS = 0.55
 # The receptionist said "je vous transfère" itself: the tool call of that same reply gets
 # this long to start before code starts the transfer it promised.
 ANNOUNCED_TRANSFER_GRACE_SECONDS = 1.0
@@ -352,6 +382,20 @@ class ReceptionistAgent(Agent):
         self._transfer_from_code = False
         # When the receptionist last offered to put the caller through to a person.
         self._transfer_offered_at: float | None = None
+        # Times the caller was asked "a visit, or someone on the phone?" (_intent_question).
+        self._intent_questions = 0
+        # How long a doubtful end of turn waits, chosen per utterance (turn_patience.py).
+        self._turn_wait: tuple[float, float] | None = None
+        self._shortest_wait = 0.0
+        self._listening_words = -1
+        self._reply_asks = False  # the reply being generated ends with a question
+        self._reply_has_question = False  # ... or has one somewhere
+        self._held_for_answer: tuple[str, int] | None = None
+        self._waiting_for_answer = False
+        self._longest_wait: float | None = None
+        # When the caller last started talking, and when their words last came back.
+        self._speech_started_at: float | None = None
+        self._words_heard_at: float | None = None
         # When the receptionist last told the caller it was transferring them.
         self._transfer_announced_at: float | None = None
         # When a person took the call, for the length of their conversation.
@@ -461,6 +505,7 @@ class ReceptionistAgent(Agent):
             self._booking_open = resumed_from._booking_open
             self._booking_corrections = resumed_from._booking_corrections
             self._transfer_rounds = resumed_from._transfer_rounds
+            self._intent_questions = resumed_from._intent_questions
             self._silence = resumed_from._silence
             with contextlib.suppress(Exception):
                 history = resumed_from.chat_ctx.copy(
@@ -484,6 +529,7 @@ class ReceptionistAgent(Agent):
         session.on("metrics_collected", self._on_metrics)
         session.on("conversation_item_added", self._on_item)
         session.on("user_input_transcribed", self._on_transcribed)
+        session.on("function_tools_executed", self._on_tools_done)
         session.on("close", self._on_close)
         session.on("error", lambda ev: logger.error("session error: %s", type(ev.error).__name__))
         self._ctx = ctx
@@ -709,7 +755,10 @@ class ReceptionistAgent(Agent):
             f" -> {verdict.action} {verdict.language or ''} [{verdict.reason}]" if verdict else "",
         )
         if verdict is not None:
+            missed = self._missed_words(evidence.language, evidence.clear)
             self._spawn(self._apply_verdict(verdict))
+            if missed and verdict.action in ("set", "switch"):
+                self._spawn(self._answer_missed(evidence.language))
         elif self._lang.detecting and self._lang.settled and self._settled_rule != self._lang.language:
             # Settled without a change (a French call that stays French): the voice model
             # still has its opening rule, "reply in the language the caller speaks".
@@ -722,6 +771,38 @@ class ReceptionistAgent(Agent):
         ):
             # The voice model refused the last language rule: try again with this utterance.
             self._spawn(self._set_language(self._lang.language))
+
+    def _missed_words(self, language: str | None, clear: bool) -> bool:
+        """The caller spoke a language the pinned speech-to-text was not listening for, and
+        none of it came back. On 2026-12-28 16:40 a whole French sentence was lost this way
+        after an English "how are you", and the caller waited ten seconds before "Allô"."""
+        started = self._speech_started_at
+        return (
+            clear
+            and language is not None
+            and self._stt_pinned is not None
+            and self._stt_pinned != language
+            and started is not None
+            and (self._words_heard_at is None or self._words_heard_at < started)
+            and self._agent_state not in ("speaking", "thinking")
+        )
+
+    async def _answer_missed(self, language: str) -> None:
+        """Say at once, in their language, that it was not heard. Runs after the switch."""
+        since = self._speech_started_at
+        await self._set_language(language)
+        if self._closing or self._transferring or self._keep_job_alive:
+            return
+        if self._speech_started_at != since or self._agent_state in ("speaking", "thinking"):
+            return  # they carried on, or are being answered
+        if self._words_heard_at is not None and since is not None and self._words_heard_at >= since:
+            return  # the words came back after all
+        if getattr(self.session, "user_state", None) == "speaking":
+            return
+        logger.warning("the caller's words were lost to a language change; asking them again")
+        self.session.generate_reply(
+            instructions=phrases.missed_words_instruction(language), allow_interruptions=True
+        )
 
     def _maybe_echo(self, language: str | None, started_at: float | None) -> bool:
         """Heard in the language the agent is speaking, and begun while it spoke or just
@@ -921,13 +1002,45 @@ class ReceptionistAgent(Agent):
     def _on_user_state(self, ev: Any) -> None:
         if getattr(ev, "old_state", None) == "speaking" and ev.new_state != "speaking":
             now = time.monotonic()
-            self._turn.caller_stopped(now)
+            self._turn.caller_stopped(now - self._vad_silence())
             self._speech_ended_at = now
         if ev.new_state == "speaking":
+            self._speech_started_at = time.monotonic()
             self._turn.caller_spoke()
             self._caller_activity()
         elif ev.new_state == "away" and not self._closing:
             self._spawn(self._on_quiet())
+
+    def _vad_silence(self) -> float:
+        """How long the caller had already been quiet when LiveKit reported it. Only the
+        speech-to-text pipeline runs our voice-activity detection."""
+        if getattr(self.session, "stt", None) is None:
+            return 0.0
+        return vad_load_options(os.environ).get("min_silence_duration", VAD_SILENCE_SECONDS)
+
+    def _set_turn_wait(self, text: str) -> None:
+        """Speech-to-text pipeline: how long to wait before answering, by what was said.
+        LiveKit hands us the transcript before it decides, so what was just
+        said chooses the wait for this very turn."""
+        if getattr(self.session, "stt", None) is None or not patience_enabled(os.environ):
+            return
+        try:
+            endpointing = self.session.options.endpointing
+            if endpointing.get("mode", "fixed") != "fixed":
+                return  # the operator chose a learned delay: leave it alone
+            if self._longest_wait is None:
+                self._longest_wait = float(endpointing.get("max_delay", UNFINISHED_SECONDS))
+                self._shortest_wait = float(endpointing.get("min_delay", 0.0))
+            state = turn_state(text, self._last_line("agent"))
+            shortest = least_wait_for(state, self._shortest_wait, self._longest_wait)
+            wait = (shortest, max(wait_for(state, self._longest_wait), shortest))
+            if wait != self._turn_wait:
+                self.session.update_options(
+                    endpointing_opts={"min_delay": wait[0], "max_delay": wait[1]}
+                )
+                self._turn_wait = wait
+        except Exception:
+            logger.exception("could not set how long to wait for the caller")
 
     def _caller_activity(self) -> None:
         self._sound_count += 1
@@ -942,9 +1055,11 @@ class ReceptionistAgent(Agent):
         if not text or self._closing:
             return
         self._caller_activity()
+        self._words_heard_at = time.monotonic()
         if not getattr(ev, "is_final", False):
             self._call.pending_caller_text = text[:600]
             return
+        self._set_turn_wait(text)
         self._pin_stt_early(text, getattr(ev, "language", None))
         self._honor_language_request(text)
         self._honor_person_request(text)
@@ -996,6 +1111,14 @@ class ReceptionistAgent(Agent):
         caller waited in silence until they hung up."""
         if not announces_transfer(text):
             return
+        if self._intent_question() is not None:
+            # Announced for a caller who asked for a technician's visit, or may have: the
+            # promise was the model's misunderstanding, not something to carry out.
+            logger.warning("the receptionist announced a transfer nobody asked for; not starting it")
+            self.session.generate_reply(
+                instructions=self._ask_intent() or "", allow_interruptions=True
+            )
+            return
         now = time.monotonic()
         self._transfer_announced_at = now
         if self._closing or self._transferring or self._keep_job_alive or not self._sip_identity:
@@ -1006,6 +1129,55 @@ class ReceptionistAgent(Agent):
         self._person_asked_at = now
         logger.info("the receptionist announced a transfer")
         self._spawn(self._ensure_transfer(now, grace=ANNOUNCED_TRANSFER_GRACE_SECONDS))
+
+    def _intent_question(self) -> str | None:
+        """"visit" or "unclear" when the caller's own words do not ask for a person on the
+        phone; None when a transfer may start. Reads their last few lines, newest first."""
+        if self._call.emergency or self._transfer_rounds > 0:
+            return None  # an emergency, or a request already honored once
+        lines = [line for line in self._call.caller_lines() if (line or "").strip()]
+        if not lines:
+            return None  # nothing was transcribed: the voice model heard more than we did
+        offered = self._transfer_offered_at
+        if (
+            offered is not None
+            and time.monotonic() - offered < TRANSFER_OFFER_SECONDS
+            and accepts_offer(lines[-1])
+        ):
+            return None
+        asked = self._intent_questions
+        for position, line in enumerate(reversed(lines[-INTENT_LINES:])):
+            intent = caller_intent(line)
+            if intent == "speak":
+                return None
+            if intent == "visit" and position == 0:
+                return "visit"
+            if position == 0 and asked and not (
+                accepts_offer(line) and asks_visit_or_person(self._last_line("agent"))
+            ):
+                # They answered our question in words of their own ("au téléphone", "the
+                # second one"): the model understood it better than a word list would.
+                if intent is None:
+                    return None
+            if intent is not None:
+                break  # said which a while ago, then something else: ask, never refuse
+        return "unclear" if asked < MAX_INTENT_QUESTIONS else None
+
+    def _ask_intent(self) -> str | None:
+        """What to tell the model instead of transferring, or None to go ahead."""
+        intent = self._intent_question()
+        if intent is None:
+            return None
+        self._person_asked_at = None
+        language = self._spoken_language() or self._call.language
+        if intent == "visit":
+            logger.info("transfer not started: the caller asked for a visit")
+            return phrases.visit_not_transfer_instruction(language)
+        self._intent_questions += 1
+        logger.info("transfer not started: asking whether the caller wants a visit or a person")
+        return phrases.visit_or_person_instruction(
+            language, can_transfer=not self._has_config or transfer_permitted(self._cfg)
+        )
 
     async def _ensure_transfer(self, asked_at: float, grace: float | None = None) -> None:
         """The model gets a short moment to call the transfer tool itself; then code
@@ -1141,15 +1313,93 @@ class ReceptionistAgent(Agent):
                 allow_interruptions=True,
             )
 
+    async def llm_node(self, chat_ctx: Any, tools: Any, model_settings: Any) -> Any:
+        """Speech-to-text pipeline: a reply that opens by saving details is heard at once.
+
+        The model is told to say a few words before record_details, and often does not. The
+        caller then waited for the save AND a second model run, 2.3 to 5 s on the bench. A
+        neutral word goes in front ("D'accord."), as from someone writing it down; the
+        question that follows comes from the second run.
+        """
+        last = chat_ctx.items[-1] if chat_ctx.items else None
+        answering = getattr(last, "role", None) == "user"
+        said = ""
+        self._reply_asks = self._reply_has_question = False
+        async for chunk in Agent.default.llm_node(self, chat_ctx, tools, model_settings):
+            delta = getattr(chunk, "delta", None)
+            if delta is not None and delta.content:
+                said += delta.content
+                self._reply_asks = said.rstrip(" \n\"»”’)*").endswith("?")
+                self._reply_has_question = "?" in said
+            if answering and delta is not None:
+                if (delta.content or "").strip():
+                    answering = False
+                elif delta.tool_calls:
+                    answering = False
+                    if delta.tool_calls[0].name == "record_details":
+                        word = self._listening_word(last.text_content)
+                        if word:
+                            yield word
+            yield chunk
+
+    def _on_tools_done(self, ev: Any) -> None:
+        """The reply asked its question before saving: wait for the answer.
+
+        The second model run would ask it again in other words ("Is it still leaking, or
+        did it stop?" "Is it still leaking, or has it stopped?"). What the tool returned
+        stays in the conversation for the next turn.
+        """
+        waiting, self._waiting_for_answer = self._waiting_for_answer, False
+        if waiting:
+            ev.cancel_tool_reply()
+        elif (
+            self._reply_asks
+            and ev.function_calls
+            and all(call.name in QUIET_TOOLS for call in ev.function_calls)
+            and not any(out.is_error for out in ev.function_call_outputs)
+        ):
+            self._reply_asks = False
+            ev.cancel_tool_reply()
+
+    def _unanswered(self, action: str, option: int) -> str | None:
+        """Why the calendar must not change yet: the receptionist asked "is that right?" and
+        acted in the same breath. Seen in 8 of 14 bookings (live_eval, 2026-12-28).
+
+        Held once for each choice, so a caller who already said yes is never kept waiting
+        by a model that asks again.
+        """
+        asked = self._reply_has_question or any("?" in t for t in self._said_since_caller())
+        if not asked or self._held_for_answer == (action, option):
+            return None
+        self._held_for_answer = (action, option)
+        self._waiting_for_answer = True
+        logger.info("%s held: the caller has not answered yet", action)
+        return (
+            "NOT done yet: you asked the caller a question and they have not answered. Wait "
+            "for their answer. If it is yes, call this tool again without asking again."
+        )
+
+    def _listening_word(self, said: str | None) -> str | None:
+        """A short acknowledgment in the caller's language, never the same twice running."""
+        language = (
+            self._spoken_language() or phrases.speech_language(said) or self._stt_pinned or ""
+        )[:2]
+        words = phrases.LISTENING_WORDS.get(language)
+        if not words:
+            return None  # not sure of the language yet: better quiet than wrong
+        self._listening_words += 1
+        return words[self._listening_words % len(words)]
+
     def tts_node(self, text: Any, model_settings: Any) -> Any:
         """Speech-to-text pipeline: a sentence the model wrote twice in one reply is said once."""
-        return Agent.default.tts_node(self, without_repeats(text, self._dropped_repeats), model_settings)
+        text = without_repeats(text, self._dropped_repeats, self._said_since_caller())
+        return Agent.default.tts_node(self, text, model_settings)
 
     def transcription_node(self, text: Any, model_settings: Any) -> Any:
         # The transcript matches what the voice says. The realtime voice speaks its own
         # audio, so its transcript is left exactly as it was spoken.
         if getattr(self.session, "tts", None) is not None:
-            text = without_repeats(text)
+            text = without_repeats(text, already=self._said_since_caller())
         return Agent.default.transcription_node(self, self._watch_reply_language(text), model_settings)
 
     @staticmethod
@@ -1244,6 +1494,16 @@ class ReceptionistAgent(Agent):
             self._caller_active_at is not None
             and time.monotonic() - self._caller_active_at < self.check_in_seconds
         )
+
+    def _said_since_caller(self) -> list[str]:
+        """The receptionist's lines since the caller last spoke: the first part of a reply
+        that continues after a tool call."""
+        lines: list[str] = []
+        for turn in reversed(self._call.transcript):
+            if turn.get("speaker") != "agent":
+                break
+            lines.append(turn["text"])
+        return lines
 
     def _last_line(self, speaker: str) -> str | None:
         for turn in reversed(self._call.transcript):
@@ -1644,11 +1904,13 @@ class ReceptionistAgent(Agent):
         emergency: bool = False,
         urgency: Literal["urgent", "not_urgent"] | None = None,
     ) -> str:
-        """Quietly save what the caller told you, and get back everything on file. Save as
+        """Save what the caller told you, and get back everything on file. ALWAYS write a few
+        spoken words first, in the same reply as this call ("Enchantée, Marc." / "Ah, pas
+        drôle, ça." / "Perfect, Mark."): otherwise the caller waits in silence. Save as
         soon as the caller gives details, all of them in one call (a caller often gives the
         name, the problem and the address in one sentence), and again when they correct one.
         Never mention that you are saving. Only send what the caller actually said, exactly
-        as heard: never fill in a part they did not say (a city, a postal code, a street
+        as heard, in a few words: never fill in a part they did not say (a city, a postal code, a street
         number). The answer says what is on file, what is still missing and what to
         confirm: never ask again for something on file.
 
@@ -2034,6 +2296,9 @@ class ReceptionistAgent(Agent):
                 offers, result.get("serviceId"), result.get("serviceName"), result.get("timezone")
             )
             self._call.availability_checked = True
+            # Times were read out: from here a goodbye without a booking is checked once.
+            # The model has hung up on "oui, c'est bien ça" without ever booking.
+            self._booking_open, self._end_checked = True, False
         answer = format_availability(result, offers)
         if offers:  # a failed or empty lookup may be tried again at once
             self._availability_asked = (question, time.monotonic(), answer)
@@ -2055,6 +2320,9 @@ class ReceptionistAgent(Agent):
             option: The number (1, 2, 3...) of the time the caller chose, from the list.
             details_confirmed: True only after the caller said yes to that summary.
         """
+        held = self._unanswered("book_appointment", option)
+        if held:
+            return held
         if self._call.booking:
             return (
                 f"Already booked for {self._call.booking.get('label')}. "
@@ -2240,6 +2508,9 @@ class ReceptionistAgent(Agent):
             appointment: The appointment number from find_appointment.
             option: The number of the new time the caller chose.
         """
+        held = self._unanswered("move_appointment", option)
+        if held:
+            return held
         found = self._call.found(appointment)
         if found is None:
             return "That appointment number is not in the list. Call find_appointment first."
@@ -2289,6 +2560,9 @@ class ReceptionistAgent(Agent):
             appointment: The appointment number from find_appointment.
             caller_confirmed: True only after the caller clearly said yes to canceling it.
         """
+        held = self._unanswered("cancel_appointment", appointment)
+        if held:
+            return held
         found = self._call.found(appointment)
         if found is None:
             return "That appointment number is not in the list. Call find_appointment first."
@@ -2369,16 +2643,22 @@ class ReceptionistAgent(Agent):
     async def transfer_to_human(
         self, context: RunContext, department: str | None = None
     ) -> str:
-        """Connect the caller with a person from the business's team. Call this whenever
-        the caller asks for a human, the owner, a manager, a technician, someone from the
-        team, or a department. Saying you will transfer without calling this tool does
-        nothing. The tool says the transfer announcement itself, rings the business's own
-        configured line while the caller waits, and returns what really happened.
+        """Put the caller through to a person on the phone, now. Call this when the caller
+        asks to speak with someone: a human, the owner, a manager, someone from the team, or
+        a department. NOT when they want a specialist or technician to come to them: that is
+        an appointment. If they only say they want one, first ask which they mean. Saying
+        you will transfer without calling this tool does nothing. The tool says the transfer
+        announcement itself, rings the business's own configured line while the caller
+        waits, and returns what really happened.
 
         Args:
             department: Optional name of a department the caller asked for, exactly as
                 offered. Never a phone number.
         """
+        if not (department or "").strip() and not self._transferring and not self._keep_job_alive:
+            question = self._ask_intent()
+            if question is not None:
+                return question
         return await self.transfer_call(context, "caller_request", department)
 
     @function_tool()
@@ -3032,13 +3312,89 @@ def build_custom_voice_session(
     session_options["turn_handling"] = cascade_turn_handling(options.get("turn_handling"))
     return AgentSession(
         stt=_speech_to_text(settings, language),
-        llm=inference.LLM(settings.llm),
+        llm=_language_model(settings.llm),
         # The stand-in voice has the persona's sex and the call's language, never a default
         # voice that would answer as another person halfway through a sentence.
         tts=lk_tts.FallbackAdapter([cloned, _backup_voice(name, language)]),
         vad=vad,
         **session_options,
     )
+
+
+# A tool with more optional fields than this is described without the strict schema.
+STRICT_OPTIONAL_FIELDS = 5
+# Tools whose result changes nothing in a question already asked in the same reply.
+QUIET_TOOLS = frozenset({"record_details", "set_language"})
+# Reasoning effort once the caller has described a danger (see _ReceptionistLLM).
+EMERGENCY_REASONING = "low"
+
+
+@functools.cache
+def _brief_tool(tool: Any) -> Any:
+    """`tool` as the model should see it: a long form of optional fields is sent non-strict.
+
+    A strict schema makes the model write every field, null or not. record_details has 19:
+    124 tokens for one street address, against 35 without the nulls, and half a second of
+    silence each time (measured 2026-12-28). The arguments are still validated when the tool
+    runs, and a field left out takes its default, exactly as a null did.
+    """
+    if not isinstance(tool, FunctionTool):
+        return tool
+    schema = build_legacy_openai_schema(tool)["function"]
+    parameters = schema["parameters"]
+    optional = len(parameters.get("properties", {})) - len(parameters.get("required", []))
+    if optional <= STRICT_OPTIONAL_FIELDS:
+        return tool
+
+    async def described_only(raw_arguments: dict[str, object]) -> None:
+        """Never called: the session runs the agent's own tool of the same name."""
+
+    return function_tool(described_only, raw_schema=schema)
+
+
+def _danger_described(chat_ctx: Any) -> bool:
+    """The caller described an emergency at some point in this conversation."""
+    for item in chat_ctx.items:
+        if getattr(item, "role", None) == "user":
+            heard = classify_urgency(item.text_content)
+            if heard is not None and heard.level == EMERGENCY:
+                return True
+    return False
+
+
+class _ReceptionistLLM(inference.LLM):
+    """LiveKit Inference for a phone call: answers without thinking first, except in an
+    emergency, and with long optional forms described by _brief_tool.
+
+    Without reasoning the model gave the 911 advice but called transfer_emergency in 13 of
+    48 emergencies; at EMERGENCY_REASONING it did in 40 of 48, as at the provider's own
+    default (measured 2026-12-28).
+    """
+
+    def __init__(self, model: str, *, effort: str | None = None, **options: Any) -> None:
+        super().__init__(model, **options)
+        self._effort = effort
+
+    def chat(
+        self, *, chat_ctx: Any, tools: list[Any] | None = None, extra_kwargs: Any = None, **options: Any
+    ) -> Any:
+        extra = dict(extra_kwargs or {})
+        effort = self._effort
+        if effort == "none" and _danger_described(chat_ctx):
+            effort = EMERGENCY_REASONING
+        if effort:
+            extra.setdefault("reasoning_effort", effort)
+        return super().chat(
+            chat_ctx=chat_ctx, tools=[_brief_tool(t) for t in tools or []], extra_kwargs=extra, **options
+        )
+
+
+def _language_model(model: str) -> Any:
+    """The model behind the ElevenLabs pipeline, told not to think before it speaks."""
+    options: dict[str, Any] = {}
+    if llm_priority(os.environ):
+        options["inference_class"] = "priority"
+    return _ReceptionistLLM(model, effort=llm_reasoning(os.environ, model), **options)
 
 
 def _speech_to_text(settings: Any, language: str | None) -> Any:
@@ -3146,7 +3502,7 @@ def build_backup_session(
         return AgentSession(
             # The call's language, once known: a monolingual recogniser hears addresses better.
             stt=_speech_to_text(settings, language),
-            llm=inference.LLM(settings.llm),
+            llm=_language_model(settings.llm),
             tts=lk_tts.FallbackAdapter([_backup_voice(name, language)]),
             vad=vad,
             **session_options,

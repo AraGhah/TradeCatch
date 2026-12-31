@@ -274,6 +274,19 @@ async function main() {
       ["src", "product", "reliability", "performance.sql"],
       "064_monitoring_performance",
     );
+    // How each business asked to receive its calls, and the lock that keeps a
+    // phone number from being purchased twice. New table only.
+    await applyFile(
+      client,
+      ["src", "product", "phone-setup", "schema.sql"],
+      "065_phone_setups",
+    );
+    // Automatic forwarding checks and their weekly schedule. New tables only.
+    await applyFile(
+      client,
+      ["src", "product", "phone-setup", "forwarding-checks.sql"],
+      "066_forwarding_checks",
+    );
   } finally {
     await client.end();
   }

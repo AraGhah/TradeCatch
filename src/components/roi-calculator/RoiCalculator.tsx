@@ -359,6 +359,9 @@ export function RoiCalculator({
                     setup: exactMoney(option.setup),
                   })}
                 </span>
+                <span className="pl-[28px] text-[13px] leading-[1.45] text-muted">
+                  {t(`planPosition.${option.id as "essential" | "professional"}`)}
+                </span>
               </label>
             );
           })}

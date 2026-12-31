@@ -10,6 +10,19 @@ import { PLAN_DISPLAY_NAMES } from "../../src/product/saas/entitlements";
  * "Professional" in both languages. Customer-facing copy must never use the
  * obsolete "AI receptionist" / "réceptionniste IA" product branding.
  */
+/**
+ * The plan positioning is the one place that says "AI receptionist": it tells a
+ * buyer what kind of receptionist answers. These phrases, and nothing else.
+ */
+const POSITIONING = [
+  "Your full-time AI receptionist",
+  "Let your AI receptionist answer calls, manage appointments",
+  "Bilingual AI receptionist",
+  "AI Receptionist Availability",
+  "Want your AI receptionist to answer every call, even while you're open?",
+  "your AI receptionist takes over",
+];
+
 for (const [locale, messages, productName] of [
   ["en", en, "Receptionist"],
   ["fr", fr, "Réceptionniste"],
@@ -66,7 +79,8 @@ for (const [locale, messages, productName] of [
       return Object.values(value).flatMap(values);
     };
     for (const value of values(messages)) {
-      assert.doesNotMatch(value, /\bAI receptionist\b|\bréceptionniste IA\b/i);
+      const rest = POSITIONING.reduce((text, phrase) => text.replace(phrase, ""), value);
+      assert.doesNotMatch(rest, /\bAI receptionist\b|\bréceptionniste IA\b/i);
     }
   });
 }

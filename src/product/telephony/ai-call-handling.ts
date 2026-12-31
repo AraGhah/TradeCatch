@@ -16,7 +16,11 @@
  */
 
 import type { PlanId } from "@/product/saas/entitlements";
-import { voiceCapabilitiesForPlan } from "@/product/receptionist/plan-limits";
+import {
+  answeringModeAllowed,
+  voiceCapabilitiesForPlan,
+} from "@/product/receptionist/plan-limits";
+import { modeRingsPhone } from "./coverage";
 import type {
   AiCallMode,
   AiCallSetupIssue,
@@ -74,7 +78,7 @@ export function callRoutingForProfile(
       blockedTargets,
     };
   }
-  if (method === "carrier_forwarding" || phone.aiCallMode === "ai_answers_all") {
+  if (method === "carrier_forwarding" || !modeRingsPhone(phone, phone.aiCallMode)) {
     return { inboundStrategy: "ai_first", callScreening: false, blockedTargets };
   }
   const contractor = phone.contractorPhoneE164;
@@ -105,6 +109,8 @@ export type AiCallHandlingState = {
   requestedMode: AiCallMode;
   /** saved = the owner chose; legacy = derived from older settings; recommended = nothing chosen yet. */
   modeSource: "saved" | "legacy" | "recommended";
+  /** False when the mode was kept from a plan that included it. */
+  modeAllowed: boolean;
   /** "off" = no AI answers; "unknown" = depends on carrier forwarding not yet observed. */
   effectiveMode: AiCallMode | "off" | "unknown";
   status: AiCallSetupStatus;
@@ -142,7 +148,9 @@ export function currentVerification(
     const expected =
       mode === "missed_calls_only"
         ? ["rang_contractor_first"]
-        : ["ai_answered_webhook", "ai_answered_livekit_direct"];
+        : mode === "custom_schedule"
+          ? ["rang_contractor_first", "ai_answered_webhook", "ai_answered_livekit_direct"]
+          : ["ai_answered_webhook", "ai_answered_livekit_direct"];
     if (!expected.includes(v.path)) return undefined;
   }
   return v;
@@ -160,9 +168,11 @@ export function evaluateAiCallHandling(input: EvaluateInput): AiCallHandlingStat
       ? "legacy"
       : "recommended";
   const numberRouting = input.numberRouting ?? "unknown";
+  const modeAllowed = !input.plan || answeringModeAllowed(input.plan, requestedMode);
   const base = {
     requestedMode,
     modeSource,
+    modeAllowed,
     routingMethod: method,
     numberRouting,
   };
@@ -196,6 +206,8 @@ export function evaluateAiCallHandling(input: EvaluateInput): AiCallHandlingStat
   }
 
   const routing = callRoutingForProfile(phone, input.tradecatchNumberE164);
+  // Kept working on purpose: a plan change never redirects live calls by itself.
+  if (!modeAllowed) warnings.push("mode_not_in_plan");
   if (
     loopingTargets({ phone, targets: input.transferTargets ?? [] }).length > 0
   ) {
@@ -213,13 +225,19 @@ export function evaluateAiCallHandling(input: EvaluateInput): AiCallHandlingStat
     if (!phone.businessPhoneE164) issues.push("missing_forwarding_phone");
     // The carrier, not TradeCatch, decides which calls arrive.
     warnings.push("carrier_forwarding_unverifiable");
-  } else if (requestedMode === "missed_calls_only") {
+    if (requestedMode !== "missed_calls_only" && requestedMode !== "ai_answers_all") {
+      warnings.push("carrier_schedule_required");
+    }
+  } else if (modeRingsPhone(phone, requestedMode)) {
+    // Without a phone to ring, missed-calls-only becomes "the AI answers all".
+    // The other modes keep their schedule and use voicemail instead of ringing.
+    const withoutPhone = requestedMode === "missed_calls_only" ? "ai_answers_all" : requestedMode;
     if (!phone.contractorPhoneE164) {
       issues.push("missing_contractor_phone");
-      if (effectiveMode !== "off") effectiveMode = "ai_answers_all";
+      if (effectiveMode !== "off") effectiveMode = withoutPhone;
     } else if (phone.contractorPhoneE164 === input.tradecatchNumberE164) {
       issues.push("contractor_phone_is_tradecatch_number");
-      if (effectiveMode !== "off") effectiveMode = "ai_answers_all";
+      if (effectiveMode !== "off") effectiveMode = withoutPhone;
     }
     if (numberRouting === "sip_trunk") {
       // The trunk goes straight to the AI: the contractor never rings first.

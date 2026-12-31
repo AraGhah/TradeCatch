@@ -328,11 +328,12 @@ describe("settings persistence + overview", () => {
   });
 });
 
-describe("engine declines calls outside handling mode", () => {
-  it("does not start a session when mode is business_hours and it is closed", async () => {
+describe("calls outside the receptionist's hours are never turned away", () => {
+  for (const recording of [true, false]) it(`closed in business_hours mode, recording ${recording ? "on: voicemail" : "off: the call is noted"}`, async () => {
     const config = {
       ...buildProfileConfig(profileFor("org_a"), { client: clientA }),
       callHandlingMode: "business_hours" as const,
+      callRecordingEnabled: recording,
     };
     const engine = createReceptionistEngine({
       store: createMemoryReceptionistStore(),
@@ -341,14 +342,20 @@ describe("engine declines calls outside handling mode", () => {
       notifier: createReceptionistNotifier({ sms: createMemorySmsPort() }),
       clock: { now: () => new Date("2026-03-04T03:00:00Z") },
     });
-    const plan = await engine.startCall({
+    const first = await engine.startCall({
       callSid: "CA_closed",
       fromE164: "+15145559876",
       toE164: "+14385597100",
     });
-    // failSafePlan — no gather session for the business
-    assert.ok(plan.verbs.some((v) => v.verb === "hangup" || v.verb === "say"));
-    assert.equal(plan.sessionId, null);
+    assert.equal(first.verbs[0]?.verb, "dial", "the business's own phone rings");
+    const plan = await engine.handleDialResult({
+      sessionId: first.sessionId!,
+      dialStatus: "no-answer",
+    });
+    assert.equal(plan.verbs.some((v) => v.verb === "record"), recording);
+    assert.ok(plan.verbs.some((v) => v.verb === "say"), "the caller is never cut off in silence");
+    assert.ok(!plan.verbs.some((v) => v.verb === "gather"), "the AI has no part in it");
+    assert.ok(plan.sessionId, "the call is recorded in the history");
   });
 });
 

@@ -13,6 +13,8 @@ import {
   lockedVoiceSettingChanges,
   lockedVoiceSettingsBody,
 } from "@/product/receptionist/plan-limits";
+import { phoneNumberDeps } from "@/product/phone-setup/runtime";
+import { heldByAnother } from "@/product/phone-setup/service";
 import { authorizeBusinessMemberOrAdmin, loadClientForOrg } from "../_shared";
 
 export const dynamic = "force-dynamic";
@@ -86,6 +88,24 @@ export async function PUT(request: NextRequest, { params }: Params) {
   // save from this form never clears them.
   const previous = parsePhoneSettings(base.phoneSettings);
   const phoneSettings = { ...parsed.data };
+  // The TradeCatch number decides whose calls are answered: a business can never
+  // point itself at a number that another business holds.
+  const requestedNumber = parsed.data.tradecatchNumberE164;
+  if (
+    requestedNumber &&
+    requestedNumber !== previous.tradecatchNumberE164 &&
+    requestedNumber !== existing?.phoneNumberE164 &&
+    (await heldByAnother(
+      await phoneNumberDeps(),
+      access.organization,
+      requestedNumber,
+    ))
+  ) {
+    return NextResponse.json(
+      { error: "This number cannot be used.", code: "number_unavailable" },
+      { status: 409 },
+    );
+  }
   for (const key of AI_CALL_HANDLING_KEYS) {
     (phoneSettings as Record<string, unknown>)[key] = previous[key];
   }

@@ -4,7 +4,22 @@ import { getGrowthStore } from "@/product/growth";
 import { OnboardingWizard } from "@/components/app/OnboardingWizard";
 import { OnboardingWebsiteOffer } from "@/components/app/OnboardingWebsiteOffer";
 import { canManageBilling } from "@/product/saas/billing-access";
+import { phoneSetupDeps } from "@/product/phone-setup/runtime";
+import { loadPhoneSetupView } from "@/product/phone-setup/service";
+import { allows } from "@/product/security/permissions";
 import { orgHasFeature } from "@/product/saas/entitlements";
+import { effectiveHours } from "@/product/business-hours/service";
+import { getMissedCallReadStore } from "@/product/missed-call/runtime";
+import { defaultProfileSettings } from "@/product/receptionist/profile";
+import { getReceptionistRuntime } from "@/product/receptionist/runtime";
+import { prettyPhone } from "@/lib/pretty-phone";
+
+const loadClient = async (id: string | null) =>
+  id
+    ? getMissedCallReadStore()
+        .getClient(id)
+        .catch(() => null)
+    : null;
 
 export default async function AppOnboardingPage({
   params,
@@ -22,6 +37,23 @@ export default async function AppOnboardingPage({
     auth.ctx.organization.id,
   );
 
+  const phoneSetup = await loadPhoneSetupView(phoneSetupDeps(), auth.ctx.organization, {
+    canEdit: allows(auth.ctx.membership.role, "manage_settings", false),
+  }).catch((error: unknown) => {
+    console.error("[phone-setup] load failed", error instanceof Error ? error.message : "unknown");
+    return null;
+  });
+
+  const { organization } = auth.ctx;
+  const profile =
+    (await getReceptionistRuntime().profileStore.getProfile(organization.id))?.settings ??
+    defaultProfileSettings();
+  const { businessHours, timezone } = effectiveHours({
+    settings: profile,
+    client: await loadClient(organization.missedCallClientId),
+    organizationTimezone: organization.timezone,
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -32,6 +64,19 @@ export default async function AppOnboardingPage({
       </header>
 
       <OnboardingWizard
+        organizationId={auth.ctx.organization.id}
+        business={{
+          name: organization.name,
+          industry: organization.industry ?? "",
+          phone: prettyPhone(organization.phoneE164),
+          services: profile.knowledge.services,
+          serviceAreas: profile.knowledge.serviceAreas.length
+            ? profile.knowledge.serviceAreas
+            : [organization.serviceArea].filter(Boolean),
+          languages: profile.languages,
+        }}
+        hours={{ businessHours, timezone }}
+        phoneSetup={phoneSetup}
         initialNotifyEmail={settings.notifyEmail}
         initialGoogleReviewUrl={settings.googleReviewUrl}
         reviewsIncluded={orgHasFeature(

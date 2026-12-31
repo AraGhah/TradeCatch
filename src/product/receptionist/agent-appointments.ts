@@ -20,6 +20,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { hoursByTimes, type BusinessHours } from "@/product/business-hours/model";
 import type { SchedulingService } from "@/product/scheduling/service";
 import type { ScheduleAppointment } from "@/product/scheduling/types";
 import type { OutboundMessageRecord, OutboundSms } from "@/product/missed-call/types";
@@ -147,12 +148,16 @@ function frTime(hhmm: string): string {
 
 /** "du lundi au vendredi, de 8 h à 17 h" / "Monday to Friday, 08:00–17:00". */
 export function hoursForText(
-  hours: { start: string; end: string; days: number[] },
+  hours: BusinessHours,
   language: ReceptionistLanguage,
 ): string {
   if (language === "en") return formatBusinessHours(hours);
-  const days = [...new Set(hours.days)].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
-  if (days.length === 0) return "";
+  return hoursByTimes(hours)
+    .map(({ range, days }) => frenchHours(days, range))
+    .join("; ");
+}
+
+function frenchHours(days: number[], hours: { start: string; end: string }): string {
   const runs: number[][] = [];
   for (const d of days) {
     const last = runs.at(-1);

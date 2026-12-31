@@ -18,6 +18,7 @@ export function PricingPreview({
   receptionistCta,
   note,
   billingNote,
+  numberNote,
   recommendedIndex = 1,
 }: {
   eyebrow: string;
@@ -28,6 +29,8 @@ export function PricingPreview({
   receptionistCta: string;
   note: string;
   billingNote?: string;
+  /** True on both plans, so it is said once under them. */
+  numberNote: string;
   /** Professional (the second plan) is the one highlighted. */
   recommendedIndex?: number;
 }) {
@@ -75,6 +78,10 @@ export function PricingPreview({
           );
         })}
       </ol>
+
+      <p data-reveal className="mt-4 mb-0 text-[15px] leading-[1.5] font-medium text-heading">
+        {numberNote}
+      </p>
 
       <p
         data-reveal

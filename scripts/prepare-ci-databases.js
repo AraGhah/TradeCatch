@@ -26,6 +26,7 @@ async function main() {
       "quote_approval_staging",
       "saas_provision_staging",
       "usage_billing_staging",
+      "phone_setup_staging",
     ]) {
       const found = await client.query(
         "SELECT 1 FROM pg_database WHERE datname=$1",
@@ -56,6 +57,7 @@ async function main() {
     "quote_approval_staging",
     "saas_provision_staging",
     "usage_billing_staging",
+    "phone_setup_staging",
   ]) {
     url.pathname = `/${name}`;
     execFileSync(process.execPath, ["scripts/apply-missed-call-schema.js"], {

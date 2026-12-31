@@ -5,6 +5,8 @@ import {
   missingOpsActorResponse,
   unauthorizedOpsResponse,
 } from "@/lib/ops-auth";
+import { takeForwardingCheckCall } from "@/product/phone-setup/forwarding-check";
+import { forwardingCheckDeps } from "@/product/phone-setup/runtime";
 import { buildAgentConfig } from "@/product/receptionist/agent-config";
 import { logReceptionistDiagnostic } from "@/product/receptionist/diagnostics";
 import { inactiveLineNotice } from "@/product/receptionist/inactive-line";
@@ -39,6 +41,20 @@ export async function GET(request: NextRequest) {
       { error: "Query parameter 'number' (E.164) is required." },
       { status: 400 },
     );
+  }
+
+  // TradeCatch's own forwarding check on a line that goes straight to the agent.
+  // The agent hangs up on "personal_end" without a word, a record or a report.
+  if (
+    await takeForwardingCheckCall(forwardingCheckDeps, {
+      from: request.nextUrl.searchParams.get("from"),
+      to: number,
+    })
+  ) {
+    return NextResponse.json({
+      ok: true,
+      config: { callerPolicy: { kind: "personal_end", messages: [] } },
+    });
   }
 
   const runtime = getReceptionistRuntime();
