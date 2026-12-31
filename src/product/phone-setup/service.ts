@@ -19,7 +19,10 @@ import { NumberProvisioningError } from "@/product/missed-call/number-provisioni
 import { validateClientConfig } from "@/product/missed-call/client-config";
 import type { MissedCallStore } from "@/product/missed-call/store";
 import type { ClientAccount } from "@/product/missed-call/types";
-import { voiceCapabilitiesForPlan } from "@/product/receptionist/plan-limits";
+import {
+  selectableAnsweringModes,
+  voiceCapabilitiesForPlan,
+} from "@/product/receptionist/plan-limits";
 import {
   defaultProfileSettings,
   validateProfile,
@@ -116,6 +119,8 @@ function candidatePhone(
     previous: live,
     update: {
       aiCallMode: request.mode!,
+      aiSchedule: request.aiSchedule,
+      ringTimeoutSeconds: request.ringTimeoutSeconds,
       routingMethod: request.method!,
       contractorPhoneE164: request.contractorPhoneE164 ?? live.contractorPhoneE164,
       businessPhoneE164: request.existingNumberE164,
@@ -140,6 +145,8 @@ function blockersFor(input: {
   const candidate = candidatePhone(input.live, input.request, input.number, input.now);
   if (!candidate.ok) return candidate.issues.map((i) => i.code);
   const blockers: string[] = [];
+  // The plan may have changed since the setup was submitted.
+  if (!selectableAnsweringModes(input.plan).includes(input.request.mode!)) blockers.push("mode_not_in_plan");
   if (mustTurnForwardingOff(input.live, input.request)) blockers.push("turn_off_forwarding");
   // Nothing answers yet: there is no working setup to protect.
   if (!input.profile?.activated) return blockers;
@@ -157,7 +164,7 @@ function blockersFor(input: {
   // check the calls could go straight to the receptionist instead.
   if (
     input.request.method === "tradecatch_number" &&
-    input.request.mode === "missed_calls_only" &&
+    input.request.mode !== "ai_answers_all" &&
     routing === "unknown"
   ) {
     blockers.push("routing_not_checked");
@@ -270,6 +277,12 @@ export async function savePhoneSetup(
 ): Promise<SetupResult<{ waiting: boolean }>> {
   const { record, profile, settings, phone, number, client } = await load(deps, organization);
   if (record.version !== input.expectedVersion) return fail(409, "conflict");
+  if (
+    input.request.mode &&
+    !selectableAnsweringModes(organization.plan).includes(input.request.mode)
+  ) {
+    return fail(403, "plan_upgrade_required", { issues: [{ field: "mode", code: "not_in_plan" }] });
+  }
   if (input.submit) {
     const issues = submitIssues(input.request, {
       tradecatchNumberE164: number,
@@ -344,11 +357,20 @@ export async function restorePhoneSetup(
     return fail(409, "nothing_to_restore");
   }
   const before = parsePhoneSettings(record.previousPhone);
+  if (
+    before.aiCallMode &&
+    before.aiCallMode !== phone.aiCallMode &&
+    !selectableAnsweringModes(organization.plan).includes(before.aiCallMode)
+  ) {
+    return fail(409, "not_ready", { blockers: ["mode_not_in_plan"] });
+  }
   const now = deps.now().toISOString();
   // Only what the switch changed goes back; later edits elsewhere are kept.
   const restored: PhoneSettings = {
     ...phone,
     aiCallMode: before.aiCallMode,
+    aiSchedule: before.aiSchedule,
+    humanRingTimeoutSeconds: before.humanRingTimeoutSeconds,
     routingMethod: before.routingMethod,
     contractorPhoneE164: before.contractorPhoneE164,
     businessPhoneE164: before.businessPhoneE164,

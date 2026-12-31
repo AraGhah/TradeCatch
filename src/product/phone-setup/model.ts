@@ -5,8 +5,9 @@
  * - the REQUEST (this module): what the customer chose, possibly half filled in;
  * - the LIVE line (telephony/phone-settings): what callers really get.
  *
- * Both plans have both connection methods and both answering modes. Nothing in
- * this module looks at the plan to decide what may be chosen.
+ * Both plans have both connection methods. Which answering modes a plan may
+ * choose comes from its entitlements (receptionist/plan-limits.ts): the view
+ * lists them for the form, and the service refuses any other.
  *
  * Every status here is derived from facts (a number exists, its routing was
  * read, a test call arrived). None is ever typed in or set by a form.
@@ -25,14 +26,17 @@ import {
   type AiCallHandlingState,
   type NumberRouting,
 } from "@/product/telephony/ai-call-handling";
+import { AI_CALL_MODES, aiScheduleSchema } from "@/product/telephony/coverage";
+import { selectableAnsweringModes } from "@/product/receptionist/plan-limits";
 import type {
   AiCallMode,
+  AiSchedule,
   AiCallSetupIssue,
   CallRoutingMethod,
   PhoneSettings,
 } from "@/product/telephony/types";
-import type { PlanId } from "@/product/saas/entitlements";
-import { CARRIERS, DEVICES, forwardingInstructions, type ForwardingInstructions } from "./carriers";
+import { soldPlanWith, type PlanId, type PublicPlanId } from "@/product/saas/entitlements";
+import { CARRIERS, DEVICES, forwardingInstructions, forwardingKind, type ForwardingInstructions } from "./carriers";
 
 export const VOICEMAIL_STATES = ["carrier", "none", "unknown"] as const;
 
@@ -53,7 +57,11 @@ const canadianPhone = z
 export const phoneSetupRequestSchema = z
   .object({
     method: z.enum(["tradecatch_number", "carrier_forwarding"]).optional(),
-    mode: z.enum(["missed_calls_only", "ai_answers_all"]).optional(),
+    mode: z.enum(AI_CALL_MODES).optional(),
+    /** The rules of a custom schedule. */
+    aiSchedule: aiScheduleSchema.optional(),
+    /** How long the business's phone rings before the receptionist takes over. */
+    ringTimeoutSeconds: z.number().int().min(10).max(40).optional(),
     preferredCity: z.string().trim().max(80).optional(),
     preferredAreaCode: z
       .string()
@@ -128,6 +136,7 @@ export function submitIssues(
   const own = context.tradecatchNumberE164;
   need("method");
   need("mode");
+  if (request.mode === "custom_schedule") need("aiSchedule");
   if (request.method === "tradecatch_number") {
     if (!request.preferredAreaCode && !request.preferredCity) need("preferredAreaCode");
     need("contractorPhoneE164");
@@ -155,7 +164,7 @@ export function submitIssues(
 export function mustTurnForwardingOff(live: PhoneSettings, request: PhoneSetupRequest): boolean {
   return (
     request.method === "tradecatch_number" &&
-    request.mode === "missed_calls_only" &&
+    request.mode !== "ai_answers_all" &&
     routingMethodOf(live) === "carrier_forwarding" &&
     Boolean(live.businessPhoneE164) &&
     live.businessPhoneE164 === request.contractorPhoneE164 &&
@@ -262,6 +271,8 @@ export type PhoneSetupView = {
     tradecatchNumberE164: string | null;
     existingNumberE164: string | null;
     contractorPhoneE164: string | null;
+    aiSchedule: AiSchedule | null;
+    ringTimeoutSeconds: number;
     carrier: PhoneSetupRequest["carrier"] | null;
     device: PhoneSetupRequest["device"] | null;
   };
@@ -281,6 +292,10 @@ export type PhoneSetupView = {
   notifyEmail: string | null;
   language: "en" | "fr";
   canEdit: boolean;
+  /** The answering modes this plan may choose. */
+  allowedModes: AiCallMode[];
+  /** The sold plan that has the other modes, when this one does not. */
+  upgradePlan: PublicPlanId | null;
 };
 
 export type PhoneSetupViewInput = {
@@ -364,7 +379,7 @@ export function buildPhoneSetupView(input: PhoneSetupViewInput): PhoneSetupView 
     for (const issue of live.issues) {
       const action = BLOCKING_TO_ACTION[issue];
       // "Phone rings first" only matters if it is still what the customer wants.
-      if (action && !(action === "enable_ring_first" && pending && targetMode !== "missed_calls_only")) {
+      if (action && !(action === "enable_ring_first" && pending && targetMode === "ai_answers_all")) {
         add(action);
       }
     }
@@ -398,10 +413,12 @@ export function buildPhoneSetupView(input: PhoneSetupViewInput): PhoneSetupView 
       ? forwardingInstructions({
           carrier: guideFor.carrier ?? "other",
           device: guideFor.device ?? "other",
-          mode: guideFor.mode,
+          mode: forwardingKind(guideFor.mode),
           tradecatchNumberE164: (input.activated && number) || null,
         })
       : null;
+
+  const allowedModes = input.plan ? selectableAnsweringModes(input.plan) : [];
 
   return {
     version: record.version,
@@ -415,6 +432,8 @@ export function buildPhoneSetupView(input: PhoneSetupViewInput): PhoneSetupView 
       tradecatchNumberE164: number ?? null,
       existingNumberE164: phone.businessPhoneE164 ?? null,
       contractorPhoneE164: phone.contractorPhoneE164 ?? null,
+      aiSchedule: phone.aiSchedule ?? null,
+      ringTimeoutSeconds: Math.min(phone.humanRingTimeoutSeconds, 40),
       carrier: applied.carrier ?? null,
       device: applied.device ?? null,
     },
@@ -434,5 +453,8 @@ export function buildPhoneSetupView(input: PhoneSetupViewInput): PhoneSetupView 
     notifyEmail: input.notifyEmail ?? null,
     language: input.language,
     canEdit: input.canEdit,
+    allowedModes,
+    upgradePlan:
+      allowedModes.length === AI_CALL_MODES.length ? null : soldPlanWith("AI_CUSTOM_SCHEDULES"),
   };
 }
