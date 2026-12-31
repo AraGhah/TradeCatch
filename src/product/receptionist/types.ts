@@ -10,6 +10,8 @@
  *   to TwiML for Twilio (see `voice.ts`).
  */
 
+import type { BusinessHours } from "@/product/business-hours/model";
+import type { AiCallMode, AiSchedule } from "@/product/telephony/types";
 import type {
   UrgencyClassification,
   UrgencyRubricEntry,
@@ -84,7 +86,9 @@ export type ReceptionistConfig = {
    */
   voiceEngine: "gather" | "conversation_relay" | "livekit";
   /** Owner's AI Call Handling choice. Unset for founder/env configs. */
-  aiCallMode?: "missed_calls_only" | "ai_answers_all";
+  aiCallMode?: AiCallMode;
+  /** The owner's own answering rules, read only in custom_schedule mode. */
+  aiSchedule?: AiSchedule;
   routingMethod?: "tradecatch_number" | "carrier_forwarding";
   /**
    * The contractor's own phone, rung before the AI in missed-calls-only. It
@@ -102,7 +106,7 @@ export type ReceptionistConfig = {
   /** Withheld / blocked caller IDs. */
   unknownCallerPolicy?: "ai" | "message";
   timezone: string;
-  businessHours: { start: string; end: string; days: number[] };
+  businessHours: BusinessHours;
   languages: ReceptionistLanguage[];
   defaultLanguage: ReceptionistLanguage;
   /** Twilio <Say> voices, e.g. Polly.Gabrielle-Neural (fr-CA) / Polly.Joanna-Neural. */
@@ -372,7 +376,7 @@ export type CallbackRequest = { preferredTime?: string; reason?: string };
  * finalization sends no summary, no SMS recovery and no CRM sync.
  */
 export type CallRouting = {
-  mode?: "missed_calls_only" | "ai_answers_all";
+  mode?: AiCallMode;
   method?: "tradecatch_number" | "carrier_forwarding";
   /** The ring-first leg asked whoever answered to press 1. */
   screened?: boolean;
