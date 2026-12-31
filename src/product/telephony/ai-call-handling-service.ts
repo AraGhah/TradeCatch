@@ -16,9 +16,21 @@ import {
   type AiCallHandlingState,
   type NumberRouting,
 } from "./ai-call-handling";
+import type { BusinessHours } from "@/product/business-hours/model";
+import { answeringModeAllowed } from "@/product/receptionist/plan-limits";
+import { soldPlanWith, type PublicPlanId } from "@/product/saas/entitlements";
+import {
+  AI_CALL_MODES,
+  coverageAt,
+  modeRingsPhone,
+  weeklyCoverage,
+  type CoverageSegment,
+} from "./coverage";
 import { aiCallHandlingFields, normalizeContactE164 } from "./phone-settings";
 import type {
   AiCallMode,
+  AiSchedule,
+  CoverageAction,
   CallRoutingMethod,
   PersonalContact,
   PhoneSettings,
@@ -48,6 +60,19 @@ export type AiCallHandlingView = AiCallHandlingState & {
   routingTestStartedAt: string | null;
   numberRoutingCheckedAt: string | null;
   livekitHandoffReady: boolean;
+  /** Every answering mode, and whether this plan may choose it. */
+  modes: { id: AiCallMode; allowed: boolean }[];
+  /** The sold plan that includes every mode, when this one does not. */
+  upgradePlan: PublicPlanId | null;
+  aiSchedule: AiSchedule | null;
+  businessHours: BusinessHours;
+  timezone: string;
+  /** The requested mode over a normal week, Sunday first. */
+  week: CoverageSegment[][];
+  /** What the settings do with a call arriving now; null when no calls are taken. */
+  nowAction: CoverageAction | null;
+  /** When a real test call last proved the current setup. */
+  lastVerifiedAt: string | null;
 };
 
 export function buildAiCallHandlingView(input: {
@@ -58,6 +83,9 @@ export function buildAiCallHandlingView(input: {
   canEdit: boolean;
   livekitHandoffReady: boolean;
   transferTargets?: (string | undefined)[];
+  businessHours: BusinessHours;
+  timezone: string;
+  now?: Date;
 }): AiCallHandlingView {
   const { phone } = input;
   const state = evaluateAiCallHandling({
@@ -70,8 +98,28 @@ export function buildAiCallHandlingView(input: {
     transferTargets: input.transferTargets,
   });
   const contacts = phone.personalContacts ?? [];
+  const coverage = {
+    mode: state.requestedMode,
+    schedule: phone.aiSchedule,
+    hours: input.businessHours,
+    timezone: input.timezone,
+  };
+  const modes = AI_CALL_MODES.map((id) => ({
+    id,
+    allowed: input.plan ? answeringModeAllowed(input.plan, id) : false,
+  }));
   return {
     ...state,
+    modes,
+    upgradePlan: modes.every((m) => m.allowed) ? null : soldPlanWith("AI_CUSTOM_SCHEDULES"),
+    aiSchedule: phone.aiSchedule ?? null,
+    businessHours: input.businessHours,
+    timezone: input.timezone,
+    week: weeklyCoverage(coverage),
+    nowAction:
+      state.effectiveMode === "off" ? null : coverageAt(coverage, input.now ?? new Date()),
+    lastVerifiedAt:
+      state.status === "verified" ? (phone.routingVerification?.verifiedAt ?? null) : null,
     plan: input.plan ?? null,
     canEdit: input.canEdit,
     tradecatchNumberE164: input.tradecatchNumberE164 ?? null,
@@ -105,7 +153,9 @@ const typedPhone = <T extends z.ZodTypeAny>(schema: T) =>
 /** What the dashboard may send. Contacts arrive as typed and are normalized. */
 export const aiCallHandlingUpdateSchema = z
   .object({
-    aiCallMode: z.enum(["missed_calls_only", "ai_answers_all"]),
+    /** Omitted = keep the mode as saved (a mode kept from an earlier plan). */
+    aiCallMode: z.enum(AI_CALL_MODES).optional(),
+    aiSchedule: aiCallHandlingFields.aiSchedule,
     routingMethod: z.enum(["tradecatch_number", "carrier_forwarding"]),
     contractorPhoneE164: typedPhone(aiCallHandlingFields.contractorPhoneE164),
     businessPhoneE164: z
@@ -176,6 +226,12 @@ export function applyAiCallHandlingUpdate(input: {
   const own = input.tradecatchNumberE164;
   const method = update.routingMethod;
   const contractor = update.contractorPhoneE164;
+  const previousMode = previous.aiCallMode ?? legacyAiCallMode(previous);
+  const mode = update.aiCallMode ?? previousMode;
+  const aiSchedule = update.aiSchedule ?? previous.aiSchedule;
+  if (mode === "custom_schedule" && !aiSchedule) {
+    issues.push({ field: "aiSchedule", code: "required_for_custom" });
+  }
   if (contractor && own && contractor === own) {
     issues.push({ field: "contractorPhoneE164", code: "loop_tradecatch_number" });
   }
@@ -186,7 +242,8 @@ export function applyAiCallHandlingUpdate(input: {
       issues.push({ field: "businessPhoneE164", code: "loop_tradecatch_number" });
     }
   }
-  if (method === "tradecatch_number" && update.aiCallMode === "missed_calls_only") {
+  // Checked only when a mode is being chosen: contacts can always be edited.
+  if (method === "tradecatch_number" && update.aiCallMode && modeRingsPhone({ aiSchedule }, mode)) {
     if (!contractor) {
       issues.push({ field: "contractorPhoneE164", code: "required_for_missed_calls" });
     }
@@ -206,24 +263,27 @@ export function applyAiCallHandlingUpdate(input: {
   }
   if (issues.length > 0) return { ok: false, issues };
 
-  const previousMode = previous.aiCallMode ?? legacyAiCallMode(previous);
   const routingChanged =
-    !previous.aiCallMode ||
-    previousMode !== update.aiCallMode ||
+    (!previous.aiCallMode && Boolean(update.aiCallMode)) ||
+    previousMode !== mode ||
+    (mode === "custom_schedule" &&
+      JSON.stringify(previous.aiSchedule) !== JSON.stringify(aiSchedule)) ||
     routingMethodOf(previous) !== method ||
     (previous.contractorPhoneE164 ?? undefined) !== (contractor ?? undefined) ||
     (method === "carrier_forwarding" && previous.businessPhoneE164 !== businessPhone);
 
   const phone: PhoneSettings = {
     ...previous,
-    aiCallMode: update.aiCallMode,
+    aiCallMode: update.aiCallMode ?? previous.aiCallMode,
+    aiSchedule,
     routingMethod: method,
     contractorPhoneE164: contractor,
     businessPhoneE164: businessPhone,
     // Keep the older strategy field in step with the mode, so every reader
     // of the settings (and the advanced form) agrees with it.
-    inboundStrategy:
-      update.aiCallMode === "missed_calls_only" && method === "tradecatch_number"
+    inboundStrategy: !(update.aiCallMode ?? previous.aiCallMode)
+      ? previous.inboundStrategy
+      : modeRingsPhone({ aiSchedule }, mode) && method === "tradecatch_number"
         ? "human_first"
         : "ai_first",
     humanRingTimeoutSeconds: update.ringTimeoutSeconds ?? previous.humanRingTimeoutSeconds,
@@ -260,12 +320,19 @@ export function routingPathOf(
   return method === "carrier_forwarding" ? "forwarded_by_carrier" : "ai_answered_webhook";
 }
 
-function expectedPaths(mode: AiCallMode, method: CallRoutingMethod): RoutingTestPath[] {
+/** The routes that prove a mode for a call that arrived while `action` applied. */
+function expectedPaths(
+  mode: AiCallMode,
+  method: CallRoutingMethod,
+  action: CoverageAction | undefined,
+): RoutingTestPath[] {
   if (method === "carrier_forwarding") {
     // TradeCatch only sees that the call arrived, not the carrier's reason.
     return ["forwarded_by_carrier", "ai_answered_livekit_direct"];
   }
-  return mode === "missed_calls_only"
+  // A call that rang while the AI is off says nothing about the receptionist.
+  if (action === "human_only") return [];
+  return mode === "missed_calls_only" || (mode === "custom_schedule" && action === "human_first")
     ? ["rang_contractor_first"]
     : ["ai_answered_webhook", "ai_answered_livekit_direct"];
 }
@@ -276,6 +343,10 @@ export type TestCallResult =
   | { status: "waiting" }
   | { status: "verified"; verification: RoutingVerification }
   | { status: "other_path"; path: RoutingTestPath }
+  /** The owner's phone rang and was answered: the AI's part was not tested. */
+  | { status: "answered_by_you" }
+  /** The call arrived while the schedule keeps the AI off. */
+  | { status: "ai_off_now" }
   /** A call arrived, but nothing shows that the carrier forwarded it. */
   | { status: "unproven" };
 
@@ -291,6 +362,9 @@ export function observeTestCall(input: {
   now: Date;
   /** Set when the automatic check is available: a direct call then never counts. */
   requireForwardingProof?: boolean;
+  /** Needed to know what the schedule expected when the call arrived. */
+  businessHours?: BusinessHours;
+  timezone?: string;
 }): TestCallResult {
   const started = input.phone.routingTestStartedAt;
   if (!started) return { status: "not_started" };
@@ -311,14 +385,31 @@ export function observeTestCall(input: {
       ? { status: "expired" }
       : { status: "waiting" };
   }
-  const expected = expectedPaths(input.mode, method);
+  const { businessHours: hours, timezone } = input;
+  const actionFor = (session: CallSession) =>
+    hours && timezone && input.mode !== "missed_calls_only"
+      ? coverageAt(
+          { mode: input.mode, schedule: input.phone.aiSchedule, hours, timezone },
+          new Date(session.startedAt),
+        )
+      : undefined;
+  let missed: TestCallResult | undefined;
   // A LiveKit-handled webhook call leaves a webhook record and an agent
   // report; any expected path among the test window's calls proves it.
   const needsProof = method === "carrier_forwarding" && input.requireForwardingProof === true;
   for (const s of candidates) {
     if (needsProof && !s.routing?.forwardedFrom) continue;
     const path = routingPathOf(s, method);
-    if (expected.includes(path)) {
+    const action = method === "tradecatch_number" ? actionFor(s) : undefined;
+    if (action === "human_only") {
+      missed ??= { status: "ai_off_now" };
+      continue;
+    }
+    if (path === "rang_contractor_first" && s.routing?.ringResult === "accepted") {
+      missed ??= { status: "answered_by_you" };
+      continue;
+    }
+    if (expectedPaths(input.mode, method, action).includes(path)) {
       return {
         status: "verified",
         verification: {
@@ -331,6 +422,7 @@ export function observeTestCall(input: {
     }
   }
   if (needsProof) return { status: "unproven" };
+  if (missed) return missed;
   return { status: "other_path", path: routingPathOf(candidates[0]!, method) };
 }
 
