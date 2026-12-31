@@ -22,8 +22,8 @@ type Params = { params: Promise<{ id: string }> };
 type Granted = Extract<BusinessAccess, { ok: true }>;
 
 /**
- * How this business wants to receive its calls. Available on every plan: the
- * plan is never consulted to decide which method or mode may be chosen.
+ * How this business wants to receive its calls. Both connection methods are
+ * available on every plan; the answering mode must be one the plan includes.
  *
  * GET   the saved request, the live connection and what is left to do.
  * PUT   save a draft, or submit it. Never buys, assigns or releases a number,
