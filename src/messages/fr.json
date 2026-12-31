@@ -1980,7 +1980,8 @@
       "smsActivity": "Activité des textos",
       "businessSettings": "Paramètres de l’entreprise",
       "billing": "Facturation",
-      "accountSettings": "Paramètres du compte"
+      "accountSettings": "Paramètres du compte",
+      "answeringHours": "Heures de réponse"
     },
     "automations": {
       "headline": "Suivis automatiques",
@@ -4535,7 +4536,8 @@
         "forbidden": "Seul un propriétaire ou un administrateur peut modifier la gestion des appels.",
         "notLinked": "Votre ligne téléphonique n'est pas encore reliée. Contactez le soutien."
       },
-      "changeConnection": "Changer le branchement de votre téléphone"
+      "changeConnection": "Changer le branchement de votre téléphone",
+      "morePhoneSettings": "Les contacts personnels et les appels d’essai se trouvent dans les paramètres du téléphone"
     },
     "professionalOnly": {
       "title": "Les rendez-vous sont inclus avec Professional",
@@ -5071,6 +5073,13 @@
         "configure": "Configurer et tester"
       },
       "voicemailNote": "Si personne ne répond et que l’enregistrement des appels est désactivé dans Confidentialité, aucun message vocal n’est enregistré. L’appelant apprend que son appel a été noté, et l’appel figure dans votre historique."
+    },
+    "availability": {
+      "headline": "Mode et heures de réponse",
+      "intro": "Choisissez quand votre réceptionniste répond aux appels, puis réglez les heures à suivre.",
+      "entitlement": "Votre forfait n’inclut pas la réceptionniste téléphonique.",
+      "setupFirst": "Configurez la connexion de votre téléphone avant de choisir quand votre réceptionniste répond. Vous pouvez déjà enregistrer vos heures ci-dessous.",
+      "setupLink": "Configurer mon téléphone"
     }
   },
   "aiReceptionist": {

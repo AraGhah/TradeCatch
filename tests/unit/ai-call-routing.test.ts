@@ -1073,3 +1073,11 @@ describe("call history", () => {
     );
   });
 });
+
+describe("personal call messages left blank", () => {
+  it("do not stop the receptionist config from building", () => {
+    const config = buildProfileConfig(profile({ personalCallMessage: { fr: "", en: "  " } }), { client });
+    assert.equal(config.personalCallMessageFr, undefined);
+    assert.equal(config.personalCallMessageEn, undefined);
+  });
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { useRef, useState } from "react";
@@ -53,9 +54,15 @@ function pretty(e164: string | null | undefined): string {
 export function AiCallHandlingSection({
   organizationId,
   initial,
+  focused = false,
 }: {
   organizationId: string;
   initial: AiCallHandlingView;
+  /**
+   * The "Answering hours" page: mode and hours only. Personal contacts and the
+   * test call stay on Phone settings; saved values are sent back unchanged.
+   */
+  focused?: boolean;
 }) {
   const t = useTranslations("app.aiCallHandling");
   const tc = useTranslations("app.coverage");
@@ -233,9 +240,58 @@ export function AiCallHandlingSection({
     [tc("facts.now"), view.nowAction ? tc(`actions.${view.nowAction}`) : tc("admin.off")],
   ];
 
+  const factsCard = (
+      <div className={CARD}>
+        {backup && view.modeAllowed ? (
+          <p className="mb-4 text-base font-medium text-navy">
+            {tc(active ? "essentialActive" : "essentialPending")}
+          </p>
+        ) : null}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <dl className="m-0 text-sm">
+            {facts.map(([label, value]) => (
+              <div
+                key={label}
+                className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t border-navy/10 py-2.5 first:border-t-0 first:pt-0"
+              >
+                <dt className="text-navy/70">{label}</dt>
+                <dd className="font-medium text-navy">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            <h3 className="mb-3 text-sm font-semibold text-navy">{tc("weekTitle")}</h3>
+            <WeekCoverage week={view.week} />
+          </div>
+        </div>
+      </div>
+  );
+  const hoursCard = (
+      <div className={CARD} id="business-hours">
+        <h3 className="text-base font-semibold text-navy">{tc("hours.title")}</h3>
+        <p className="mt-1 mb-4 text-sm text-navy/80">
+          {tc("hours.current", { hours: describeHours(view.businessHours, locale) })}
+        </p>
+        <details open={focused}>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-navy underline underline-offset-2">
+            {tc(readOnly ? "hours.view" : "hours.edit")}
+          </summary>
+          <div className="mt-3">
+            <BusinessHoursForm
+              organizationId={organizationId}
+              initial={view.businessHours}
+              timezone={view.timezone}
+              readOnly={readOnly}
+              onSaved={() => void reload()}
+            />
+          </div>
+        </details>
+      </div>
+  );
+
   return (
     <section aria-labelledby="ai-call-handling-title" className="flex flex-col gap-5">
-      <header>
+      <header className={focused ? "sr-only" : undefined}>
         <h2
           id="ai-call-handling-title"
           className="font-heading text-xl font-extrabold text-navy"
@@ -293,51 +349,8 @@ export function AiCallHandlingSection({
         </div>
       )}
 
-      <div className={CARD}>
-        {backup && view.modeAllowed ? (
-          <p className="mb-4 text-base font-medium text-navy">
-            {tc(active ? "essentialActive" : "essentialPending")}
-          </p>
-        ) : null}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <dl className="m-0 text-sm">
-            {facts.map(([label, value]) => (
-              <div
-                key={label}
-                className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t border-navy/10 py-2.5 first:border-t-0 first:pt-0"
-              >
-                <dt className="text-navy/70">{label}</dt>
-                <dd className="font-medium text-navy">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div>
-            <h3 className="mb-3 text-sm font-semibold text-navy">{tc("weekTitle")}</h3>
-            <WeekCoverage week={view.week} />
-          </div>
-        </div>
-      </div>
-
-      <div className={CARD} id="business-hours">
-        <h3 className="text-base font-semibold text-navy">{tc("hours.title")}</h3>
-        <p className="mt-1 mb-4 text-sm text-navy/80">
-          {tc("hours.current", { hours: describeHours(view.businessHours, locale) })}
-        </p>
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-navy underline underline-offset-2">
-            {tc(readOnly ? "hours.view" : "hours.edit")}
-          </summary>
-          <div className="mt-3">
-            <BusinessHoursForm
-              organizationId={organizationId}
-              initial={view.businessHours}
-              timezone={view.timezone}
-              readOnly={readOnly}
-              onSaved={() => void reload()}
-            />
-          </div>
-        </details>
-      </div>
+      {focused ? null : factsCard}
+      {focused ? null : hoursCard}
 
       <form onSubmit={(e) => void onSave(e)} className="flex flex-col gap-5">
         <fieldset className={CARD} disabled={disabled}>
@@ -368,12 +381,21 @@ export function AiCallHandlingSection({
           <legend className="px-1 text-sm font-semibold text-navy">{t("routingLegend")}</legend>
           <p className="mt-3 text-sm font-semibold text-navy">{t(`routing.${method}.name`)}</p>
           <p className="mt-0.5 text-sm text-navy/70">{t(`routing.${method}.description`)}</p>
-          <a
-            href="#phone-connection-title"
-            className="mt-1 inline-block py-1.5 text-sm font-semibold text-navy underline underline-offset-2"
-          >
-            {t("changeConnection")}
-          </a>
+          {focused ? (
+            <Link
+              href="/app/calls/settings"
+              className="mt-1 inline-block py-1.5 text-sm font-semibold text-navy underline underline-offset-2"
+            >
+              {t("changeConnection")}
+            </Link>
+          ) : (
+            <a
+              href="#phone-connection-title"
+              className="mt-1 inline-block py-1.5 text-sm font-semibold text-navy underline underline-offset-2"
+            >
+              {t("changeConnection")}
+            </a>
+          )}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {method === "tradecatch_number" ? (
@@ -422,6 +444,7 @@ export function AiCallHandlingSection({
 
         </fieldset>
 
+        {focused ? null : (
         <fieldset className={CARD} disabled={disabled}>
           <legend className="px-1 text-sm font-semibold text-navy">{t("contacts.legend")}</legend>
           <p className="mt-2 text-xs text-navy/70">{t("contacts.help")}</p>
@@ -527,6 +550,7 @@ export function AiCallHandlingSection({
           </label>
           <p className="mt-2 text-xs text-navy/70">{t("contacts.spoofNote")}</p>
         </fieldset>
+        )}
 
         {error ? (
           <p role="alert" className="text-sm text-red-700">
@@ -545,6 +569,18 @@ export function AiCallHandlingSection({
         </button>
       </form>
 
+      {focused ? (
+        <>
+          {hoursCard}
+          {factsCard}
+          <Link
+            href="/app/calls/settings"
+            className="inline-block self-start py-1.5 text-sm font-semibold text-navy underline underline-offset-2"
+          >
+            {t("morePhoneSettings")}
+          </Link>
+        </>
+      ) : (
       <div className={CARD} id="connection-test">
         <p className="text-sm font-semibold text-navy">{t("test.title")}</p>
         <p className="mt-1 text-xs text-navy/70">
@@ -593,6 +629,7 @@ export function AiCallHandlingSection({
         ) : null}
         <p className="mt-3 text-xs text-navy/70">{t("test.noRealCalls")}</p>
       </div>
+      )}
     </section>
   );
 }

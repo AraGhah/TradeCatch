@@ -110,7 +110,7 @@ test("Essential: hours are editable, other modes are locked in the page and on t
   await page.goto("/app/calls/settings");
   // Hours can be set before any phone setup exists.
   await expect(page.locator("#business-hours").getByRole("button", { name: "Save hours" })).toBeVisible();
-  const id = await connect(page, browser, "22", "missed_calls_only");
+  const id = await connect(page, browser, "42", "missed_calls_only");
   await page.goto("/app/calls/settings");
   await expect(page.getByRole("heading", { name: "AI Receptionist Availability" })).toBeVisible();
   const card = page.locator("#business-hours");
@@ -156,7 +156,7 @@ test("Essential: hours are editable, other modes are locked in the page and on t
 test("Professional (French, phone width): a custom schedule, with overlaps refused", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await workspaceSession(page, "fr", "professional");
-  await connect(page, browser, "23", "ai_answers_all");
+  await connect(page, browser, "43", "ai_answers_all");
   await page.goto("/fr/app/calls/settings");
   await page.getByRole("radio", { name: /Créer un horaire personnalisé/ }).last().check();
   await page.getByRole("button", { name: "Ajouter une règle" }).click();
@@ -173,7 +173,7 @@ test("staff see what was asked for next to what really works", async ({ page, br
   await workspaceSession(customer, "en", "essential");
   const id = await orgIdOf(customer);
   await customer.context().close();
-  await adminSession(page, ADMINS.super("21"));
+  await adminSession(page, ADMINS.super("41"));
   await page.goto(`/admin/businesses/${id}`);
   const card = page.locator("section", { has: page.locator("#admin-coverage") }).last();
   await expect(card.getByText("Requested mode")).toBeVisible();
@@ -203,4 +203,35 @@ test("the new routes refuse other businesses, signed-out callers and invalid dat
   ).toBe(400);
   await out.context().close();
   await other.context().close();
+});
+
+test("Answering hours: its own menu entry, where the owner picks a mode and the hours", async ({ page, browser }) => {
+  await workspaceSession(page, "en", "professional");
+  await page.goto("/app");
+  await page.getByRole("link", { name: "Answering hours" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Answering mode and hours" })).toBeVisible();
+  // Before the phone is connected: the hours can already be saved.
+  await expect(page.locator("#business-hours").getByRole("button", { name: "Save hours" })).toBeVisible();
+  await connect(page, browser, "44", "ai_answers_all");
+  await page.goto("/app/availability");
+  await page.getByRole("radio", { name: /custom schedule/i }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Call handling saved.", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /custom schedule/i })).toBeChecked();
+  await expect(page.locator("#business-hours").getByRole("button", { name: "Save hours" })).toBeVisible();
+  await expect(page.locator("#connection-test")).toHaveCount(0);
+  await check(page, "#main, main");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/availability-pro.png`, fullPage: true });
+});
+
+test("Answering hours (French, phone width, Essential): other modes are locked", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await workspaceSession(page, "fr", "essential");
+  await connect(page, browser, "45", "missed_calls_only");
+  await page.goto("/fr/app/disponibilite");
+  await expect(page.getByRole("heading", { level: 1, name: "Mode et heures de réponse" })).toBeVisible();
+  await expect(page.locator('input[name="aiCallMode"]:enabled')).toHaveCount(1);
+  await check(page, "#main, main");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/availability-essential-fr-mobile.png`, fullPage: true });
 });

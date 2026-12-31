@@ -210,22 +210,33 @@ export async function PUT(request: NextRequest, { params }: Params) {
   if (locked.length > 0) {
     return NextResponse.json(lockedVoiceSettingsBody(locked), { status: 403 });
   }
-  const checked = validateProfile(
-    {
-      organizationId: id,
-      phoneNumberE164: profile?.phoneNumberE164,
-      activated: profile?.activated ?? false,
-      settings: nextSettings,
-      updatedAt: new Date().toISOString(),
-    },
-    { client, capabilities: voiceCapabilitiesForPlan(plan) },
+  // Only what this change breaks: a line that is not fully set up yet must
+  // still be able to choose its mode and hours.
+  const problems = (candidate: typeof settings) => {
+    const checked = validateProfile(
+      {
+        organizationId: id,
+        phoneNumberE164: profile?.phoneNumberE164,
+        activated: profile?.activated ?? false,
+        settings: candidate,
+        updatedAt: new Date().toISOString(),
+      },
+      { client, capabilities: voiceCapabilitiesForPlan(plan) },
+    );
+    return checked.ok ? [] : checked.issues;
+  };
+  const known = new Set(
+    problems(settings).map((i) => `${i.field}:${i.message}`),
   );
-  if (!checked.ok) {
+  const introduced = problems(nextSettings).filter(
+    (i) => !known.has(`${i.field}:${i.message}`),
+  );
+  if (introduced.length > 0) {
     return NextResponse.json(
       {
         error: "Invalid call handling settings.",
         code: "invalid",
-        issues: checked.issues.map((i) => ({
+        issues: introduced.map((i) => ({
           field: i.field,
           code: "invalid",
         })),

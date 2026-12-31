@@ -1980,7 +1980,8 @@
       "smsActivity": "SMS activity",
       "businessSettings": "Business settings",
       "billing": "Billing",
-      "accountSettings": "Account settings"
+      "accountSettings": "Account settings",
+      "answeringHours": "Answering hours"
     },
     "automations": {
       "headline": "Automatic Follow-Ups",
@@ -4535,7 +4536,8 @@
         "forbidden": "Only an owner or admin can change call handling.",
         "notLinked": "Your phone line is not linked yet. Contact support."
       },
-      "changeConnection": "Change how your phone is connected"
+      "changeConnection": "Change how your phone is connected",
+      "morePhoneSettings": "Personal contacts and test calls are in Phone settings"
     },
     "professionalOnly": {
       "title": "Appointments come with Professional",
@@ -5071,6 +5073,13 @@
         "configure": "Configure and test"
       },
       "voicemailNote": "When nobody answers and call recording is off in Privacy, no voicemail is recorded. The caller is told the call was noted, and it appears in your call history."
+    },
+    "availability": {
+      "headline": "Answering mode and hours",
+      "intro": "Choose when your receptionist answers calls, then set the hours it follows.",
+      "entitlement": "Your plan does not include the phone receptionist.",
+      "setupFirst": "Set up your phone connection before choosing when your receptionist answers. You can already save your hours below.",
+      "setupLink": "Set up your phone"
     }
   },
   "aiReceptionist": {

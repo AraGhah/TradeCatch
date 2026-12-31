@@ -3,8 +3,6 @@ import { Link } from "@/i18n/navigation";
 import { requireTenantContext } from "@/product/saas/tenant";
 import { orgHasFeature } from "@/product/saas/entitlements";
 import { defaultProfileSettings } from "@/product/receptionist/profile";
-import { effectiveHours } from "@/product/business-hours/service";
-import { getMissedCallReadStore } from "@/product/missed-call/runtime";
 import { getReceptionistRuntime } from "@/product/receptionist/runtime";
 import {
   buildPhoneSettingsView,
@@ -17,16 +15,8 @@ import { loadPhoneSetupView } from "@/product/phone-setup/service";
 import { APP_CARD } from "@/components/app/card-classes";
 import { BusinessHoursForm } from "@/components/app/coverage/BusinessHoursForm";
 import { AiCallHandlingSection } from "@/components/app/AiCallHandlingSection";
-import { buildAiCallHandlingView } from "@/product/telephony/ai-call-handling-service";
-import { livekitHandoffReady } from "@/product/telephony/livekit-handoff";
+import { loadAiCallHandlingView } from "@/product/telephony/ai-call-handling-view";
 import { allows } from "@/product/security/permissions";
-
-const loadClient = async (id: string | null) =>
-  id
-    ? getMissedCallReadStore()
-        .getClient(id)
-        .catch(() => null)
-    : null;
 
 export default async function PhoneSettingsPage({
   params,
@@ -59,29 +49,7 @@ export default async function PhoneSettingsPage({
     receptionistName: settings.receptionistName,
     phone,
   });
-  const aiCallHandling = buildAiCallHandlingView({
-    ...effectiveHours({
-      settings,
-      client: await loadClient(organization.missedCallClientId),
-      organizationTimezone: organization.timezone,
-    }),
-    plan: organization.plan,
-    activated: profile?.activated ?? false,
-    tradecatchNumberE164: phone.tradecatchNumberE164 || profile?.phoneNumberE164,
-    phone,
-    canEdit: allows(membership.role, "manage_settings", false),
-    livekitHandoffReady: livekitHandoffReady(),
-    transferTargets: [
-      settings.emergencyTransferE164,
-      settings.fallbackTransferE164,
-      settings.transferSettings?.primaryTransferE164,
-      settings.transferSettings?.secondaryTransferE164,
-      ...(settings.transferSettings?.additionalTransferE164s ?? []),
-      phone.humanTransferE164,
-      phone.backupTransferE164,
-      ...settings.routing.map((r) => r.phoneE164),
-    ],
-  });
+  const aiCallHandling = await loadAiCallHandlingView(organization, membership, profile);
 
   // The rest of this page must keep working if the setup record cannot be read.
   const phoneSetup = await loadPhoneSetupView(phoneSetupDeps(), organization, {
