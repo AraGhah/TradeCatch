@@ -1,6 +1,7 @@
 /**
  * Module A — Missed-call recovery domain types.
  */
+import type { BusinessHours } from "@/product/business-hours/model";
 
 export type CallDisposition =
   "missed" | "answered" | "abandoned" | "after_hours_missed";
@@ -122,7 +123,7 @@ export type ClientAccount = {
   name: string;
   contractorDisplayName: string;
   timezone: string;
-  businessHours: { start: string; end: string; days: number[] };
+  businessHours: BusinessHours;
   serviceAreaNotes?: string;
   approvedServiceAreas: ServiceAreaRule[];
   urgencyRubric: UrgencyRubricEntry[];
