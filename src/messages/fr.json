@@ -104,13 +104,13 @@
       "eyebrow": "Réceptionniste téléphonique pour entrepreneurs",
       "headline": "Restez sur le chantier.",
       "highlight": "On s’occupe du téléphone.",
-      "subheadline": "TradeCatch répond à votre ligne d’affaires en français ou en anglais, comprend ce dont le client a besoin et prend la demande en charge comme vous le feriez. Après chaque appel, vous recevez un résumé clair, pas un message vocal à retourner.",
+      "subheadline": "Quand vous ne pouvez pas répondre, TradeCatch décroche en français ou en anglais, comprend ce dont le client a besoin et prend la demande en charge comme vous le feriez. Après chaque appel, vous recevez un résumé clair, pas un message vocal à retourner.",
       "ctaPrimary": "Voir les forfaits et les prix",
       "ctaSecondary": "Voir la démo",
       "ctaContactLead": "Vous préférez qu’on vous le présente?",
       "ctaContact": "Réserver une démo gratuite",
       "benefitsLabel": "Le déroulement d’un appel",
-      "benefitReception": "Répond à chaque appel",
+      "benefitReception": "Répond quand vous ne pouvez pas",
       "benefitRequests": "Pose les bonnes questions",
       "benefitDashboard": "Vous envoie le résumé"
     },
@@ -137,7 +137,7 @@
     "system": {
       "eyebrow": "Le système",
       "headline": "D’un téléphone qui sonne à un client saisi.",
-      "intro": "Chaque appel reçoit une réponse, chaque demande est notée et vous en êtes informé tout de suite.",
+      "intro": "Les appels que vous manquez reçoivent une réponse, chaque demande est notée et vous en êtes informé tout de suite.",
       "cta": "Voir comment ça marche",
       "steps": [
         {
@@ -173,7 +173,7 @@
       "label": "Les avantages de TradeCatch",
       "items": [
         {
-          "title": "Chaque appel pris en charge",
+          "title": "Appels manqués pris en charge",
           "body": "Même lorsque vous êtes occupé."
         },
         {
@@ -181,8 +181,8 @@
           "body": "Selon vos disponibilités, avec le forfait Professionnel."
         },
         {
-          "title": "Disponible 24/7",
-          "body": "Même en dehors de vos heures de travail."
+          "title": "Couvert quand vous êtes fermé",
+          "body": "Les soirs, les fins de semaine et les jours fériés."
         },
         {
           "title": "Plus d’opportunités",
@@ -197,19 +197,19 @@
     "pricingPreview": {
       "eyebrow": "Tarifs",
       "headline": "Deux forfaits. Un choix simple.",
-      "intro": "Essential répond à vos appels et saisit vos clients. Professional prend aussi vos rendez-vous. Tous les prix sont en dollars canadiens.",
+      "intro": "Essential prend la relève quand vous ne pouvez pas répondre. Professional peut s’occuper du téléphone toute la journée. Tous les prix sont en dollars canadiens.",
       "tiers": [
         {
           "name": "Essential",
           "price": "249,99 $ / mois",
           "cadence": "1 999,99 $ d’installation, payés une seule fois",
-          "idealFor": "Répond à vos appels et saisit vos clients."
+          "idealFor": "Votre réceptionniste de relève. Appels manqués, soirs, fins de semaine et jours fériés."
         },
         {
           "name": "Professional",
           "price": "349,99 $ / mois",
           "cadence": "1 999,99 $ d’installation, payés une seule fois",
-          "idealFor": "Tout ce qu’inclut Essential, plus la prise de rendez-vous."
+          "idealFor": "Votre réceptionniste virtuelle à temps plein, selon votre horaire."
         }
       ],
       "cta": "Voir tous les tarifs",
@@ -262,7 +262,7 @@
       "items": [
         {
           "q": "TradeCatch répond-il au téléphone comme une réceptionniste?",
-          "a": "Oui. Avec les deux forfaits, la réceptionniste répond à vos appels en français ou en anglais, demande ce dont le client a besoin et vous transmet les détails. Elle ne pose aucun diagnostic et ne donne aucun conseil que vous n’avez pas approuvé."
+          "a": "Oui. Avec Essential, elle prend les appels que vous manquez et vous couvre quand vous êtes fermé. Avec Professional, elle peut répondre à tous les appels. En français ou en anglais, elle demande ce dont le client a besoin et vous transmet les détails. Elle ne pose aucun diagnostic et ne donne aucun conseil que vous n’avez pas approuvé."
         },
         {
           "q": "Remplace-t-il notre réceptionniste?",
@@ -297,7 +297,7 @@
     "mobile": {
       "benefits": {
         "eyebrow": "Ce qu’elle fait",
-        "headline": "Une réceptionniste à chaque appel.",
+        "headline": "Une réceptionniste quand vous ne pouvez pas répondre.",
         "intro": "Quand vous êtes sur une échelle, sous un évier ou en route vers le prochain chantier, votre réceptionniste répond, converse avec le client et vous envoie la demande.",
         "items": [
           {
@@ -343,13 +343,13 @@
         "headline": "Choisissez le forfait qu’il vous faut.",
         "intro": "Deux forfaits. Vous payez les frais d’installation à la caisse.",
         "billingNote": "Votre premier paiement mensuel a lieu un mois après l’installation.",
-        "recommended": "Inclut les rendez-vous",
+        "recommended": "Recommandé",
         "setupLabel": "Installation",
         "monthlyLabel": "Puis / mois",
         "cta": "Comparer les forfaits",
         "seeAll": "Voir tous les tarifs",
-        "essentialTag": "Répond à vos appels et saisit vos clients.",
-        "professionalTag": "Tout ce qu’inclut Essential, plus la prise de rendez-vous."
+        "essentialTag": "Votre réceptionniste de relève. Appels manqués, soirs, fins de semaine et jours fériés.",
+        "professionalTag": "Votre réceptionniste virtuelle à temps plein, selon votre horaire."
       },
       "addOn": {
         "eyebrow": "Service de site web optionnel",
@@ -426,15 +426,15 @@
   "services": {
     "eyebrow": "Services",
     "headline": "Un seul système. Le travail qu’il fait pendant que vous travaillez.",
-    "intro": "TradeCatch répond à vos appels, saisit chaque demande de client et assure le suivi par texto. Essential couvre la réponse et la saisie. Professional ajoute la prise de rendez-vous dans votre Google Agenda, activée une fois testée avec vous.",
+    "intro": "TradeCatch répond à vos appels, saisit chaque demande de client et assure le suivi par texto. Essential couvre les appels manqués, les soirs, les fins de semaine et les jours fériés. Professional peut répondre à tous les appels et ajoute la prise de rendez-vous dans votre Google Agenda, activée une fois testée avec vous.",
     "groups": [
       {
         "title": "Réponse aux appels",
         "purpose": "Empêchez les appelants de composer le numéro de votre concurrent trente secondes plus tard.",
         "items": [
-          "Répond aux appels jour et nuit",
+          "Répond aux appels manqués, les soirs, les fins de semaine et les jours fériés",
           "Français et anglais",
-          "Gestion des heures d’ouverture et des appels en dehors des heures",
+          "Vos heures d’ouverture respectées. Horaires personnalisés avec Professional",
           "Répond à partir des renseignements que vous avez approuvés",
           "Appels urgents signalés en premier",
           "Boîte vocale quand personne n’est joignable"
@@ -508,7 +508,7 @@
     ],
     "cta": "Réserver une démo gratuite",
     "heroHighlights": [
-      "Réponse aux appels, jour et nuit",
+      "Appels manqués et hors heures pris en charge",
       "Demandes des clients saisies",
       "Suivi par texto",
       "Rendez-vous avec Professional",
@@ -518,7 +518,7 @@
   "howItWorks": {
     "eyebrow": "Comment ça marche",
     "headline": "D’un téléphone qui sonne à un client capté.",
-    "intro": "TradeCatch répond à vos appels quand vous ne pouvez pas le faire. Essential capte le client. Professional prend aussi le rendez-vous.",
+    "intro": "TradeCatch répond à vos appels quand vous ne pouvez pas le faire. Essential est votre réceptionniste de relève. Professional peut répondre à temps plein et prendre le rendez-vous.",
     "metaDescription": "Voyez comment TradeCatch répond aux appels des entrepreneurs, capte les demandes des clients et, avec Professional, prend des rendez-vous dans votre Google Agenda.",
     "stages": [
       {
@@ -577,18 +577,19 @@
     "plans": [
       {
         "name": "Essential",
-        "line": "Nous répondons à vos appels et captons vos clients.",
+        "line": "Votre réceptionniste de relève.",
         "items": [
-          "Répond à chaque appel, jour et nuit",
+          "Répond aux appels manqués, les soirs, les fins de semaine et les jours fériés",
           "Note la demande comme une demande de rendez-vous, jamais comme un rendez-vous confirmé",
           "Fait un suivi par texto"
         ]
       },
       {
         "name": "Professional",
-        "line": "Nous répondons à vos appels et prenons vos rendez-vous.",
+        "line": "Votre réceptionniste à temps plein.",
         "items": [
           "Tout ce qu’inclut Essential",
+          "Peut répondre à tous les appels ou suivre votre horaire",
           "Réserve dans votre Google Agenda",
           "Confirmations, rappels, déplacement et annulation"
         ]
@@ -679,59 +680,41 @@
     "headline": "Des forfaits simples. Plus d’occasions saisies.",
     "intro": "Choisissez la solution adaptée à votre entreprise. Une tarification claire, sans mauvaise surprise. Tous les prix sont en dollars canadiens.",
     "reassurance": "Mois par mois après l’installation. Annulation avec préavis.",
-    "metaDescription": "Tarifs TradeCatch en CAD : Essential à 249,99 $ par mois et Professional à 349,99 $ par mois, avec des frais d’installation uniques de 1 999,99 $. Service de site web facultatif à 699,99 $.",
+    "metaDescription": "Essential, votre réceptionniste de relève : 249,99 $ par mois. Professional, votre réceptionniste à temps plein : 349,99 $ par mois. Installation unique de 1 999,99 $ CAD.",
     "principles": [
-      "Essential : nous répondons à vos appels et captons vos clients",
-      "Professional : nous répondons à vos appels et prenons vos rendez-vous",
+      "Essential : votre réceptionniste de relève pour les appels manqués, les soirs, les fins de semaine et les jours fériés",
+      "Professional : votre réceptionniste à temps plein, selon votre horaire, avec prise de rendez-vous",
       "Les mêmes frais d’installation uniques pour les deux forfaits",
       "Rien n’est envoyé ni dit sans que vous ayez approuvé le libellé"
     ],
     "tiers": [
       {
         "name": "Essential",
-        "tagline": "Ne manquez plus jamais un client.",
-        "outcome": "Chaque appel reçoit une réponse, jour et nuit, en français ou en anglais. Vous recevez le nom, le numéro et le besoin de l’appelant, pour qu’aucun travail ne vous file entre les doigts. Les demandes de rendez-vous sont transmises à votre équipe, qui les confirme.",
+        "tagline": "Votre réceptionniste de relève",
+        "outcome": "Ne perdez plus d’appels lorsque vous êtes occupé ou fermé. Répondez quand vous le pouvez : TradeCatch s’occupe des appels manqués, des soirs, des fins de semaine et des jours fériés.",
         "price": "1 999,99 $ d’installation",
         "setupAmount": "1 999,99 $",
         "cadence": "249,99 $ / mois",
         "monthlyAmount": "249,99 $",
-        "idealFor": "Pour les entrepreneurs qui veulent que chaque appel reçoive une réponse et que chaque occasion soit saisie.",
+        "idealFor": "Pour les entrepreneurs qui répondent eux-mêmes au téléphone et veulent de la relève.",
         "reassuranceLine": "L’installation est payée une seule fois, à la caisse. Le premier paiement mensuel de 249,99 $ a lieu un mois après l’installation.",
         "groups": [
           {
-            "title": "Répond à vos appels",
+            "title": "Prend la relève quand vous ne pouvez pas répondre",
             "items": [
-              "Réceptionniste téléphonique IA 24 h sur 24, 7 jours sur 7",
-              "Français et anglais canadiens",
-              "Voix naturelle et professionnelle",
-              "Suivi des appels manqués"
+              "Réponse aux appels manqués pendant les heures d’ouverture",
+              "Couverture les soirs, les fins de semaine et les jours fériés",
+              "Votre numéro actuel ou un numéro professionnel dédié",
+              "Réceptionniste virtuelle bilingue"
             ]
           },
           {
-            "title": "Capte le client",
+            "title": "Garde chaque occasion",
             "items": [
-              "Nom et numéro de téléphone",
-              "Demandes de service et de soumission",
-              "Demandes de rendez-vous à confirmer par votre équipe",
-              "Demandes urgentes signalées tout de suite",
-              "Relances par texto liées aux demandes des clients"
-            ]
-          },
-          {
-            "title": "Vous montre les résultats",
-            "items": [
-              "Tableau de bord client",
-              "Activité et historique des appels",
-              "Demandes de clients captées",
-              "Statistiques de base"
-            ]
-          },
-          {
-            "title": "Gère votre compte",
-            "items": [
-              "Centre de compte sécurisé",
-              "Abonnement et facturation",
-              "Renseignements sur l’entreprise"
+              "Saisie et qualification des clients potentiels",
+              "Demandes de rendez-vous",
+              "Résumés d’appels et notifications",
+              "Tableau de bord client"
             ]
           }
         ],
@@ -742,47 +725,30 @@
         "name": "Professional",
         "badge": "Recommandé",
         "emphasis": "featured",
-        "tagline": "Transformez vos appels en travaux réservés.",
-        "outcome": "Tout ce qui est dans Essential, plus des rendez-vous confirmés. Pendant l’appel, la réceptionniste vérifie vos vraies disponibilités, réserve une plage réellement libre et l’ajoute à votre Google Agenda. Le client reçoit une confirmation et un rappel par texto.",
+        "tagline": "Votre réceptionniste virtuelle à temps plein",
+        "outcome": "Confiez vos appels et vos rendez-vous à votre réceptionniste virtuelle, selon votre horaire.",
         "price": "1 999,99 $ d’installation",
         "setupAmount": "1 999,99 $",
         "cadence": "349,99 $ / mois",
         "monthlyAmount": "349,99 $",
-        "idealFor": "Pour les entrepreneurs qui veulent des travaux réservés à l’agenda, pas une liste de gens à rappeler.",
+        "idealFor": "Pour les entrepreneurs qui veulent un accueil téléphonique complet, toute la journée.",
         "reassuranceLine": "L’installation est payée une seule fois, à la caisse. Le premier paiement mensuel de 349,99 $ a lieu un mois après l’installation.",
         "includesPrevious": "Tout ce qui est dans Essential, plus :",
-        "stepUp": "Pour 100 $ de plus par mois, la réceptionniste réserve le travail au lieu de transmettre une demande. Les frais d’installation sont les mêmes.",
+        "stepUp": "Pour 100 $ de plus par mois, votre réceptionniste peut répondre tout de suite à chaque appel et réserver le travail. Les frais d’installation sont les mêmes.",
         "groups": [
           {
-            "title": "Prend les rendez-vous",
+            "title": "Répond comme vous le voulez",
+            "items": [
+              "L’IA peut répondre à chaque appel entrant",
+              "Horaires de réponse personnalisés"
+            ]
+          },
+          {
+            "title": "Prend vos rendez-vous",
             "items": [
               "Prise de rendez-vous automatique",
-              "Disponibilité vérifiée avant de réserver",
-              "Déplacement et annulation de rendez-vous"
-            ]
-          },
-          {
-            "title": "Se branche à votre agenda",
-            "items": [
-              "Intégration à Google Agenda",
-              "Règles de planification et temps tampons",
-              "Disponibilités de l’entreprise"
-            ]
-          },
-          {
-            "title": "Garde vos clients informés",
-            "items": [
-              "Confirmations par texto",
-              "Rappels automatiques",
-              "Suivis après rendez-vous"
-            ]
-          },
-          {
-            "title": "Montre votre horaire",
-            "items": [
-              "Agenda dans votre tableau de bord",
-              "Rendez-vous à venir et historique",
-              "Statistiques de rendez-vous"
+              "Intégration à votre agenda en temps réel",
+              "Rappels de rendez-vous"
             ]
           }
         ],
@@ -813,6 +779,10 @@
         "body": "Aucuns frais cachés. L’utilisation normale des appels et des textos est incluse chaque mois. Si votre utilisation dépasse largement ce niveau, nous vous le disons et nous convenons de tout changement avec vous avant de facturer quoi que ce soit."
       },
       {
+        "title": "Quand la réceptionniste répond-elle avec chaque forfait?",
+        "body": "Avec Essential, votre téléphone sonne d’abord pendant les heures d’ouverture. La réceptionniste prend le relais si vous ne répondez pas ou si votre entreprise est fermée : soirs, fins de semaine et jours fériés. Avec Professional, vous choisissez : tous les appels, les appels manqués seulement, uniquement quand vous êtes ouvert ou fermé, ou votre propre horaire."
+      },
+      {
         "title": "Essential prend-il des rendez-vous?",
         "body": "Non. Avec Essential, la réceptionniste note l’heure souhaitée comme demande de rendez-vous et vous l’envoie. Elle ne promet jamais un rendez-vous confirmé. Professional vérifie votre agenda et réserve pour de vrai."
       },
@@ -830,7 +800,7 @@
       },
       {
         "title": "Puis-je choisir entre une réceptionniste par texto et une réceptionniste vocale?",
-        "body": "Oui. Essentiel inclut un mode de réceptionniste, que vous choisissez vous-même dans les paramètres de votre tableau de bord : une réceptionniste par texto qui fait le suivi auprès des clients par message texte, ou une réceptionniste vocale qui répond à votre téléphone. Vous pouvez changer en tout temps. Professionnel répond toujours de vive voix, car il prend le rendez-vous pendant l'appel."
+        "body": "Oui. Essential inclut un mode de réceptionniste, que vous choisissez vous-même dans les paramètres de votre tableau de bord : une réceptionniste vocale qui prend les appels manqués et hors des heures d’ouverture, ou une réceptionniste par texto qui fait le suivi par message texte. Vous pouvez changer en tout temps. Professional répond toujours de vive voix, car la réceptionniste prend le rendez-vous pendant l’appel."
       },
       {
         "title": "Dois-je changer le numéro de téléphone de mon entreprise?",
@@ -864,7 +834,7 @@
     "comparison": {
       "eyebrow": "Comparer",
       "title": "Ce que Professional ajoute",
-      "intro": "Professional inclut tout ce qui est dans Essential et réserve des rendez-vous confirmés pendant l’appel.",
+      "intro": "Essential prend la relève : votre téléphone sonne d’abord quand vous êtes ouvert. Professional peut répondre à tous les appels, suit l’horaire que vous choisissez et prend les rendez-vous.",
       "featureLabel": "Fonction",
       "includedLabel": "Inclus",
       "notIncludedLabel": "Non inclus",
@@ -877,7 +847,7 @@
         "answering": "Réponse et suivi",
         "dashboard": "Tableau de bord et compte",
         "appointments": "Rendez-vous",
-        "transfer": "Parler à votre équipe"
+        "availability": "Disponibilité de la réceptionniste"
       },
       "phoneRows": {
         "dedicatedNumber": "Numéro d’affaires local dédié",
@@ -912,7 +882,8 @@
         "title": "Exclusif à Professionnel",
         "label": "Transfert d'appel vers un humain",
         "description": "Transférez instantanément l'appel à une vraie personne lorsque le client demande à parler à quelqu'un.",
-        "exclusive": "Professionnel seulement"
+        "exclusive": "Professionnel seulement",
+        "routing": "Acheminement avancé des appels"
       }
     },
     "numberChoice": {
@@ -944,6 +915,73 @@
         }
       ],
       "note": "Le renvoi d’un numéro existant dépend de la compatibilité de votre fournisseur. Il peut modifier votre boîte vocale ou entraîner des frais de votre fournisseur."
+    },
+    "timeline": {
+      "title": "Quand votre réceptionniste répond-elle?",
+      "intro": "Les deux forfaits vous couvrent quand vous êtes fermé. La différence : qui décroche quand vous êtes ouvert.",
+      "example": "Exemple : une entreprise ouverte du lundi au vendredi, de 9 h à 17 h. La vôtre suit vos propres heures.",
+      "carrierNote": "Si vous conservez votre numéro actuel, c’est votre fournisseur qui renvoie les appels : la couverture dépend donc aussi de ses options de renvoi.",
+      "ticks": {
+        "start": "0 h",
+        "open": "9 h",
+        "close": "17 h",
+        "end": "24 h"
+      },
+      "legendLabel": "Légende",
+      "legend": {
+        "ai": "L’IA répond immédiatement",
+        "business": "L’entreprise répond d’abord",
+        "missed": "L’IA prend les appels manqués",
+        "custom": "Couverture personnalisable"
+      },
+      "plans": [
+        {
+          "id": "essential",
+          "name": "Essential",
+          "tagline": "Votre réceptionniste de relève",
+          "before": {
+            "kind": "ai",
+            "label": "L’IA répond"
+          },
+          "during": {
+            "kind": "business",
+            "label": "Vous répondez d’abord",
+            "note": "L’IA prend les appels manqués"
+          },
+          "after": {
+            "kind": "ai",
+            "label": "L’IA répond"
+          },
+          "weekend": {
+            "kind": "ai",
+            "title": "Fins de semaine et jours fériés :",
+            "label": "l’IA répond."
+          }
+        },
+        {
+          "id": "professional",
+          "name": "Professional",
+          "tagline": "Votre réceptionniste virtuelle à temps plein",
+          "before": {
+            "kind": "custom",
+            "label": "À votre choix"
+          },
+          "during": {
+            "kind": "ai",
+            "label": "L’IA répond immédiatement",
+            "note": "Ou seulement aux appels manqués"
+          },
+          "after": {
+            "kind": "custom",
+            "label": "À votre choix"
+          },
+          "weekend": {
+            "kind": "custom",
+            "title": "Fins de semaine et jours fériés :",
+            "label": "vous choisissez la couverture."
+          }
+        }
+      ]
     }
   },
   "roiCalculator": {
@@ -1054,7 +1092,11 @@
     "ctaTitle": "Vous voulez revoir ces chiffres avec nous?",
     "ctaBody": "Réservez une démo gratuite et nous examinerons avec vous vos appels manqués et les forfaits qui vous conviennent.",
     "cta": "Réserver une démo gratuite",
-    "standaloneLink": "Ouvrir le calculateur sur sa propre page"
+    "standaloneLink": "Ouvrir le calculateur sur sa propre page",
+    "planPosition": {
+      "essential": "Votre réceptionniste de relève : appels manqués, soirs, fins de semaine et jours fériés.",
+      "professional": "Votre réceptionniste à temps plein : tous les appels, ou l’horaire que vous choisissez."
+    }
   },
   "about": {
     "eyebrow": "À propos",
@@ -1425,7 +1467,7 @@
       },
       {
         "q": "Remplace-t-il notre réceptionniste?",
-        "a": "Non. Il couvre les appels que votre équipe ne peut pas prendre. Vos employés gardent la main sur tout ce qui est délicat, complexe ou urgent, et chaque demande vous attend."
+        "a": "C’est à vous de choisir. Essential couvre les appels que votre équipe ne peut pas prendre. Professional peut répondre à tous les appels. Dans les deux cas, votre équipe garde la main sur tout ce qui est délicat, complexe ou urgent, et chaque demande vous attend."
       },
       {
         "q": "Que se passe-t-il en cas d’urgence?",
@@ -1441,7 +1483,7 @@
       },
       {
         "q": "Quelle est la différence entre Essential et Professional?",
-        "a": "Essential répond à vos appels et saisit vos clients. Professional fait la même chose et planifie aussi les rendez-vous dans votre Google Agenda, avec confirmations, rappels, déplacement et annulation. La prise de rendez-vous est activée pour votre entreprise une fois testée avec votre agenda."
+        "a": "Essential est votre réceptionniste de relève. Votre téléphone sonne d’abord pendant les heures d’ouverture, et la réceptionniste prend les appels que vous manquez ainsi que ceux des soirs, des fins de semaine et des jours fériés. Professional est votre réceptionniste à temps plein : elle peut répondre à tous les appels ou suivre un horaire personnalisé, et elle planifie les rendez-vous dans votre Google Agenda, avec confirmations, rappels, déplacement et annulation. La prise de rendez-vous est activée une fois testée avec votre agenda."
       },
       {
         "q": "Pouvez-vous aussi créer mon site web?",
@@ -1563,7 +1605,7 @@
       "sections": [
         {
           "heading": "Services",
-          "body": "TradeCatch conçoit, installe et gère des processus de communication automatisés pour les entreprises de service. Deux forfaits sont offerts. Essential répond aux appels en français et en anglais, saisit les demandes des clients et assure le suivi par texto. Professional comprend tout ce qu’inclut Essential et ajoute la prise de rendez-vous, y compris avec Google Agenda, activée pour votre entreprise une fois testée avec vous. Les deux forfaits sont configurés pour votre entreprise pendant l’intégration. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de votre forfait, et l’utilisation au-delà n’est pas facturée sans votre confirmation. Le transfert d’appels, le clonage de voix, les envois en masse et les intégrations CRM ne sont pas offerts. Le service de site web en option est un projet distinct, payé une seule fois. Rien dans les présentes conditions ne constitue une garantie de résultats ou de service ininterrompu."
+          "body": "TradeCatch conçoit, installe et gère des processus de communication automatisés pour les entreprises de service. Deux forfaits sont offerts. Essential répond, en français et en anglais, aux appels que l’entreprise manque pendant ses heures d’ouverture et à ceux reçus en dehors de ces heures, saisit les demandes des clients et assure le suivi par texto. Professional comprend tout ce qu’inclut Essential, permet à l’entreprise de choisir quand la réceptionniste répond et ajoute la prise de rendez-vous, y compris avec Google Agenda, activée pour votre entreprise une fois testée avec vous. Les deux forfaits sont configurés pour votre entreprise pendant l’intégration. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de votre forfait, et l’utilisation au-delà n’est pas facturée sans votre confirmation. Le transfert d’appels, le clonage de voix, les envois en masse et les intégrations CRM ne sont pas offerts. Le service de site web en option est un projet distinct, payé une seule fois. Rien dans les présentes conditions ne constitue une garantie de résultats ou de service ininterrompu."
         },
         {
           "heading": "Responsabilités du client",
@@ -1720,16 +1762,16 @@
     "printCta": "Imprimer / enregistrer en PDF",
     "badge": "Aperçu produit illustratif : pas une garantie de performance",
     "headline": "Des appels pris et des clients saisis, pendant que vous travaillez.",
-    "lede": "TradeCatch répond à vos appels en français et en anglais, recueille les coordonnées du client et vous alerte tout de suite. Professional prend aussi les rendez-vous, une fois la prise de rendez-vous testée avec votre agenda.",
+    "lede": "TradeCatch répond en français et en anglais quand vous ne pouvez pas le faire, recueille les coordonnées du client et vous alerte tout de suite. Professional peut répondre à tous les appels et prend aussi les rendez-vous, une fois la prise de rendez-vous testée avec votre agenda.",
     "forWhomTitle": "Conçu pour",
     "forWhom": "Les entreprises québécoises de plomberie, CVC et électricité (et métiers similaires) qui perdent du travail entre la sonnerie et le job signé.",
     "doesTitle": "Ce que ça fait",
     "does": [
-      "Répond aux appels jour et nuit, en français et en anglais",
+      "Répond aux appels manqués, les soirs, les fins de semaine et les jours fériés, en français et en anglais",
       "Recueille le nom, le numéro, l’adresse et le besoin de l’appelant",
       "Vous alerte avec les détails pour que vous puissiez rappeler",
       "Fait un suivi par texto, et s’arrête quand le client répond ou écrit STOP",
-      "Professional : planifie les rendez-vous dans votre Google Agenda, avec confirmations et rappels"
+      "Professional : peut répondre à tous les appels ou suivre votre horaire, et planifie les rendez-vous dans votre Google Agenda"
     ],
     "doesNotTitle": "Ce que ça ne fait pas",
     "doesNot": [
@@ -1749,7 +1791,7 @@
       "Nous suivons le lancement et nous nous occupons du service chaque mois"
     ],
     "pricingTitle": "Tarifs",
-    "pricing": "Essential : 1 999,99 $ d’installation, puis 249,99 $ / mois. Répond à vos appels et saisit vos clients. Professional : 1 999,99 $ d’installation, puis 349,99 $ / mois. Tout ce qu’inclut Essential, plus la prise de rendez-vous. Service de site web en option : 699,99 $, payé une seule fois, seulement si vous le choisissez. Tous les prix sont en dollars canadiens. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de chaque forfait.",
+    "pricing": "Essential : 1 999,99 $ d’installation, puis 249,99 $ / mois. Votre réceptionniste de relève : appels manqués, soirs, fins de semaine et jours fériés. Professional : 1 999,99 $ d’installation, puis 349,99 $ / mois. Votre réceptionniste à temps plein : tous les appels ou votre propre horaire, plus la prise de rendez-vous. Service de site web en option : 699,99 $, payé une seule fois, seulement si vous le choisissez. Tous les prix sont en dollars canadiens. L’utilisation des appels et des textos est assujettie à l’allocation mensuelle de chaque forfait.",
     "ctaTitle": "Prochaine étape",
     "cta": "Réservez une démo gratuite de 20 minutes. Aucun accès à vos systèmes requis.",
     "contact": "contact@tradecatch.ca · tradecatch.ca",
@@ -2763,7 +2805,7 @@
       },
       "planBilling": "Facturation et factures",
       "planAccount": "Profil de l’entreprise et équipe",
-      "planProfessionalNote": "Les rendez-vous et le calendrier sont inclus avec Professional, {amount} par mois.",
+      "planProfessionalNote": "La réponse immédiate, les horaires personnalisés, les rendez-vous et le calendrier sont inclus avec Professional, {amount} par mois.",
       "planMonthly": "{amount} par mois",
       "planLegacyPrice": "Votre prix reste celui convenu à votre inscription.",
       "hubTitle": "Configuration",
@@ -3297,15 +3339,11 @@
     },
     "onboarding": {
       "headline": "Configuration de l'espace",
-      "intro": "Une courte liste pour que vos alertes et votre réceptionniste soient prêtes pour vos clients.",
-      "stepNotify": "Où vous notifier ?",
-      "stepNotifyIntro": "Définissez un courriel pour les alertes propriétaire. Modifiable plus tard dans Réglages.",
-      "stepReview": "Lien d'avis Google",
+      "intro": "Cinq courtes étapes pour préparer votre réceptionniste.",
+      "stepNotifyIntro": "Nous y envoyons vos alertes d’appels.",
       "stepReviewIntro": "Facultatif : sert au texto de demande d’avis après un travail.",
-      "stepFinish": "Marquer la config terminée",
-      "stepFinishIntro": "Confirmez le démarrage pour indiquer que cet espace est prêt.",
       "done": "C'est prêt",
-      "doneIntro": "Générez une clé API de capture site web dans Réglages si vous avez besoin de leads formulaire.",
+      "doneIntro": "Votre configuration est enregistrée. Votre réceptionniste est confirmée dès qu’un appel test l’a rejointe.",
       "goSettings": "Ouvrir Réglages",
       "next": "Continuer",
       "skip": "Passer pour l'instant",
@@ -3318,11 +3356,48 @@
         "open": "Demander le service de site web",
         "close": "Pas maintenant"
       },
-      "stepPhone": "Choisissez votre configuration téléphonique",
       "phoneSaved": "Votre configuration téléphonique est enregistrée. Suivez son état dans Réglages téléphoniques.",
       "phoneMissing": "Votre configuration téléphonique n’est pas terminée. Vous pouvez la faire maintenant ou plus tard dans Réglages téléphoniques.",
       "phoneReview": "Revoir la configuration",
-      "goPhone": "Voir la configuration téléphonique"
+      "goPhone": "Voir la configuration téléphonique",
+      "back": "Retour",
+      "check": "Vérifiez les champs en évidence.",
+      "progress": "Étape {current} de {total}",
+      "verified": "Un appel test a rejoint votre réceptionniste. Votre configuration est confirmée.",
+      "notVerified": "Pas encore confirmé. Seul un vrai appel test qui rejoint votre réceptionniste confirme la configuration.",
+      "testNow": "Faire un appel test",
+      "fields": {
+        "name": "Nom de l’entreprise",
+        "industry": "Secteur",
+        "industryPlaceholder": "Exemple : plomberie",
+        "services": "Services",
+        "areas": "Territoires desservis",
+        "listHint": "Séparez chaque élément par une virgule.",
+        "phone": "Téléphone de contact",
+        "languages": "Langues parlées par votre réceptionniste"
+      },
+      "steps": {
+        "business": {
+          "title": "Votre entreprise",
+          "intro": "Votre réceptionniste s’en sert pour répondre aux appelants."
+        },
+        "hours": {
+          "title": "Heures d’ouverture",
+          "intro": "Ces heures déterminent quand votre téléphone sonne d’abord et quand vous êtes fermé."
+        },
+        "phone": {
+          "title": "Branchez votre téléphone",
+          "intro": "Les deux options sont incluses dans tous les forfaits."
+        },
+        "availability": {
+          "title": "Quand votre réceptionniste répond",
+          "intro": "Vous pourrez changer ce choix dans les Réglages téléphoniques."
+        },
+        "test": {
+          "title": "Tester et activer",
+          "intro": "Voyez ce qu’il reste à faire avant la mise en service."
+        }
+      }
     },
     "websiteLeads": {
       "headline": "Leads site web",
@@ -3368,8 +3443,8 @@
       "takeoverError": "Impossible de reprendre ce dossier. Veuillez réessayer."
     },
     "upsell": {
-      "title": "Vous voulez que votre réceptionniste prenne des rendez-vous?",
-      "body": "Professional ajoute la prise de rendez-vous dans votre Google Agenda, des confirmations et des rappels par texto, ainsi qu’un calendrier dans ce compte. Tout ce qui est dans Essential reste pareil.",
+      "title": "Vous voulez que votre réceptionniste virtuelle réponde à tous les appels, même quand vous êtes ouvert?",
+      "body": "Professional est votre réceptionniste à temps plein. Elle peut répondre à tous les appels ou suivre votre propre horaire, prendre des rendez-vous dans votre Google Agenda et envoyer confirmations et rappels par texto. Votre configuration actuelle reste en place jusqu’à ce que vous la changiez.",
       "cta": "Comparer les forfaits"
     },
     "monitoring": {
@@ -3953,7 +4028,8 @@
         "generic": "Une des valeurs n’est pas valide ou est trop longue. Vérifiez ce que vous avez modifié et réessayez."
       },
       "bookingRulesWhere": "La durée des visites, le délai entre deux travaux, le préavis minimum et les services réservables se règlent dans les disponibilités de votre calendrier. La réceptionniste suit ces règles à chaque appel.",
-      "bookingRulesLink": "Modifier les disponibilités"
+      "bookingRulesLink": "Modifier les disponibilités",
+      "hoursEdit": "Modifier les heures d’ouverture"
     },
     "phoneSettings": {
       "headline": "Paramètres téléphone",
@@ -4013,7 +4089,8 @@
         "ai": "La réceptionniste répond immédiatement.",
         "reject": "L’appel serait refusé. Vérifiez la gestion des appels par IA.",
         "afterHours": "Nous sommes actuellement en dehors des heures d’ouverture.",
-        "limitedByPlan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais votre forfait n’inclut pas le transfert d’appel en direct : la réceptionniste répond donc tout de suite, y compris lors d’un vrai appel. Passez à un forfait supérieur pour que votre téléphone sonne d’abord."
+        "limitedByPlan": "Vos paramètres font sonner d’abord le téléphone de l’entrepreneur, mais votre forfait n’inclut pas le transfert d’appel en direct : la réceptionniste répond donc tout de suite, y compris lors d’un vrai appel. Passez à un forfait supérieur pour que votre téléphone sonne d’abord.",
+        "voicemail": "L’horaire met la réceptionniste en pause en ce moment et aucun téléphone n’est réglé pour sonner : l’appelant arrive à la boîte vocale."
       },
       "expected": {
         "title": "Ce que vous devriez entendre",
@@ -4086,7 +4163,8 @@
       "routing": {
         "ring_human": "Fait sonner d’abord le téléphone de l’entrepreneur",
         "ai": "La réceptionniste répond",
-        "reject": "Refusé"
+        "reject": "Refusé",
+        "voicemail": "Boîte vocale"
       },
       "timeline": "Chronologie",
       "transcript": "Conversation",
@@ -4312,21 +4390,11 @@
       }
     },
     "aiCallHandling": {
-      "title": "Gestion des appels",
+      "title": "Disponibilité de votre réceptionniste",
       "intro": "Choisissez quand votre réceptionniste répond. Le réglage n'est actif qu'après un appel test réussi.",
       "recommended": "Recommandé",
       "modeLegend": "Quand votre réceptionniste doit-elle répondre?",
-      "modes": {
-        "missed_calls_only": {
-          "name": "Répondre uniquement aux appels manqués",
-          "description": "Votre téléphone sonne normalement. Si vous ne pouvez pas répondre, votre réceptionniste prend le relais pour que vous ne manquiez aucun client potentiel."
-        },
-        "ai_answers_all": {
-          "name": "Répondre à tous les appels",
-          "description": "Votre réceptionniste répond tout de suite aux appels d’affaires entrants et note les détails du client."
-        }
-      },
-      "switchBack": "Vous pouvez passer d'un mode à l'autre en tout temps. Après un changement, faites un nouvel appel test pour le confirmer.",
+      "switchBack": "Après un changement, faites un nouvel appel test pour le confirmer.",
       "state": {
         "active": "Actif : {mode}",
         "requested": "Demandé : {mode}. Pas encore actif"
@@ -4343,11 +4411,14 @@
         "missed_calls_only": "En ce moment, les clients obtiennent : votre téléphone sonne d'abord.",
         "ai_answers_all": "En ce moment, les clients obtiennent : la réceptionniste répond immédiatement.",
         "off": "En ce moment, les clients obtiennent : aucune réponse de la réceptionniste.",
-        "unknown": "En ce moment, les clients obtiennent : ce que votre fournisseur renvoie. TradeCatch ne voit pas les appels que votre fournisseur n'envoie pas."
+        "unknown": "En ce moment, les clients obtiennent : ce que votre fournisseur renvoie. TradeCatch ne voit pas les appels que votre fournisseur n'envoie pas.",
+        "after_hours_only": "En ce moment, les appelants obtiennent : la réceptionniste en dehors des heures d’ouverture, votre téléphone quand vous êtes ouvert.",
+        "business_hours_only": "En ce moment, les appelants obtiennent : la réceptionniste pendant les heures d’ouverture, votre téléphone le reste du temps.",
+        "custom_schedule": "En ce moment, les appelants obtiennent : votre horaire personnalisé."
       },
       "legacyNote": "Ce mode vient de vos réglages précédents. Enregistrez pour le confirmer.",
       "issues": {
-        "plan_has_no_voice": "Passez au forfait Réceptionniste pour faire répondre vos appels.",
+        "plan_has_no_voice": "Votre forfait n’inclut pas la réceptionniste téléphonique. Comparez les forfaits pour l’ajouter.",
         "receptionist_paused": "Réactivez la réceptionniste dans les réglages téléphoniques.",
         "no_tradecatch_number": "Aucun numéro TradeCatch n'est encore attribué.",
         "not_activated": "Votre ligne de réceptionniste n'est pas encore activée.",
@@ -4360,7 +4431,9 @@
         "carrier_forwarding_unverifiable": "Avec le renvoi d'appels, c'est votre fournisseur qui décide quels appels arrivent chez TradeCatch. Modifier ce réglage ne change pas le renvoi chez votre fournisseur.",
         "transfer_target_is_forwarding_phone": "Un numéro de transfert est le téléphone qui renvoie vers TradeCatch. Il est ignoré, sinon l'appel tournerait en boucle.",
         "no_test_call_yet": "Aucun appel test n'a encore confirmé cette configuration.",
-        "test_call_took_other_path": "Le dernier appel test n'a pas suivi le parcours prévu."
+        "test_call_took_other_path": "Le dernier appel test n'a pas suivi le parcours prévu.",
+        "mode_not_in_plan": "Cette façon de répondre ne fait pas partie du forfait. La ligne continue de fonctionner jusqu’au changement.",
+        "carrier_schedule_required": "Cet horaire doit aussi être réglé dans les options de renvoi du fournisseur ou du système téléphonique. TradeCatch ne voit que les appels renvoyés."
       },
       "numbers": {
         "tradecatch": "Numéro TradeCatch",
@@ -4417,7 +4490,10 @@
         "how": {
           "missed_calls_only": "Appuyez sur Démarrer, puis appelez votre numéro TradeCatch depuis un autre téléphone. Laissez sonner votre téléphone sans répondre : la réceptionniste devrait prendre l'appel. Appuyez ensuite sur Vérifier.",
           "ai_answers_all": "Appuyez sur Démarrer, puis appelez votre numéro TradeCatch depuis un autre téléphone. La réceptionniste devrait répondre tout de suite. Appuyez ensuite sur Vérifier.",
-          "forwarding": "Appuyez sur Démarrer, puis appelez votre numéro d'entreprise depuis un autre téléphone sans y répondre. Si le renvoi fonctionne, l'appel arrive chez TradeCatch. Appuyez ensuite sur Vérifier."
+          "forwarding": "Appuyez sur Démarrer, puis appelez votre numéro d'entreprise depuis un autre téléphone sans y répondre. Si le renvoi fonctionne, l'appel arrive chez TradeCatch. Appuyez ensuite sur Vérifier.",
+          "after_hours_only": "Appuyez sur Démarrer, puis appelez votre numéro TradeCatch d’un autre téléphone à un moment où la réceptionniste doit répondre. Appuyez ensuite sur Vérifier.",
+          "business_hours_only": "Appuyez sur Démarrer, puis appelez votre numéro TradeCatch d’un autre téléphone à un moment où la réceptionniste doit répondre. Appuyez ensuite sur Vérifier.",
+          "custom_schedule": "Appuyez sur Démarrer, puis appelez votre numéro TradeCatch d’un autre téléphone à un moment où la réceptionniste doit répondre. Appuyez ensuite sur Vérifier."
         },
         "start": "Démarrer l'appel test",
         "starting": "Démarrage…",
@@ -4430,7 +4506,9 @@
           "expired": "Aucun appel n'est arrivé en 15 minutes. Démarrez un nouveau test.",
           "verified": "Appel test reçu. Ce mode est maintenant vérifié.",
           "other_path": "Un appel est arrivé, mais il a suivi un autre parcours : {path}.",
-          "unproven": "Un appel est arrivé, mais rien ne montre que votre fournisseur l’a renvoyé. Utilisez la vérification automatique du renvoi plus haut."
+          "unproven": "Un appel est arrivé, mais rien ne montre que votre fournisseur l’a renvoyé. Utilisez la vérification automatique du renvoi plus haut.",
+          "answered_by_you": "Un appel test est arrivé, mais il a été pris sur votre téléphone. Rappelez et laissez sonner pour que la réceptionniste le prenne.",
+          "ai_off_now": "Votre horaire envoie les appels à votre téléphone en ce moment : cet appel ne peut pas confirmer la réceptionniste. Refaites le test à un moment où elle répond."
         },
         "noRealCalls": "TradeCatch ne fait jamais d'appel pendant un test. Seul l'appel que vous faites compte."
       },
@@ -4461,7 +4539,7 @@
     },
     "professionalOnly": {
       "title": "Les rendez-vous sont inclus avec Professional",
-      "body": "Votre forfait est Essential. Il répond à vos appels et saisit vos clients. Professional ajoute la prise de rendez-vous dans votre Google Agenda, des confirmations et des rappels par texto, ainsi qu’un calendrier dans ce compte.",
+      "body": "Votre forfait est Essential, votre réceptionniste de relève. Elle prend les appels manqués et couvre les soirs, les fins de semaine et les jours fériés. Professional ajoute la prise de rendez-vous dans votre Google Agenda, des confirmations et des rappels par texto, ainsi qu’un calendrier dans ce compte.",
       "cta": "Comparer les forfaits"
     },
     "passwordSettings": {
@@ -4595,16 +4673,6 @@
       "dedicatedNote": "Aucun numéro n’est commandé quand vous enregistrez. Notre équipe examine votre demande et vous attribue un numéro.",
       "existingNote": "Un numéro TradeCatch reçoit les appels renvoyés, en arrière-plan. Vos clients n’ont jamais besoin de le connaître. Vous activez le renvoi vous-même, en suivant les instructions de votre fournisseur.",
       "modeTitle": "Quand votre réceptionniste doit-elle répondre?",
-      "modes": {
-        "ai_answers_all": {
-          "title": "Répondre à tous les appels",
-          "body": "Votre réceptionniste répond immédiatement aux appels d’affaires."
-        },
-        "missed_calls_only": {
-          "title": "Répondre uniquement aux appels manqués",
-          "body": "Votre téléphone sonne en premier. Votre réceptionniste répond quand vous n’êtes pas disponible."
-        }
-      },
       "modeSupport": {
         "available": "Votre numéro le permet : votre téléphone sonne en premier.",
         "pending": "Nous confirmons que votre numéro peut faire sonner votre téléphone en premier avant d’activer ce choix. D’ici là, il est affiché comme étant en attente.",
@@ -4644,7 +4712,9 @@
           "carrier": "Choisissez votre fournisseur.",
           "device": "Choisissez votre type de téléphone.",
           "usedForPersonal": "Choisissez oui ou non.",
-          "notifyEmail": "Entrez une adresse courriel valide."
+          "notifyEmail": "Entrez une adresse courriel valide.",
+          "aiSchedule": "Vérifiez l’horaire.",
+          "ringTimeoutSeconds": "Entrez un nombre de 10 à 40."
         }
       },
       "stagesLabel": "État du branchement",
@@ -4714,7 +4784,8 @@
         "activate_receptionist": "Votre réceptionniste doit être activée.",
         "resume_receptionist": "Votre réceptionniste est en pause. Réactivez-la plus bas.",
         "forward_at_carrier": "Activez le renvoi d’appels chez votre fournisseur.",
-        "place_test_call": "Faites un appel test pour confirmer le branchement."
+        "place_test_call": "Faites un appel test pour confirmer le branchement.",
+        "mode_not_in_plan": "Choisissez une façon de répondre incluse dans votre forfait."
       },
       "panel": {
         "title": "Comment vos appels vous parviennent",
@@ -4780,7 +4851,8 @@
           "activate_receptionist": "Activer la ligne de la réceptionniste.",
           "resume_receptionist": "La réceptionniste est en pause.",
           "forward_at_carrier": "Le client doit activer le renvoi chez son fournisseur.",
-          "place_test_call": "Un appel test doit confirmer le branchement."
+          "place_test_call": "Un appel test doit confirmer le branchement.",
+          "mode_not_in_plan": "Le mode de réponse demandé ne fait pas partie du forfait du client."
         },
         "checkRouting": "Vérifier l’acheminement",
         "apply": "Passer à cette configuration",
@@ -4839,6 +4911,166 @@
           "default": "La vérification n’a pas pu se faire. Réessayez."
         }
       }
+    },
+    "coverage": {
+      "days": {
+        "0": "Dimanche",
+        "1": "Lundi",
+        "2": "Mardi",
+        "3": "Mercredi",
+        "4": "Jeudi",
+        "5": "Vendredi",
+        "6": "Samedi"
+      },
+      "daysShort": {
+        "0": "Dim",
+        "1": "Lun",
+        "2": "Mar",
+        "3": "Mer",
+        "4": "Jeu",
+        "5": "Ven",
+        "6": "Sam"
+      },
+      "allDay": "Toute la journée",
+      "weekTitle": "Votre semaine",
+      "essentialActive": "Votre réceptionniste prend actuellement vos appels manqués et couvre votre entreprise en dehors des heures de travail.",
+      "essentialPending": "Votre réceptionniste est réglée pour prendre vos appels manqués et couvrir votre entreprise en dehors des heures de travail. Un appel test le confirmera.",
+      "essentialExplained": "Pendant vos heures d’ouverture, votre téléphone sonne d’abord. Quand vous ne pouvez pas répondre ou que votre entreprise est fermée, votre réceptionniste virtuelle prend le relais.",
+      "carrierSchedule": "Vous gardez votre propre numéro : c’est donc votre fournisseur qui décide quels appels arrivent chez TradeCatch, et quand. TradeCatch ne peut ni voir ni prendre un appel que votre fournisseur ne renvoie pas. Pour varier la couverture selon l’heure, réglez l’horaire dans les options de renvoi de votre fournisseur ou de votre système téléphonique.",
+      "downgradeNote": "Si vous passez un jour à Essential, votre téléphone sonne d’abord pendant les heures d’ouverture et votre réceptionniste couvre les appels manqués, les soirs, les fins de semaine et les jours fériés. La réponse immédiate en journée, les horaires personnalisés et la prise de rendez-vous automatique restent réservés à Professional. Votre ligne continue de fonctionner pendant le changement.",
+      "actions": {
+        "ai_immediate": "L’IA répond immédiatement",
+        "human_first": "Votre téléphone sonne d’abord, l’IA prend les appels manqués",
+        "human_only": "Votre téléphone sonne, puis la boîte vocale"
+      },
+      "modes": {
+        "ai_answers_all": {
+          "title": "Répondre à tous les appels",
+          "body": "Votre réceptionniste répond immédiatement, à toute heure.",
+          "example": "Exemple : un client appelle à 10 h pendant que vous êtes ouvert. Votre réceptionniste décroche tout de suite."
+        },
+        "missed_calls_only": {
+          "title": "Répondre aux appels manqués seulement",
+          "body": "Votre téléphone sonne d’abord quand vous êtes ouvert. Votre réceptionniste prend les appels que vous manquez, et tous les appels quand vous êtes fermé.",
+          "example": "Exemple : vous êtes sur une échelle à 14 h. Votre téléphone sonne, vous ne pouvez pas répondre, et votre réceptionniste prend le relais."
+        },
+        "after_hours_only": {
+          "title": "Répondre en dehors des heures d’ouverture",
+          "body": "Vous répondez quand vous êtes ouvert. Votre réceptionniste couvre les soirs, les fins de semaine et les jours fériés.",
+          "example": "Exemple : un appel à 20 h va à votre réceptionniste. Un appel à 11 h fait sonner votre téléphone, puis passe à la boîte vocale."
+        },
+        "business_hours_only": {
+          "title": "Répondre pendant les heures d’ouverture",
+          "body": "Votre réceptionniste répond quand vous êtes ouvert. En dehors de ces heures, votre téléphone sonne, puis la boîte vocale prend le message.",
+          "example": "Exemple : un appel à 11 h va à votre réceptionniste. Un appel à 20 h fait sonner votre téléphone, puis passe à la boîte vocale."
+        },
+        "custom_schedule": {
+          "title": "Créer un horaire personnalisé",
+          "body": "Choisissez qui répond selon le jour, l’heure et les dates spéciales.",
+          "example": "Exemple : l’IA répond les matins de semaine, votre téléphone sonne d’abord l’après-midi, et l’IA couvre la fin de semaine."
+        }
+      },
+      "upgrade": {
+        "title": "Vous voulez que votre réceptionniste virtuelle réponde à tous les appels, même quand vous êtes ouvert? Passez à Professional.",
+        "locked": "inclus avec Professional",
+        "cta": "Comparer les forfaits",
+        "refused": "Cette façon de répondre est incluse avec Professional. Choisissez-en une qui fait partie de votre forfait."
+      },
+      "ring": {
+        "label": "Faire sonner votre téléphone pendant (secondes)",
+        "hint": "De 10 à 40. Restez sous le délai de votre boîte vocale, habituellement de 15 à 20 secondes."
+      },
+      "facts": {
+        "plan": "Forfait",
+        "connection": "Branchement",
+        "existingNumber": "Numéro d’entreprise actuel",
+        "lastTest": "Dernier test réussi",
+        "never": "Aucun test pour l’instant",
+        "now": "Un appel en ce moment"
+      },
+      "transition": {
+        "title": "Votre façon de répondre ne fait pas partie de votre forfait",
+        "body": "Votre ligne continue de répondre comme aujourd’hui : aucun appel n’est perdu. Pour respecter votre forfait, passez aux appels manqués : votre téléphone sonne d’abord pendant les heures d’ouverture, et votre réceptionniste prend les appels manqués et tous les appels quand vous êtes fermé.",
+        "ready": "Votre numéro de téléphone est au dossier : vous pouvez changer maintenant. Faites ensuite un appel test.",
+        "needPhone": "Avant de changer, ajoutez plus bas le téléphone qui doit sonner en premier.",
+        "carrier": "Le renvoi chez votre fournisseur doit aussi passer aux appels manqués seulement. Changez-le d’abord là-bas, puis enregistrez ici et faites un appel test.",
+        "choose": "Passer aux appels manqués",
+        "chosen": "Sélectionné. Enregistrez plus bas pour changer.",
+        "open": "Revoir la disponibilité de la réceptionniste"
+      },
+      "hours": {
+        "title": "Heures d’ouverture",
+        "current": "{hours}",
+        "view": "Voir les heures et les jours fériés",
+        "edit": "Modifier les heures, les jours fermés et les jours fériés",
+        "weekly": "Heures de la semaine",
+        "opens": "{day} : ouverture",
+        "closes": "{day} : fermeture",
+        "to": "à",
+        "allDay": "Ouvert 24 heures",
+        "nextDay": "Ferme le lendemain",
+        "closed": "Fermé",
+        "copyMonday": "Appliquer le lundi à toute la semaine",
+        "closures": "Jours fériés et dates spéciales",
+        "closuresHint": "Ajoutez les dates où vous êtes fermé ou ouvert moins longtemps. Votre réceptionniste couvre le reste de la journée.",
+        "date": "Date",
+        "label": "Nom (facultatif)",
+        "labelPlaceholder": "Exemple : fête nationale",
+        "reduced": "Ouvert une partie de la journée",
+        "remove": "Retirer",
+        "add": "Ajouter une date",
+        "timezone": "Fuseau horaire",
+        "timezoneHint": "Vos heures suivent ce fuseau, y compris l’heure avancée.",
+        "save": "Enregistrer les heures",
+        "saving": "Enregistrement…",
+        "saved": "Heures d’ouverture enregistrées.",
+        "errors": {
+          "noDays": "Gardez au moins un jour ouvert.",
+          "date": "Choisissez une date pour chaque jour férié, ou retirez-le.",
+          "duplicateDate": "La même date figure deux fois. Retirez-en une.",
+          "invalid": "Certaines heures ou dates ne sont pas valides. Vérifiez-les et réessayez.",
+          "forbidden": "Seul un propriétaire ou un administrateur peut modifier les heures.",
+          "save": "Impossible d’enregistrer les heures. Vérifiez votre connexion et réessayez."
+        }
+      },
+      "schedule": {
+        "title": "Votre horaire",
+        "rule": "Règle {number}",
+        "start": "De",
+        "end": "À",
+        "action": "Qui répond",
+        "remove": "Retirer",
+        "allDay": "Toute la journée",
+        "nextDay": "Se termine le lendemain",
+        "addRule": "Ajouter une règle",
+        "otherwise": "Le reste du temps",
+        "dates": "Dates spéciales",
+        "datesHint": "À ces dates, les règles de la semaine ne s’appliquent pas.",
+        "date": "Date",
+        "addDate": "Ajouter une date spéciale",
+        "errors": {
+          "overlap": "Les règles {rules} se chevauchent. Changez les jours ou les heures pour qu’une seule s’applique.",
+          "noDays": "Choisissez au moins un jour pour chaque règle.",
+          "date": "Choisissez une date différente pour chaque date spéciale.",
+          "fix": "Corrigez l’horaire avant d’enregistrer."
+        }
+      },
+      "admin": {
+        "title": "Disponibilité de la réceptionniste",
+        "intro": "Ce que le client a demandé, à côté de ce que ses appelants obtiennent vraiment.",
+        "loadError": "La disponibilité de la réceptionniste n’a pas pu être chargée.",
+        "requested": "Mode demandé",
+        "effective": "En service",
+        "off": "La réceptionniste ne répond pas",
+        "unknown": "Décidé par le fournisseur",
+        "verified": "Confirmé par un appel test",
+        "unverified": "Non confirmé",
+        "upgrade": "Passage à un forfait supérieur",
+        "upgradeTo": "Peut passer à {plan}",
+        "upgradeNone": "Aucun forfait au-dessus",
+        "configure": "Configurer et tester"
+      },
+      "voicemailNote": "Si personne ne répond et que l’enregistrement des appels est désactivé dans Confidentialité, aucun message vocal n’est enregistré. L’appelant apprend que son appel a été noté, et l’appel figure dans votre historique."
     }
   },
   "aiReceptionist": {
@@ -4951,12 +5183,12 @@
       }
     },
     "eyebrow": "Réceptionniste",
-    "headline": "Une réceptionniste bilingue qui répond à chaque appel, jour et nuit.",
-    "intro": "La réceptionniste TradeCatch répond à vos appels en français ou en anglais, détermine ce dont l’appelant a besoin, prend ses coordonnées et vous envoie la demande. Professional planifie aussi le rendez-vous.",
-    "metaDescription": "La réceptionniste TradeCatch pour les entrepreneurs du Québec : réponse bilingue aux appels en tout temps, coordonnées saisies et transmises, et avec Professional, prise de rendez-vous.",
+    "headline": "Une réceptionniste bilingue qui répond quand vous ne pouvez pas.",
+    "intro": "La réceptionniste TradeCatch répond en français ou en anglais, détermine ce dont l’appelant a besoin, prend ses coordonnées et vous envoie la demande. Essential prend la relève pour les appels manqués, les soirs, les fins de semaine et les jours fériés. Professional peut répondre à tous les appels et planifier le rendez-vous.",
+    "metaDescription": "La réceptionniste TradeCatch pour les entrepreneurs du Québec : relève bilingue pour les appels manqués, les soirs et les fins de semaine, ou réceptionniste à temps plein qui prend les rendez-vous.",
     "heroPointsLabel": "Ce qui change dès le premier jour",
     "heroPoints": [
-      "Répond jour et nuit, même quand votre équipe est sur un chantier",
+      "Couvre les appels manqués, les soirs, les fins de semaine et les jours fériés",
       "Français et anglais, proposés au début de chaque appel",
       "Chaque demande est notée avec un résumé que vous lisez en quelques secondes"
     ],
@@ -5025,8 +5257,8 @@
           "title": "Appels entrants",
           "purpose": "Décrocher quand votre équipe ne le peut pas.",
           "items": [
-            "Répond aux appels de l’entreprise jour et nuit",
-            "Prend les appels en dehors des heures et les débordements",
+            "Répond aux appels manqués quand vous êtes ouvert, et aux appels quand vous êtes fermé",
+            "Professional peut aussi répondre à tous les appels ou suivre votre propre horaire",
             "Propose le français ou l’anglais au début de chaque appel",
             "Conversation naturelle, interruptions gérées",
             "Pose des questions de suivi quand une réponse est incomplète",
@@ -5294,11 +5526,11 @@
     "plans": {
       "essential": {
         "name": "Essential",
-        "line": "Répond aux appels et saisit les clients"
+        "line": "Votre réceptionniste de relève"
       },
       "professional": {
         "name": "Professional",
-        "line": "Ajoute la prise de rendez-vous"
+        "line": "Votre réceptionniste à temps plein"
       }
     },
     "perMonth": "/ mois"
@@ -5503,12 +5735,12 @@
       "professional": "Professional"
     },
     "kind": {
-      "essential": "Répond aux appels et capte les clients",
-      "professional": "Répond aux appels et gère les rendez-vous"
+      "essential": "Votre réceptionniste de relève",
+      "professional": "Votre réceptionniste à temps plein"
     },
     "channels": {
-      "voice-answering": "Répond aux appels, jour et nuit, en français ou en anglais, et note les coordonnées et la demande de chaque appelant.",
-      "voice-booking": "Fait tout ce que fait Essential, et prend aussi les rendez-vous directement dans votre Google Agenda."
+      "voice-answering": "Prend les appels que vous manquez pendant les heures d’ouverture et couvre les soirs, les fins de semaine et les jours fériés, en français ou en anglais.",
+      "voice-booking": "Répond quand vous le voulez, de tous les appels à un horaire personnalisé, et prend les rendez-vous dans votre Google Agenda."
     },
     "availability": {
       "included": "Inclus",
@@ -5518,22 +5750,22 @@
     },
     "capabilities": {
       "answersCalls": {
-        "label": "Réceptionniste téléphonique IA 24 h sur 24, 7 jours sur 7"
+        "label": "Réceptionniste téléphonique virtuelle"
       },
       "frenchEnglish": {
-        "label": "Français et anglais canadiens"
+        "label": "Réceptionniste bilingue (français et anglais)"
       },
       "naturalVoice": {
         "label": "Voix naturelle et professionnelle"
       },
       "captureDetails": {
-        "label": "Nom et numéro de téléphone du client"
+        "label": "Saisie des clients potentiels"
       },
       "serviceRequests": {
         "label": "Demandes de service et de soumission"
       },
       "urgentRequests": {
-        "label": "Demandes urgentes signalées tout de suite"
+        "label": "Détection des urgences et alertes urgentes"
       },
       "missedCalls": {
         "label": "Suivi des appels manqués"
@@ -5566,7 +5798,7 @@
         "label": "Prise de rendez-vous automatique"
       },
       "googleCalendar": {
-        "label": "Intégration à Google Agenda"
+        "label": "Intégration à l’agenda pour les rendez-vous"
       },
       "availabilityCheck": {
         "label": "Vérification des disponibilités"
@@ -5598,6 +5830,27 @@
       "liveTransfer": {
         "label": "Transfert d'appel vers un humain",
         "description": "Transférez instantanément l'appel à une vraie personne lorsque le client demande à parler à quelqu'un."
+      },
+      "missedCallAnswering": {
+        "label": "Réponse aux appels manqués"
+      },
+      "afterHoursAnswering": {
+        "label": "Réponse en dehors des heures d’ouverture"
+      },
+      "weekendHolidayAnswering": {
+        "label": "Couverture les fins de semaine et les jours fériés"
+      },
+      "immediateAnswering": {
+        "label": "Réponse immédiate par l’IA en journée"
+      },
+      "customSchedules": {
+        "label": "Horaires personnalisés pour l’IA"
+      },
+      "appointmentRequests": {
+        "label": "Demandes de rendez-vous"
+      },
+      "emergencyBridging": {
+        "label": "Mise en communication d’urgence"
       }
     },
     "addOns": {
