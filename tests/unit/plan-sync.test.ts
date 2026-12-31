@@ -214,6 +214,11 @@ describe("PLAN-05 legacy plans keep working under a public name", () => {
   ];
   const GROWTH: FeatureId[] = [
     ...STARTER,
+    // Answering modes were split by plan later: legacy plans keep all of them.
+    "AI_MISSED_CALL_ANSWERING",
+    "AI_AFTER_HOURS_ANSWERING",
+    "AI_IMMEDIATE_ANSWERING",
+    "AI_CUSTOM_SCHEDULES",
     "APPOINTMENT_BOOKING",
     "ADVANCED_PIPELINE",
     "REVENUE_ATTRIBUTION",
