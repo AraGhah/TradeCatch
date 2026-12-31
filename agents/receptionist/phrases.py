@@ -167,6 +167,13 @@ _REPLY_MIN_HITS = 3
 # What the caller says is judged on fewer: "oui, c est ça", "yes it is".
 _SPEECH_MIN_HITS = 2
 
+# Said while a detail is being written down. Neutral on purpose: "Parfait." after "ma cave
+# est pleine d'eau" is worse than silence.
+LISTENING_WORDS = {
+    "fr": ("D'accord. ", "Je vois. ", "Entendu. "),
+    "en": ("Okay. ", "I see. ", "All right. "),
+}
+
 
 def _fold(text: str) -> str:
     folded = unicodedata.normalize("NFKD", text.lower())
@@ -530,6 +537,42 @@ def answer_caller_instruction(language: str | None) -> str:
         "step. Do not ask whether they are still there, do not greet again and do not repeat "
         "a question they already answered. If they asked you to wait, just say you are here "
         "and to take their time."
+    )
+
+
+def visit_or_person_instruction(language: str, *, can_transfer: bool = True) -> str:
+    """The caller wants "a specialist": at the house, or on the phone?"""
+    if can_transfer:
+        fr = "Voulez-vous qu'un spécialiste se déplace chez vous, ou parler à quelqu'un maintenant?"
+        en = "Would you like someone to come to you, or to speak with someone now?"
+    else:
+        fr = "Voulez-vous un rendez-vous chez vous, ou plutôt que l'équipe vous rappelle?"
+        en = "Would you like a visit at your place, or would you rather have the team call you back?"
+    return (
+        "NOT transferred: the caller has not said whether they want a visit or to speak with "
+        f'someone now. Ask only this, in {LANGUAGE_NAMES.get(language, language)}, in your own '
+        f'words, and wait: "{en if language == "en" else fr}" Say nothing about transferring. If '
+        "they want a visit, take the request and the appointment. If they want to speak with "
+        "someone now, call transfer_to_human."
+    )
+
+
+def visit_not_transfer_instruction(language: str) -> str:
+    """The caller asked for someone to come: the model reached for the transfer."""
+    return (
+        "NOT transferred: the caller asked for someone to come to them, not to speak with "
+        "someone on the phone. Say nothing about transferring and do not apologize. Reply in "
+        f"{LANGUAGE_NAMES.get(language, language)}: carry on with the visit, asking the one next "
+        "thing you need (what is wrong, if they have not said; otherwise the next missing detail)."
+    )
+
+
+def missed_words_instruction(language: str) -> str:
+    """The caller said something in this language that never reached the transcript."""
+    return (
+        f"The caller just said something in {LANGUAGE_NAMES.get(language, language)} and you did "
+        f"not catch it. In {LANGUAGE_NAMES.get(language, language)} only, in one short sentence, "
+        "apologize and ask them to say it again. Do not guess what it was and do not greet again."
     )
 
 

@@ -6,7 +6,7 @@ import {
   voiceCapabilitiesForOrganization,
   voiceCapabilitiesForPlan,
 } from "./plan-limits";
-import { validateProfile } from "./profile";
+import { loadableProfileConfig, type ProfileIssue } from "./profile";
 import type { ProfileStore } from "./profile-store";
 import type { ReceptionistConfig } from "./types";
 
@@ -23,6 +23,8 @@ export type ProfileLoaderDeps = {
   getClient(clientAccountId: string): Promise<ClientAccount | null>;
   env?: NodeJS.ProcessEnv;
   onSkip?: (organizationId: string, reason: string) => void;
+  /** The line answers, but not with everything its owner saved: what no longer fits. */
+  onDegraded?: (organizationId: string, issues: ProfileIssue[]) => void;
   /**
    * Each business's privacy settings (recording, transcripts, retention).
    * The production runtime always passes it; without it the profile's own
@@ -102,9 +104,11 @@ async function mapWithLimit<T, R>(
 }
 
 /**
- * Activated profiles → configs. A profile that cannot be built (organization
- * suspended or unlinked, client missing, settings invalid in production) is
- * skipped and reported, never half-loaded.
+ * Activated profiles → configs. A profile whose settings no longer fit (a plan
+ * change, a feature switch) keeps answering with the closest safe version and is
+ * reported as degraded. One that cannot answer at all (organization suspended or
+ * unlinked, client missing, nothing usable in its settings) is skipped and
+ * reported.
  *
  * The database lookups run a few at a time; everything that decides the result
  * (validation, skip reasons, and which profile keeps a number two profiles
@@ -163,7 +167,7 @@ export async function loadProfileConfigs(
       skip(found.skip);
       return;
     }
-    const result = validateProfile(profile, {
+    const result = loadableProfileConfig(profile, {
       client: found.client,
       env: deps.env,
       capabilities: found.capabilities,
@@ -178,6 +182,7 @@ export async function loadProfileConfigs(
       return;
     }
     claimed.add(digits);
+    if (result.degraded) deps.onDegraded?.(profile.organizationId, result.degraded);
     out.push(
       deps.getPrivacy
         ? applyPrivacySettings(

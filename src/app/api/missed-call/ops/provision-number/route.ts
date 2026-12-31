@@ -9,11 +9,9 @@ import {
 } from "@/lib/ops-auth";
 import { ensureMissedCallReady } from "@/product/missed-call/runtime";
 import { getSaasStore } from "@/product/saas/runtime";
-import {
-  NumberProvisioningError,
-  type AvailableNumber,
-} from "@/product/missed-call/number-provisioning";
-import { provisionOrganizationSmsNumber } from "@/product/missed-call/provision-organization";
+import { NumberProvisioningError } from "@/product/missed-call/number-provisioning";
+import { getPhoneSetupStore } from "@/product/phone-setup/runtime";
+import { purchaseNumberOnce } from "@/product/phone-setup/service";
 
 export const dynamic = "force-dynamic";
 
@@ -66,23 +64,23 @@ export async function POST(request: NextRequest) {
 
   const { store } = await ensureMissedCallReady();
   try {
-    const result = await provisionOrganizationSmsNumber(
+    // Same purchase lock as the admin console, so the two can never both buy.
+    const result = await purchaseNumberOnce(
       {
-        store,
+        setups: getPhoneSetupStore(),
+        missedCallStore: store,
         linkMissedCallClient: (organizationId, clientId) =>
           saas.linkMissedCallClient(organizationId, clientId),
+        now: () => new Date(),
       },
       {
-        organization: {
-          id: org.id,
-          name: org.name,
-          timezone: org.timezone,
-          phoneE164: org.phoneE164,
-          missedCallClientId: org.missedCallClientId,
-        },
-        areaCode: parsed.data.areaCode,
-        chooseNumber: (candidates: AvailableNumber[]) => candidates[0]!,
+        id: org.id,
+        name: org.name,
+        timezone: org.timezone,
+        phoneE164: org.phoneE164,
+        missedCallClientId: org.missedCallClientId,
       },
+      { areaCode: parsed.data.areaCode, actor: "ops" },
     );
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {

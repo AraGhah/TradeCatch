@@ -115,6 +115,13 @@ The model has two transfer tools, `transfer_to_human(department?)` and
   danger and takes an urgent callback). The report says `completed: false`, and
   TradeCatch sends the owner the `transfer_failed` alert (and, for an emergency, marks
   the call critical).
+* **Danger is not left to the model.** `urgency.py` recognises danger in the caller's own
+  words. If the model has not given the 911 advice and called `transfer_emergency` within
+  about 6 seconds, code says the fixed 9-1-1 sentence and rings the emergency line. For
+  water or no heat, the model's answer stands unless the caller says again that it is not
+  stopping. No line or no transfers in the plan: the 911 advice and an urgent callback
+  only. New wordings are still missed: add them to `test_danger_phrases.py`.
+* **An emergency always gets its own try**, even after two failed ordinary transfers.
 * **Logs.** Structured events `transfer_requested`, `transfer_accepted`,
   `transfer_failed`, `transfer_timeout`, `transfer_fallback_started`,
   `transfer_fallback_completed`, `transfer_ended`, `callback_requested`, with an allow-list of fields (call id, reason,
@@ -268,6 +275,12 @@ ranges: `AGENT_VOICE`, `AGENT_REALTIME_MODEL`, `AGENT_ENDPOINTING_MODE`,
 `AGENT_PREEMPTIVE_GENERATION`, `AGENT_HANG_UP_TAIL_SECONDS` (default 0.9: the line stays
 open that long after the goodbye has left the agent, so its last words reach the phone),
 and `AGENT_{CONFIG,AVAILABILITY,BOOK}_TIMEOUT_SECONDS`.
+
+Response time (ElevenLabs-voice calls; target 2 s from the caller's last word, explained in
+`turn_patience.py` and `tuning.py`): `AGENT_TURN_PATIENCE=off` restores the fixed 2.5 s wait on
+a doubtful end of turn, `AGENT_LLM_REASONING` (default `none`, raised to `low` by itself in an
+emergency; `default` sends nothing) and `AGENT_LLM_PRIORITY` (default off; may cost more).
+Measure with `live_eval/latency_bench.py`; check conversations with `live_eval/run_live_eval.py`.
 ElevenLabs-voice calls default to phone-line interruption settings (two words and 0.6 s of
 speech before the voice yields, quick resume after a false interruption); any
 `AGENT_INTERRUPTION_*` variable overrides them. The voice streams 24 kHz PCM and is told the

@@ -4,6 +4,8 @@
  * phone-number settings exposed in the contractor dashboard.
  */
 
+import type { BusinessHours } from "@/product/business-hours/model";
+
 export type PhoneConnectionStatus = "connected" | "disconnected" | "error";
 
 export type InboundStrategy = "ai_first" | "human_first";
@@ -21,7 +23,33 @@ export type VoiceEngineMode = "gather" | "conversation_relay" | "livekit";
  *   only when nobody takes the call (default for new Receptionist plans).
  * - ai_answers_all: the AI answers every business call immediately.
  */
-export type AiCallMode = "missed_calls_only" | "ai_answers_all";
+export type AiCallMode =
+  | "missed_calls_only"
+  | "ai_answers_all"
+  /** The phone rings in business hours without the AI; the AI answers the rest. */
+  | "after_hours_only"
+  /** The AI answers in business hours; the phone rings the rest of the time. */
+  | "business_hours_only"
+  /** The owner's own rules by day, time and date (see AiSchedule). */
+  | "custom_schedule";
+
+/** What happens to a call at one moment. */
+export type CoverageAction =
+  /** The AI answers at once. */
+  | "ai_immediate"
+  /** The business's phone rings; the AI takes the call if nobody does. */
+  | "human_first"
+  /** The business's phone rings; unanswered calls go to voicemail, not the AI. */
+  | "human_only";
+
+export type AiSchedule = {
+  /** Weekly rules in local time. They never overlap; end <= start runs past midnight. */
+  rules: { days: number[]; start: string; end: string; action: CoverageAction }[];
+  /** Every time no rule covers. */
+  otherwise: CoverageAction;
+  /** Whole dates (holidays, one-off changes) that ignore the weekly rules. */
+  dates?: { date: string; action: CoverageAction }[];
+};
 
 /**
  * How callers reach TradeCatch.
@@ -74,7 +102,11 @@ export type AiCallSetupIssue =
   | "carrier_forwarding_unverifiable"
   | "transfer_target_is_forwarding_phone"
   | "no_test_call_yet"
-  | "test_call_took_other_path";
+  | "test_call_took_other_path"
+  /** Saved while the business was on another plan; kept until it is changed. */
+  | "mode_not_in_plan"
+  /** With forwarding, opening hours can only be applied at the carrier. */
+  | "carrier_schedule_required";
 
 /** Where the last observed test call went. */
 export type RoutingTestPath =
@@ -152,6 +184,8 @@ export type PhoneSettings = {
    * live behaviour does not change until they save a mode themselves.
    */
   aiCallMode?: AiCallMode;
+  /** Only read in custom_schedule mode. */
+  aiSchedule?: AiSchedule;
   routingMethod?: CallRoutingMethod;
   /** The contractor's own phone that rings first in missed-calls-only. */
   contractorPhoneE164?: string;
@@ -176,7 +210,7 @@ export type PhoneSettingsView = PhoneSettings & {
   profilePhoneE164?: string;
   callHandlingMode: string;
   defaultLanguage: "fr" | "en";
-  businessHours?: { start: string; end: string; days: number[] };
+  businessHours?: BusinessHours;
   receptionistName?: string;
   webhookVoiceUrl: string | null;
   webhookStatusUrl: string | null;

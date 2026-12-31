@@ -6,7 +6,11 @@ import { POST as twilioStep } from "../../src/app/api/twilio/voice/receptionist/
 import { POST as sandbox } from "../../src/app/api/receptionist/sandbox/route";
 import { GET as listCalls } from "../../src/app/api/receptionist/calls/route";
 import { GET as tick } from "../../src/app/api/receptionist/tick/route";
-import { resetReceptionistRuntimeForTests } from "../../src/product/receptionist/runtime";
+import { GET as agentConfig } from "../../src/app/api/receptionist/agent-config/route";
+import {
+  getReceptionistRuntime,
+  resetReceptionistRuntimeForTests,
+} from "../../src/product/receptionist/runtime";
 
 const KEYS = [
   "NODE_ENV",
@@ -25,6 +29,7 @@ const KEYS = [
   "MISSED_CALL_DURABLE_STORE",
   "DATABASE_URL",
   "MISSED_CALL_SANDBOX",
+  "FORWARDING_CHECK_FROM_E164",
 ] as const;
 
 const saved = new Map(KEYS.map((k) => [k, process.env[k]]));
@@ -83,6 +88,41 @@ afterEach(() => {
     if (v === undefined) delete env[k];
     else env[k] = v;
   }
+});
+
+describe("TradeCatch's own forwarding check call", () => {
+  const params = { CallSid: "CAfw1", From: "+14385597099", To: "+14385597001" };
+  const status = { ...params, CallStatus: "busy", CallDuration: "0" };
+
+  it("is refused, and leaves no call record behind", async () => {
+    env.FORWARDING_CHECK_FROM_E164 = params.From;
+    assert.match(await text(await twilioStep(...hook("incoming", params))), /<Response><Reject reason="busy"\/><\/Response>/);
+    await twilioStep(...hook("status", status));
+    assert.equal(await getReceptionistRuntime().store.getSessionByCallSid("CAfw1"), null);
+  });
+
+  it("the voice agent is told to hang up, before any business is looked up", async () => {
+    env.FORWARDING_CHECK_FROM_E164 = params.From;
+    env.MISSED_CALL_OPS_SECRET = "ops";
+    const ask = async (from: string) => {
+      const query = new URLSearchParams({ number: params.To, from });
+      const res = await agentConfig(
+        new NextRequest(`https://tradecatch.test/api/receptionist/agent-config?${query}`, {
+          headers: { authorization: "Bearer ops", "x-ops-actor": "agent" },
+        }),
+      );
+      return ((await res.json()) as { config: Record<string, unknown> }).config;
+    };
+    assert.deepEqual(await ask(params.From), { callerPolicy: { kind: "personal_end", messages: [] } });
+    const customer = await ask("+15145559876");
+    assert.equal(customer.callerPolicy, undefined);
+    assert.ok(Object.keys(customer).length > 3);
+  });
+
+  it("with the check switched off, that number is an ordinary caller", async () => {
+    delete env.FORWARDING_CHECK_FROM_E164;
+    assert.match(await text(await twilioStep(...hook("incoming", params))), /<Gather /);
+  });
 });
 
 describe("Twilio receptionist webhooks", () => {

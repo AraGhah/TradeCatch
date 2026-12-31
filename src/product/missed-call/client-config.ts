@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isRealProductionRuntime, isStagingRuntime } from "@/lib/environment";
 import { isValidTimeZone } from "@/lib/time-zone";
+import { byDaySchema, closuresSchema } from "@/product/business-hours/model";
 import { demoClientAccount } from "./fixtures";
 import { defaultApprovedQuestions } from "./messaging";
 import { defaultUrgencyRubric } from "./urgency";
@@ -70,6 +71,8 @@ export const clientAccountConfigSchema = z.object({
     start: z.string().regex(HH_MM_TIME, "must use 24-hour HH:MM"),
     end: z.string().regex(HH_MM_TIME, "must use 24-hour HH:MM"),
     days: z.array(z.number().int().min(0).max(6)).min(1),
+    byDay: byDaySchema.optional(),
+    closures: closuresSchema.optional(),
   }),
   serviceAreaNotes: z.string().optional(),
   approvedServiceAreas: z.array(

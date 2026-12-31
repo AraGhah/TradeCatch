@@ -105,20 +105,14 @@ class UrgencyCorpusTests(unittest.TestCase):
             with self.subTest(said=said):
                 self.assertIsNone(level(said))
 
-    @unittest.expectedFailure
     def test_implied_flooding_without_the_usual_words(self):
-        # OPEN (documented in WAVE-1-VERIFICATION.md): the rules need an explicit cue
-        # ("flooding", "partout", "pouring"). The voice model may still record the
-        # emergency itself; that is unverified until live calls.
         for said in [
             "The water keeps coming in under the door and it's getting deeper",
             "L'eau monte dans le sous-sol",
         ]:
             self.assertEqual(level(said), EMERGENCY, said)
 
-    @unittest.expectedFailure
     def test_a_past_flood_is_not_an_emergency_now(self):
-        # OPEN: "flood" in the past tense still reads as danger now.
         self.assertIsNone(level("We had a flood last year and want to waterproof the basement"))
 
 

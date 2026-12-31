@@ -104,13 +104,13 @@
       "eyebrow": "Phone receptionist for contractors",
       "headline": "Stay on the job.",
       "highlight": "We’ll pick up the phone.",
-      "subheadline": "TradeCatch answers your business line in French or English, finds out what the customer needs and handles the request the way you would. After every call you get a clear summary, not a voicemail to return.",
+      "subheadline": "When you can't answer, TradeCatch picks up in French or English, finds out what the customer needs and handles the request the way you would. After each call you get a clear summary, not a voicemail to return.",
       "ctaPrimary": "See plans and pricing",
       "ctaSecondary": "Watch the demo",
       "ctaContactLead": "Prefer a walkthrough with us?",
       "ctaContact": "Book a free demo",
       "benefitsLabel": "How a call goes",
-      "benefitReception": "Answers every call",
+      "benefitReception": "Answers when you can't",
       "benefitRequests": "Asks the right questions",
       "benefitDashboard": "Sends you the summary"
     },
@@ -137,7 +137,7 @@
     "system": {
       "eyebrow": "The system",
       "headline": "From a ringing phone to a captured customer.",
-      "intro": "Every call is answered, every request is recorded, and you hear about it right away.",
+      "intro": "The calls you miss are answered, every request is recorded, and you hear about it right away.",
       "cta": "See how it works",
       "steps": [
         {
@@ -173,7 +173,7 @@
       "label": "What TradeCatch does for you",
       "items": [
         {
-          "title": "Every call answered",
+          "title": "Missed calls answered",
           "body": "Even when you are busy."
         },
         {
@@ -181,8 +181,8 @@
           "body": "Based on your availability, on the Professional plan."
         },
         {
-          "title": "Available 24/7",
-          "body": "Even outside your working hours."
+          "title": "Covered when you're closed",
+          "body": "Evenings, weekends and holidays."
         },
         {
           "title": "More opportunities",
@@ -197,25 +197,26 @@
     "pricingPreview": {
       "eyebrow": "Pricing",
       "headline": "Two plans. One simple choice.",
-      "intro": "Essential answers your calls and captures your customers. Professional also schedules your appointments. All prices are in Canadian dollars.",
+      "intro": "Essential backs you up when you can't answer. Professional can look after the phone all day. All prices are in Canadian dollars.",
       "tiers": [
         {
           "name": "Essential",
           "price": "$249.99 / month",
           "cadence": "$1,999.99 setup, paid once",
-          "idealFor": "Answers your calls and captures your customers."
+          "idealFor": "Your backup receptionist. Catch every call you miss."
         },
         {
           "name": "Professional",
           "price": "$349.99 / month",
           "cadence": "$1,999.99 setup, paid once",
-          "idealFor": "Everything in Essential, plus appointment scheduling."
+          "idealFor": "Your full-time AI receptionist. Your complete AI front desk."
         }
       ],
       "cta": "See full pricing",
       "receptionistCta": "How the receptionist works",
       "note": "Need a website too? Add it for $699.99, only if you choose it.",
-      "billingNote": "You pay the setup fee at checkout. Your first monthly charge comes one month later."
+      "billingNote": "You pay the setup fee at checkout. Your first monthly charge comes one month later.",
+      "numberNote": "On both plans: keep your existing number or get a dedicated business number."
     },
     "founder": {
       "eyebrow": "Who you're actually hiring",
@@ -261,7 +262,7 @@
       "items": [
         {
           "q": "Does TradeCatch answer the phone like a receptionist?",
-          "a": "Yes. On both plans the receptionist answers your calls in French or English, asks what the customer needs and sends you the details. It does not diagnose problems or give advice you have not approved."
+          "a": "Yes. On Essential it takes the calls you miss and covers you when you are closed. On Professional it can answer every call. In French or English, it asks what the customer needs and sends you the details. It does not diagnose problems or give advice you have not approved."
         },
         {
           "q": "Does it replace our receptionist?",
@@ -273,7 +274,7 @@
         },
         {
           "q": "Can it work with our current phone number?",
-          "a": "Usually. It depends on your phone provider and setup. The demo call identifies the safest way to connect without disrupting your existing line."
+          "a": "Yes. Keep your number through supported call forwarding, or get a dedicated local business number. Both are included with every plan. Forwarding depends on your carrier, and we check it with you before your line goes live."
         },
         {
           "q": "What do I pay in the first month?",
@@ -296,7 +297,7 @@
     "mobile": {
       "benefits": {
         "eyebrow": "What it does",
-        "headline": "A receptionist on every call.",
+        "headline": "A receptionist when you can't answer.",
         "intro": "When you are on a ladder, under a sink or driving to the next job, your receptionist picks up, talks with the caller and sends you the request.",
         "items": [
           {
@@ -342,13 +343,13 @@
         "headline": "Choose the plan your business needs.",
         "intro": "Two plans. You pay the setup fee at checkout.",
         "billingNote": "Your first monthly charge comes one month after setup.",
-        "recommended": "Includes appointments",
+        "recommended": "Recommended",
         "setupLabel": "Setup",
         "monthlyLabel": "Then / month",
         "cta": "Compare plans",
         "seeAll": "See full pricing",
-        "essentialTag": "Answers your calls and captures your customers.",
-        "professionalTag": "Everything in Essential, plus appointment scheduling."
+        "essentialTag": "Your backup receptionist. Catch every call you miss.",
+        "professionalTag": "Your full-time AI receptionist. Your complete AI front desk."
       },
       "addOn": {
         "eyebrow": "Optional website service",
@@ -425,15 +426,15 @@
   "services": {
     "eyebrow": "Services",
     "headline": "One system. The jobs it does while you work.",
-    "intro": "TradeCatch answers your calls, captures every customer request and follows up by text. Essential covers answering and capturing. Professional adds appointment scheduling in your Google Calendar, switched on once it has been tested with you.",
+    "intro": "TradeCatch answers your calls, captures every customer request and follows up by text. Essential covers missed calls, evenings, weekends and holidays. Professional can answer every call and adds appointment scheduling in your Google Calendar, switched on once it has been tested with you.",
     "groups": [
       {
         "title": "Call answering",
         "purpose": "Stop callers from dialling your competitor thirty seconds later.",
         "items": [
-          "Answers calls day and night",
+          "Answers missed calls, evenings, weekends and holidays",
           "French and English",
-          "Business hours and after-hours handling",
+          "Your business hours respected. Custom schedules with Professional",
           "Answers from the information you approved",
           "Urgent calls flagged first",
           "Voicemail when nobody can be reached"
@@ -507,7 +508,7 @@
     ],
     "cta": "Book a Free Demo",
     "heroHighlights": [
-      "Call answering, day and night",
+      "Missed and after-hours calls answered",
       "Customer requests captured",
       "Text follow-up",
       "Appointments with Professional",
@@ -517,7 +518,7 @@
   "howItWorks": {
     "eyebrow": "How it works",
     "headline": "From a ringing phone to a captured customer.",
-    "intro": "TradeCatch answers your calls when you cannot. Essential captures the customer. Professional also books the appointment.",
+    "intro": "TradeCatch answers your calls when you cannot. Essential is your backup receptionist. Professional can answer full time and book the appointment.",
     "metaDescription": "See how TradeCatch answers contractor calls, captures customer requests and, with Professional, books appointments in your Google Calendar.",
     "stages": [
       {
@@ -576,18 +577,19 @@
     "plans": [
       {
         "name": "Essential",
-        "line": "We answer your calls and capture your customers.",
+        "line": "Your backup receptionist.",
         "items": [
-          "Answers every call, day and night",
+          "Answers missed calls, evenings, weekends and holidays",
           "Records the request as an appointment request, never a confirmed booking",
           "Follows up by text"
         ]
       },
       {
         "name": "Professional",
-        "line": "We answer your calls and book your appointments.",
+        "line": "Your full-time receptionist.",
         "items": [
           "Everything in Essential",
+          "Can answer every call, or follow your own schedule",
           "Books into your Google Calendar",
           "Confirmations, reminders, rescheduling and cancellation"
         ]
@@ -678,59 +680,41 @@
     "headline": "Simple plans. More opportunities caught.",
     "intro": "Choose the solution that fits your business. Clear pricing, no surprises. All prices are in Canadian dollars.",
     "reassurance": "Month to month after setup. Cancel with notice.",
-    "metaDescription": "TradeCatch pricing in CAD: Essential at $249.99 a month and Professional at $349.99 a month, each with a one-time $1,999.99 setup fee. Optional website service for $699.99.",
+    "metaDescription": "Essential, your backup receptionist, is $249.99 a month. Professional, your full-time receptionist, is $349.99 a month. One-time $1,999.99 setup fee, in CAD.",
     "principles": [
-      "Essential: we answer your calls and capture your customers",
-      "Professional: we answer your calls and book your appointments",
+      "Essential: your backup receptionist for missed calls, evenings, weekends and holidays",
+      "Professional: your full-time receptionist, on your schedule, with appointments booked",
       "The same one-time setup fee on both plans",
       "Nothing sends or speaks until you approve the wording"
     ],
     "tiers": [
       {
         "name": "Essential",
-        "tagline": "We answer your calls and capture your customers.",
-        "outcome": "Every call is answered, day or night, in French or English. You get the caller’s name, number and what they need, so no job slips away. Appointment requests go to your team to confirm.",
+        "tagline": "Your backup receptionist",
+        "outcome": "Answer your own calls when you can. TradeCatch takes care of missed calls, evenings, weekends and holidays.",
         "price": "$1,999.99 setup",
         "setupAmount": "$1,999.99",
         "cadence": "$249.99 / month",
         "monthlyAmount": "$249.99",
-        "idealFor": "For contractors who want every call answered and every opportunity captured.",
+        "idealFor": "Catch every call you miss. For contractors who answer their own phone.",
         "reassuranceLine": "Setup is paid once, at checkout. Your first $249.99 monthly charge comes one month after setup.",
         "groups": [
           {
-            "title": "Answers your calls",
+            "title": "Covers you when you can't answer",
             "items": [
-              "24/7 AI phone receptionist",
-              "Canadian French and English",
-              "Natural, professional voice",
-              "Missed calls followed up"
+              "Missed-call answering during business hours",
+              "After-hours, weekend and holiday coverage",
+              "Keep your number or get a dedicated business number",
+              "Bilingual AI receptionist"
             ]
           },
           {
-            "title": "Captures the customer",
+            "title": "Keeps every opportunity",
             "items": [
-              "Name and phone number",
-              "Service and quote requests",
-              "Appointment requests for your team to confirm",
-              "Urgent requests flagged right away",
-              "Text follow-ups on customer requests"
-            ]
-          },
-          {
-            "title": "Shows you the results",
-            "items": [
-              "Customer dashboard",
-              "Call activity and history",
-              "Captured customer requests",
-              "Basic performance statistics"
-            ]
-          },
-          {
-            "title": "Runs your account",
-            "items": [
-              "Secure Account Center",
-              "Subscription and billing",
-              "Business information"
+              "Lead capture and qualification",
+              "Appointment requests",
+              "Call summaries and notifications",
+              "Customer dashboard"
             ]
           }
         ],
@@ -741,47 +725,30 @@
         "name": "Professional",
         "badge": "Recommended",
         "emphasis": "featured",
-        "tagline": "The complete receptionist: it answers, qualifies and books the job.",
-        "outcome": "Everything in Essential, plus confirmed appointments. During the call, the receptionist checks your real availability, books a time that is actually free and adds it to your Google Calendar. The customer gets a text confirmation and a reminder.",
+        "tagline": "Your full-time AI receptionist",
+        "outcome": "Let your AI receptionist answer calls, manage appointments and handle customer inquiries throughout the day.",
         "price": "$1,999.99 setup",
         "setupAmount": "$1,999.99",
         "cadence": "$349.99 / month",
         "monthlyAmount": "$349.99",
-        "idealFor": "For contractors who want booked jobs on the calendar, not a list of people to call back.",
+        "idealFor": "Your complete AI front desk. For contractors who want the phone looked after all day.",
         "reassuranceLine": "Setup is paid once, at checkout. Your first $349.99 monthly charge comes one month after setup.",
         "includesPrevious": "Everything in Essential, plus:",
-        "stepUp": "For $100 more a month, the receptionist books the job instead of passing on a request. The setup fee is the same.",
+        "stepUp": "For $100 more a month, your receptionist can answer every call right away and book the job. The setup fee is the same.",
         "groups": [
           {
-            "title": "Books appointments",
+            "title": "Answers the way you want",
             "items": [
-              "Automatic appointment scheduling",
-              "Availability checked before booking",
-              "Rescheduling and cancellation"
+              "Let AI answer every incoming call",
+              "Custom answering schedules"
             ]
           },
           {
-            "title": "Connects to your calendar",
+            "title": "Books your appointments",
             "items": [
-              "Google Calendar integration",
-              "Scheduling rules and buffer times",
-              "Business availability settings"
-            ]
-          },
-          {
-            "title": "Keeps customers informed",
-            "items": [
-              "Text confirmations",
-              "Automatic reminders",
-              "Appointment follow-ups"
-            ]
-          },
-          {
-            "title": "Shows your schedule",
-            "items": [
-              "Calendar in your dashboard",
-              "Upcoming appointments and history",
-              "Appointment statistics"
+              "Automatic appointment booking",
+              "Live calendar integration",
+              "Appointment reminders"
             ]
           }
         ],
@@ -812,6 +779,10 @@
         "body": "No hidden fees. Normal call and text usage is included each month. If your usage grows well past that, we tell you and agree on any change with you before anything extra is billed."
       },
       {
+        "title": "When does the receptionist answer on each plan?",
+        "body": "On Essential, your phone rings first during business hours. The receptionist takes over when you do not answer or when your business is closed: evenings, weekends and holidays. On Professional, you choose: every call, missed calls only, only when you are open or closed, or your own schedule."
+      },
+      {
         "title": "Does Essential book appointments?",
         "body": "No. On Essential the receptionist records the time a caller would like as an appointment request and sends it to you. It never promises a confirmed booking. Professional checks your calendar and books for real."
       },
@@ -829,7 +800,31 @@
       },
       {
         "title": "Can I choose between an SMS and a voice receptionist?",
-        "body": "Yes. Essential includes one receptionist mode, and you pick it yourself in your dashboard settings: an SMS receptionist that follows up with customers by text, or a voice receptionist that answers your phone. You can switch at any time. Professional always answers by voice, because it books the appointment during the call."
+        "body": "Yes. Essential includes one receptionist mode, and you pick it yourself in your dashboard settings: a voice receptionist that takes missed and after-hours calls, or an SMS receptionist that follows up by text. You can switch at any time. Professional always answers by voice, because it books the appointment during the call."
+      },
+      {
+        "title": "Do I have to change my business phone number?",
+        "body": "No. You can keep your existing business number through supported call forwarding or receive a dedicated local business number. Both options are included with every plan."
+      },
+      {
+        "title": "Can I use my personal cellphone?",
+        "body": "Yes. A dedicated business number lets you use your existing cellphone while keeping personal and business calls separate."
+      },
+      {
+        "title": "Will I lose my personal voicemail?",
+        "body": "Your personal voicemail remains unchanged when you use a dedicated business number without forwarding your personal line. If you connect an existing number through call forwarding, voicemail behavior depends on your carrier and configuration."
+      },
+      {
+        "title": "Do I need another SIM card or another phone?",
+        "body": "No additional physical SIM card or cellphone is required for a dedicated TradeCatch virtual business number."
+      },
+      {
+        "title": "Can I change my phone setup later?",
+        "body": "Your phone setup can be reviewed with our team. We’ll help you transition between supported connection methods while protecting your existing configuration."
+      },
+      {
+        "title": "Is there an extra charge for choosing my phone setup?",
+        "body": "Both phone setup options are included in your TradeCatch plan. Your mobile carrier may apply separate forwarding or usage charges."
       }
     ],
     "cta": "Book a Free Demo",
@@ -839,13 +834,29 @@
     "comparison": {
       "eyebrow": "Compare",
       "title": "What Professional adds",
-      "intro": "Professional includes everything in Essential and books confirmed appointments during the call.",
+      "intro": "Essential backs you up: your phone rings first while you are open. Professional can answer every call, follows the schedule you choose and books appointments.",
       "featureLabel": "Feature",
       "includedLabel": "Included",
       "notIncludedLabel": "Not included",
       "plannedLabel": "Planned",
       "note": "Professional scheduling works with Google Calendar, which we connect with you during setup.",
-      "limitedLabel": "Limited"
+      "limitedLabel": "Limited",
+      "yesLabel": "Yes",
+      "groups": {
+        "phone": "Phone & Call Management",
+        "answering": "Answering and follow-up",
+        "dashboard": "Dashboard and account",
+        "appointments": "Appointments",
+        "availability": "Receptionist Availability"
+      },
+      "phoneRows": {
+        "dedicatedNumber": "Dedicated local business number",
+        "keepNumber": "Keep your existing business number*",
+        "setupChoice": "Choice of phone setup",
+        "assistedSetup": "Assisted phone configuration",
+        "noExtraSim": "No additional SIM card required"
+      },
+      "footnote": "*Existing-number forwarding is subject to carrier compatibility."
     },
     "onceLabel": "paid once",
     "monthlyEyebrow": "Each month",
@@ -871,8 +882,106 @@
         "title": "Professional exclusive",
         "label": "Live call transfer",
         "description": "Instantly transfer calls to a real person when customers request human assistance.",
-        "exclusive": "Professional only"
+        "exclusive": "Professional only",
+        "routing": "Advanced call routing"
       }
+    },
+    "numberChoice": {
+      "cardLine": "Keep your existing number or get a dedicated business number.",
+      "title": "Your business. Your number. Your choice.",
+      "intro": "Keep the business number your customers already know, or get a dedicated local number to separate work from personal calls. Both options are included with every TradeCatch plan.",
+      "options": [
+        {
+          "title": "Get a Dedicated Business Number",
+          "body": "Get a local business number that works with your existing phone. Keep personal calls and voicemail separate while TradeCatch handles your business calls.",
+          "badge": "Recommended for solo contractors",
+          "benefits": [
+            "Dedicated local business number.",
+            "No additional SIM card required.",
+            "Separate personal and business calls.",
+            "Keep your personal voicemail."
+          ]
+        },
+        {
+          "title": "Keep Your Existing Number",
+          "body": "Keep the number your customers already know. We’ll help you connect your existing business line to TradeCatch through supported call forwarding.",
+          "badge": "Recommended for established businesses",
+          "benefits": [
+            "Keep your advertised business number.",
+            "No need to update your existing marketing materials.",
+            "Guided carrier setup.",
+            "Assisted connection verification."
+          ]
+        }
+      ],
+      "note": "Existing-number forwarding is subject to carrier compatibility and may affect voicemail or incur carrier charges."
+    },
+    "timeline": {
+      "title": "When does your receptionist answer?",
+      "intro": "Both plans cover you when you are closed. The difference is who picks up while you are open.",
+      "example": "Example: a business open Monday to Friday, 9 a.m. to 5 p.m. Yours follows your own hours.",
+      "carrierNote": "If you keep your existing number, your carrier forwards the calls, so coverage also depends on its forwarding options.",
+      "ticks": {
+        "start": "12 a.m.",
+        "open": "9 a.m.",
+        "close": "5 p.m.",
+        "end": "12 a.m."
+      },
+      "legendLabel": "Legend",
+      "legend": {
+        "ai": "AI answers immediately",
+        "business": "Business answers first",
+        "missed": "AI handles missed calls",
+        "custom": "Customizable coverage"
+      },
+      "plans": [
+        {
+          "id": "essential",
+          "name": "Essential",
+          "tagline": "Your backup receptionist",
+          "before": {
+            "kind": "ai",
+            "label": "AI answers"
+          },
+          "during": {
+            "kind": "business",
+            "label": "You answer first",
+            "note": "AI handles missed calls"
+          },
+          "after": {
+            "kind": "ai",
+            "label": "AI answers"
+          },
+          "weekend": {
+            "kind": "ai",
+            "title": "Weekends and holidays:",
+            "label": "AI answers."
+          }
+        },
+        {
+          "id": "professional",
+          "name": "Professional",
+          "tagline": "Your full-time AI receptionist",
+          "before": {
+            "kind": "custom",
+            "label": "You choose"
+          },
+          "during": {
+            "kind": "ai",
+            "label": "AI answers immediately",
+            "note": "Or only the calls you miss"
+          },
+          "after": {
+            "kind": "custom",
+            "label": "You choose"
+          },
+          "weekend": {
+            "kind": "custom",
+            "title": "Weekends and holidays:",
+            "label": "you choose the coverage."
+          }
+        }
+      ]
     }
   },
   "roiCalculator": {
@@ -983,7 +1092,11 @@
     "ctaTitle": "Want to go over these numbers with us?",
     "ctaBody": "Book a free demo and we will look at your missed calls and your plan options with you.",
     "cta": "Book a Free Demo",
-    "standaloneLink": "Open the calculator on its own page"
+    "standaloneLink": "Open the calculator on its own page",
+    "planPosition": {
+      "essential": "Your backup receptionist: missed calls, evenings, weekends and holidays.",
+      "professional": "Your full-time receptionist: every call, or the schedule you choose."
+    }
   },
   "about": {
     "eyebrow": "About",
@@ -1354,7 +1467,7 @@
       },
       {
         "q": "Does it replace our receptionist?",
-        "a": "No. It covers the calls your team cannot take. Your people stay in charge of anything sensitive, complex or urgent, and every request is waiting for you to act on."
+        "a": "That is up to you. Essential covers the calls your team cannot take. Professional can answer every call. Either way, your people stay in charge of anything sensitive, complex or urgent, and every request is waiting for you to act on."
       },
       {
         "q": "What happens during an emergency?",
@@ -1362,7 +1475,7 @@
       },
       {
         "q": "Can it work with our current phone number?",
-        "a": "Usually. It depends on your phone provider and setup. The demo call identifies the safest way to connect without disrupting your existing line."
+        "a": "Yes. Keep your number through supported call forwarding, or get a dedicated local business number. Both are included with every plan. Forwarding depends on your carrier, and we check it with you before your line goes live."
       },
       {
         "q": "How much does it cost?",
@@ -1370,7 +1483,7 @@
       },
       {
         "q": "What is the difference between Essential and Professional?",
-        "a": "Essential answers your calls and captures your customers. Professional does the same and also schedules appointments in your Google Calendar, with confirmations, reminders, rescheduling and cancellation. Scheduling is switched on for your business once it has been tested with your calendar."
+        "a": "Essential is your backup receptionist. Your phone rings first during business hours, and the receptionist takes the calls you miss plus evenings, weekends and holidays. Professional is your full-time receptionist: it can answer every call or follow a custom schedule, and it schedules appointments in your Google Calendar, with confirmations, reminders, rescheduling and cancellation. Scheduling is switched on once it has been tested with your calendar."
       },
       {
         "q": "Can you build my website too?",
@@ -1492,7 +1605,7 @@
       "sections": [
         {
           "heading": "Services",
-          "body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers calls in French and English, captures customer requests, and follows up by text. Professional includes everything in Essential and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Call transfer, voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service."
+          "body": "TradeCatch designs, installs, and manages automated communication workflows for contractor businesses. Two plans are offered. Essential answers, in French and English, the calls the business misses during its business hours and its calls outside those hours, captures customer requests, and follows up by text. Professional includes everything in Essential, lets the business choose when the receptionist answers, and adds appointment scheduling, including Google Calendar, which is switched on for your business once it has been tested with you. Both plans are set up for your business during onboarding. Call and text usage is subject to the monthly allowance of your plan, and usage past it is not charged without your confirmation. Call transfer, voice cloning, bulk messaging and CRM integrations are not offered. The optional website service is a separate one-time project. Nothing in these terms is a guarantee of results or of uninterrupted service."
         },
         {
           "heading": "Client responsibilities",
@@ -1649,16 +1762,16 @@
     "printCta": "Print / save as PDF",
     "badge": "Illustrative product overview: not a performance guarantee",
     "headline": "Calls answered and customers captured, while you work.",
-    "lede": "TradeCatch answers your calls in French and English, collects the customer’s details and alerts you right away. Professional also schedules appointments, once scheduling has been tested with your calendar.",
+    "lede": "TradeCatch answers in French and English when you can't, collects the customer’s details and alerts you right away. Professional can answer every call and also schedules appointments, once scheduling has been tested with your calendar.",
     "forWhomTitle": "Built for",
     "forWhom": "Québec plumbing, HVAC and electrical companies (and similar trades) that lose work between the ring and the signed job.",
     "doesTitle": "What it does",
     "does": [
-      "Answers incoming calls day and night, in French and English",
+      "Answers missed calls, evenings, weekends and holidays, in French and English",
       "Collects the caller’s name, number, address and what they need",
       "Alerts you with the details so you can call back",
       "Follows up by text, and stops when the customer replies or says STOP",
-      "Professional: schedules appointments in your Google Calendar, with confirmations and reminders"
+      "Professional: can answer every call or follow your schedule, and schedules appointments in your Google Calendar"
     ],
     "doesNotTitle": "What it does not do",
     "doesNot": [
@@ -1678,7 +1791,7 @@
       "We watch the launch and look after it every month"
     ],
     "pricingTitle": "Prices",
-    "pricing": "Essential: $1,999.99 setup, then $249.99 / month. Answers your calls and captures your customers. Professional: $1,999.99 setup, then $349.99 / month. Everything in Essential plus appointment scheduling. Optional website service: $699.99, paid once, only if you choose it. All prices are in Canadian dollars. Call and text usage is subject to each plan’s monthly allowance.",
+    "pricing": "Essential: $1,999.99 setup, then $249.99 / month. Your backup receptionist: missed calls, evenings, weekends and holidays. Professional: $1,999.99 setup, then $349.99 / month. Your full-time receptionist: every call or your own schedule, plus appointment scheduling. Optional website service: $699.99, paid once, only if you choose it. All prices are in Canadian dollars. Call and text usage is subject to each plan’s monthly allowance.",
     "ctaTitle": "Next step",
     "cta": "Book a free 20-minute demo. No system access required.",
     "contact": "contact@tradecatch.ca · tradecatch.ca",
@@ -1867,7 +1980,8 @@
       "smsActivity": "SMS activity",
       "businessSettings": "Business settings",
       "billing": "Billing",
-      "accountSettings": "Account settings"
+      "accountSettings": "Account settings",
+      "answeringHours": "Answering hours"
     },
     "automations": {
       "headline": "Automatic Follow-Ups",
@@ -2692,7 +2806,7 @@
       },
       "planBilling": "Billing and invoices",
       "planAccount": "Business profile and team",
-      "planProfessionalNote": "Appointments and the calendar come with Professional, {amount} per month.",
+      "planProfessionalNote": "Immediate answering, custom schedules, appointments and the calendar come with Professional, {amount} per month.",
       "planMonthly": "{amount} per month",
       "planLegacyPrice": "Your price stays as agreed when you signed up.",
       "hubTitle": "Set up",
@@ -3226,15 +3340,11 @@
     },
     "onboarding": {
       "headline": "Workspace setup",
-      "intro": "A short checklist so your alerts and receptionist are ready for customers.",
-      "stepNotify": "Where should we notify you?",
-      "stepNotifyIntro": "Set an email for owner alerts. You can change it later in Settings.",
-      "stepReview": "Google review link",
+      "intro": "Five short steps to get your receptionist ready for customers.",
+      "stepNotifyIntro": "We send your call alerts here.",
       "stepReviewIntro": "Optional: used for the review request text after a job.",
-      "stepFinish": "Mark setup complete",
-      "stepFinishIntro": "Confirm onboarding so the team knows this workspace is ready.",
       "done": "You’re set",
-      "doneIntro": "Generate a website capture API key in Settings if you need form leads.",
+      "doneIntro": "Your setup is saved. Your receptionist is confirmed once a test call has reached it.",
       "goSettings": "Open Settings",
       "next": "Continue",
       "skip": "Skip for now",
@@ -3246,6 +3356,48 @@
         "body": "Optional. Ask us to build a new website or improve your current one. This does not change your subscription, and nothing is charged until you approve a written scope and price.",
         "open": "Request the website service",
         "close": "Not now"
+      },
+      "phoneSaved": "Your phone setup is saved. You can follow its status in Phone settings.",
+      "phoneMissing": "Your phone setup is not finished yet. You can do it now or later in Phone settings.",
+      "phoneReview": "Review phone setup",
+      "goPhone": "See phone setup",
+      "back": "Back",
+      "check": "Check the highlighted fields.",
+      "progress": "Step {current} of {total}",
+      "verified": "A test call has reached your receptionist. Your setup is confirmed.",
+      "notVerified": "Not confirmed yet. Only a real test call that reaches your receptionist confirms the setup.",
+      "testNow": "Place a test call",
+      "fields": {
+        "name": "Business name",
+        "industry": "Industry",
+        "industryPlaceholder": "Example: plumbing",
+        "services": "Services",
+        "areas": "Areas you serve",
+        "listHint": "Separate each one with a comma.",
+        "phone": "Contact phone",
+        "languages": "Languages your receptionist speaks"
+      },
+      "steps": {
+        "business": {
+          "title": "Your business",
+          "intro": "Your receptionist uses this to answer callers."
+        },
+        "hours": {
+          "title": "Business hours",
+          "intro": "These hours decide when your phone rings first and when you are closed."
+        },
+        "phone": {
+          "title": "Connect your phone",
+          "intro": "Both options are included with every plan."
+        },
+        "availability": {
+          "title": "When your receptionist answers",
+          "intro": "You can change this later in Phone settings."
+        },
+        "test": {
+          "title": "Test and activate",
+          "intro": "See what is left before your line is live."
+        }
       }
     },
     "websiteLeads": {
@@ -3292,8 +3444,8 @@
       "takeoverError": "Could not take over this item. Please try again."
     },
     "upsell": {
-      "title": "Want your receptionist to book appointments?",
-      "body": "Professional adds appointment scheduling in your Google Calendar, confirmations and reminders by text, and a calendar in this account. Everything in Essential stays the same.",
+      "title": "Want your AI receptionist to answer every call, even while you're open?",
+      "body": "Professional is your full-time receptionist. It can answer every call or follow your own schedule, book appointments in your Google Calendar, and send confirmations and reminders by text. Your current setup keeps working until you change it.",
       "cta": "Compare the plans"
     },
     "monitoring": {
@@ -3877,7 +4029,8 @@
         "generic": "One of the values is not valid or is too long. Check what you changed and try again."
       },
       "bookingRulesWhere": "Visit length, buffer between jobs, minimum notice and the services callers can book are set in your calendar availability. The receptionist follows those rules on every call.",
-      "bookingRulesLink": "Edit calendar availability"
+      "bookingRulesLink": "Edit calendar availability",
+      "hoursEdit": "Edit business hours"
     },
     "phoneSettings": {
       "headline": "Phone settings",
@@ -3889,11 +4042,6 @@
         "disconnected": "Disconnected",
         "error": "Error"
       },
-      "numbersTitle": "Numbers",
-      "businessPhone": "Business phone",
-      "tradecatchNumber": "TradeCatch number",
-      "forwardingHelp": "To keep your public number, set up compatible carrier forwarding to the TradeCatch number and verify it before going live.",
-      "forwardingAck": "I verified that call forwarding works with my carrier.",
       "routingTitle": "Routing",
       "aiEnabled": "Receptionist enabled",
       "recordingTitle": "Recording",
@@ -3902,7 +4050,8 @@
       "save": "Save",
       "saving": "Saving…",
       "saved": "Phone settings saved.",
-      "error": "Could not save."
+      "error": "Could not save.",
+      "setupUnavailable": "Your phone setup could not be loaded. Your phone line is not affected. Reload the page to try again."
     },
     "livePhoneTesting": {
       "headline": "Live phone testing",
@@ -3941,7 +4090,8 @@
         "ai": "The receptionist answers right away.",
         "reject": "The call would be rejected. Check AI Call Handling.",
         "afterHours": "It is currently outside business hours.",
-        "limitedByPlan": "Your settings ring the contractor’s phone first, but your plan does not include live call transfer, so the receptionist answers right away, in a real call as well. Upgrade the plan to have your phone ring first."
+        "limitedByPlan": "Your settings ring the contractor’s phone first, but your plan does not include live call transfer, so the receptionist answers right away, in a real call as well. Upgrade the plan to have your phone ring first.",
+        "voicemail": "The schedule keeps the receptionist off right now and no phone is set to ring, so the caller reaches voicemail."
       },
       "expected": {
         "title": "What you should hear",
@@ -4014,7 +4164,8 @@
       "routing": {
         "ring_human": "Rings the contractor’s phone first",
         "ai": "Receptionist answers",
-        "reject": "Rejected"
+        "reject": "Rejected",
+        "voicemail": "Voicemail"
       },
       "timeline": "Timeline",
       "transcript": "Conversation",
@@ -4240,21 +4391,11 @@
       }
     },
     "aiCallHandling": {
-      "title": "AI Call Handling",
+      "title": "AI Receptionist Availability",
       "intro": "Choose when your receptionist picks up. Your setting is only active once a test call proves it.",
       "recommended": "Recommended",
       "modeLegend": "When should your receptionist answer?",
-      "modes": {
-        "missed_calls_only": {
-          "name": "Missed Calls Only",
-          "description": "Your phone rings normally. If you can't answer, your receptionist takes over so you don't miss potential customers."
-        },
-        "ai_answers_all": {
-          "name": "AI Answers All Calls",
-          "description": "Your receptionist answers incoming business calls right away and takes the customer’s details."
-        }
-      },
-      "switchBack": "You can switch between the two modes at any time. After a change, place a new test call to confirm it.",
+      "switchBack": "After a change, place a new test call to confirm it.",
       "state": {
         "active": "Active: {mode}",
         "requested": "Requested: {mode}. Not active yet"
@@ -4271,11 +4412,14 @@
         "missed_calls_only": "Right now callers get: your phone rings first.",
         "ai_answers_all": "Right now callers get: the receptionist answers immediately.",
         "off": "Right now callers get: no answer from the receptionist.",
-        "unknown": "Right now callers get: whatever your carrier forwards. TradeCatch cannot see calls your carrier does not send."
+        "unknown": "Right now callers get: whatever your carrier forwards. TradeCatch cannot see calls your carrier does not send.",
+        "after_hours_only": "Right now callers get: the receptionist outside business hours, your phone while you are open.",
+        "business_hours_only": "Right now callers get: the receptionist during business hours, your phone the rest of the time.",
+        "custom_schedule": "Right now callers get: your custom schedule."
       },
       "legacyNote": "This mode comes from your earlier settings. Save to confirm it.",
       "issues": {
-        "plan_has_no_voice": "Upgrade to Receptionist to have calls answered.",
+        "plan_has_no_voice": "Your plan does not include the phone receptionist. Compare the plans to add it.",
         "receptionist_paused": "Turn the receptionist back on in phone settings.",
         "no_tradecatch_number": "No TradeCatch number is assigned yet.",
         "not_activated": "Your receptionist line has not been activated yet.",
@@ -4288,7 +4432,9 @@
         "carrier_forwarding_unverifiable": "With carrier forwarding, your carrier decides which calls reach TradeCatch. Changing this setting does not change your carrier's forwarding.",
         "transfer_target_is_forwarding_phone": "A transfer number is the phone that forwards to TradeCatch. It is skipped, because the call would loop back.",
         "no_test_call_yet": "No test call has confirmed this setup yet.",
-        "test_call_took_other_path": "The last test call did not take the expected route."
+        "test_call_took_other_path": "The last test call did not take the expected route.",
+        "mode_not_in_plan": "This way of answering is not part of the plan. The line keeps working until it is changed.",
+        "carrier_schedule_required": "This schedule must also be set in the carrier's or phone system's forwarding options. TradeCatch only sees the calls that are forwarded."
       },
       "numbers": {
         "tradecatch": "TradeCatch number",
@@ -4299,11 +4445,11 @@
       "routing": {
         "tradecatch_number": {
           "name": "Customers call my TradeCatch number",
-          "description": "TradeCatch rings your phone first (Missed Calls Only) or answers right away."
+          "description": "TradeCatch rings your phone first (missed calls only) or answers right away."
         },
         "carrier_forwarding": {
           "name": "My carrier forwards my business number",
-          "description": "Customers call your usual number. Your carrier forwards calls to TradeCatch, using the codes below."
+          "description": "Customers call your usual number and your carrier forwards the calls. Your carrier’s instructions are shown above."
         }
       },
       "fields": {
@@ -4313,16 +4459,6 @@
         "businessPhoneHelp": "The number customers already call. TradeCatch never rings it back.",
         "ringTimeout": "Ring for (seconds)",
         "ringTimeoutHelp": "Keep it shorter than your voicemail pick-up, usually 15 to 20 seconds."
-      },
-      "forwarding": {
-        "title": "Set up forwarding on your phone",
-        "honest": "Dial these codes from your business phone. TradeCatch cannot change your carrier's forwarding for you.",
-        "noAnswer": "No answer",
-        "busy": "Busy or declined",
-        "unreachable": "Off or unreachable",
-        "all": "All calls",
-        "cancel": "Cancel all forwarding",
-        "carriersVary": "Codes differ between carriers and plans. If a code fails, ask your carrier for conditional call forwarding."
       },
       "contacts": {
         "legend": "Personal contacts",
@@ -4355,7 +4491,10 @@
         "how": {
           "missed_calls_only": "Press Start, then call your TradeCatch number from another phone. Let your own phone ring without answering: the receptionist should pick up. Then press Check.",
           "ai_answers_all": "Press Start, then call your TradeCatch number from another phone. The receptionist should answer right away. Then press Check.",
-          "forwarding": "Press Start, then call your business number from another phone and do not answer it. If forwarding works, the call reaches TradeCatch. Then press Check."
+          "forwarding": "Press Start, then call your business number from another phone and do not answer it. If forwarding works, the call reaches TradeCatch. Then press Check.",
+          "after_hours_only": "Press Start, then call your TradeCatch number from another phone at a time when the receptionist should answer. Then press Check.",
+          "business_hours_only": "Press Start, then call your TradeCatch number from another phone at a time when the receptionist should answer. Then press Check.",
+          "custom_schedule": "Press Start, then call your TradeCatch number from another phone at a time when the receptionist should answer. Then press Check."
         },
         "start": "Start test call",
         "starting": "Starting…",
@@ -4367,7 +4506,10 @@
           "waiting": "Waiting for your test call. Call now, then press Check.",
           "expired": "No call arrived within 15 minutes. Start a new test.",
           "verified": "Test call received. This mode is now verified.",
-          "other_path": "A call arrived, but it took another route: {path}."
+          "other_path": "A call arrived, but it took another route: {path}.",
+          "unproven": "A call arrived, but nothing shows that your carrier forwarded it. Use the automatic forwarding check above.",
+          "answered_by_you": "A test call arrived, but it was answered on your phone. Call again and let it ring, so the receptionist can take it.",
+          "ai_off_now": "Your schedule sends calls to your phone right now, so this call cannot prove the receptionist. Test again at a time when it answers."
         },
         "noRealCalls": "TradeCatch never places calls during a test. Only the call you make counts."
       },
@@ -4393,11 +4535,13 @@
         "plan": "Your plan does not include the phone receptionist.",
         "forbidden": "Only an owner or admin can change call handling.",
         "notLinked": "Your phone line is not linked yet. Contact support."
-      }
+      },
+      "changeConnection": "Change how your phone is connected",
+      "morePhoneSettings": "Personal contacts and test calls are in Phone settings"
     },
     "professionalOnly": {
       "title": "Appointments come with Professional",
-      "body": "Your plan is Essential. It answers your calls and captures your customers. Professional adds appointment scheduling in your Google Calendar, confirmations and reminders by text, and a calendar in this account.",
+      "body": "Your plan is Essential, your backup receptionist. It takes missed calls and covers evenings, weekends and holidays. Professional adds appointment scheduling in your Google Calendar, confirmations and reminders by text, and a calendar in this account.",
       "cta": "Compare the plans"
     },
     "passwordSettings": {
@@ -4446,6 +4590,496 @@
         "low": "Low"
       },
       "legacyService": "Service request"
+    },
+    "phoneSetup": {
+      "heading": "How would you like to receive business calls?",
+      "intro": "Choose the setup that works best for your business. Both options are included in your plan.",
+      "yes": "Yes",
+      "no": "No",
+      "methods": {
+        "tradecatch_number": {
+          "title": "Get a dedicated business number",
+          "body": "Keep work and personal calls separate with a local business number that works with your existing phone.",
+          "benefits": [
+            "Your own local business number",
+            "No additional SIM card",
+            "Your personal voicemail stays as it is"
+          ],
+          "badge": "Recommended for solo contractors"
+        },
+        "carrier_forwarding": {
+          "title": "Keep my existing business number",
+          "body": "Continue using the number your customers already know. We’ll help you connect it to TradeCatch.",
+          "benefits": [
+            "Same number on your trucks, cards and ads",
+            "Step-by-step instructions for your carrier",
+            "A test call confirms the connection"
+          ],
+          "badge": "Recommended for established businesses"
+        }
+      },
+      "helper": {
+        "title": "Not sure which option to choose?",
+        "question": "Do you currently use the same phone number for personal and business calls?",
+        "recommendDedicated": "We recommend a dedicated business number. Your personal calls and voicemail stay separate from your business.",
+        "recommendExisting": "If customers already know your business number and your carrier supports call forwarding, we recommend keeping it.",
+        "choose": "Select: {option}",
+        "selected": "This is the option you have selected."
+      },
+      "details": {
+        "tradecatch_number": "Your dedicated number",
+        "carrier_forwarding": "Your existing number"
+      },
+      "fields": {
+        "city": "Preferred city or region",
+        "cityPlaceholder": "Montréal",
+        "areaCode": "Preferred area code",
+        "areaCodeHint": "Canadian area code. If none is available, we suggest the closest one.",
+        "cellphone": "Your cellphone",
+        "cellphoneHint": "The phone you already use. It can ring first if you choose that below.",
+        "existingNumber": "Your existing business number",
+        "existingNumberHint": "The number your customers call today.",
+        "carrier": "Phone carrier",
+        "device": "Type of phone",
+        "voicemail": "Voicemail on this number",
+        "voicemailHint": "Some carriers forward missed calls only when their voicemail is off.",
+        "personalUse": "Do you also use this number for personal calls?",
+        "choose": "Choose…",
+        "notifyEmail": "Email for call notifications",
+        "notifyEmailHint": "Call summaries and alerts go to this address.",
+        "language": "Preferred language"
+      },
+      "carriers": {
+        "voip": "VoIP provider",
+        "other": "Other"
+      },
+      "devices": {
+        "iphone": "iPhone",
+        "android": "Android",
+        "landline": "Landline",
+        "business_system": "Business phone system",
+        "voip": "VoIP phone",
+        "other": "Other"
+      },
+      "voicemail": {
+        "carrier": "Carrier voicemail is on",
+        "none": "No voicemail",
+        "unknown": "I’m not sure"
+      },
+      "languages": {
+        "fr": "French",
+        "en": "English"
+      },
+      "personalWarning": "With forwarding, personal calls to this number can also reach your receptionist, and your voicemail may stop taking messages. A dedicated business number avoids both.",
+      "switchToDedicated": "Use a dedicated number instead",
+      "dedicatedNote": "No number is ordered when you save. Our team reviews your request and assigns your number.",
+      "existingNote": "A TradeCatch number works behind the scenes to receive the forwarded calls. Your customers never need to know it. You turn forwarding on yourself, with your carrier’s instructions.",
+      "modeTitle": "When should your receptionist answer?",
+      "modeSupport": {
+        "available": "Your number supports this: your phone rings first.",
+        "pending": "We confirm that your number can ring your phone first before this is switched on. Until then, it is shown as pending.",
+        "unavailable": "Not available on your number yet: its calls go straight to your receptionist. You can request this choice. Our team has to change the number’s routing before it works, and we will not switch you to another choice without telling you.",
+        "carrier": "Your carrier decides which calls are forwarded. Forward only missed calls to get this result. Some carriers require their voicemail to be off."
+      },
+      "path": {
+        "title": "What happens when a customer calls",
+        "callsDedicated": "The customer calls your dedicated business number",
+        "callsExisting": "The customer calls the number they already know",
+        "ringsFirst": "Your phone rings first",
+        "carrierForwards": "Your carrier forwards the call to TradeCatch",
+        "answersMissed": "If you don’t answer, your receptionist takes the call",
+        "answersNow": "Your receptionist answers right away",
+        "personalUnaffected": "Calls made directly to your personal number are not affected."
+      },
+      "forwardingOff": "I have turned off call forwarding on my old number. If it stays on, a call that rings my phone first would be sent back and never reach me.",
+      "contactTitle": "Where we reach you",
+      "liveStays": "Your current setup keeps answering calls until the new one is ready and our team switches it on.",
+      "saving": "Saving…",
+      "saveDraft": "Save and finish later",
+      "draftSaved": "Saved. You can finish later.",
+      "saved": "Phone setup saved.",
+      "errors": {
+        "required": "This field is required.",
+        "loop": "This is your TradeCatch number. Enter your own phone number.",
+        "check": "Check the highlighted fields.",
+        "conflict": "This setup was changed in another window. Reload the page to see the latest version.",
+        "forbidden": "Only an owner or admin can change the phone setup.",
+        "save": "Could not save. Check your connection and try again.",
+        "field": {
+          "method": "Choose one of the two options.",
+          "mode": "Choose when your receptionist answers.",
+          "preferredAreaCode": "Enter a Canadian area code, for example 514.",
+          "contractorPhoneE164": "Enter a 10-digit Canadian phone number.",
+          "existingNumberE164": "Enter a 10-digit Canadian phone number.",
+          "carrier": "Choose your carrier.",
+          "device": "Choose your type of phone.",
+          "usedForPersonal": "Choose yes or no.",
+          "notifyEmail": "Enter a valid email address.",
+          "aiSchedule": "Check the schedule.",
+          "ringTimeoutSeconds": "Enter a number from 10 to 40."
+        }
+      },
+      "stagesLabel": "Connection status",
+      "stageDone": "done",
+      "stages": {
+        "setup_pending": "Setup pending",
+        "number_assigned": "Number assigned",
+        "routing_configured": "Routing configured",
+        "verification_required": "Verification required",
+        "active": "Active",
+        "awaiting_configuration": "Awaiting configuration",
+        "carrier_action_required": "Carrier action required",
+        "awaiting_test_call": "Awaiting test call",
+        "verified": "Verified"
+      },
+      "guide": {
+        "title": "Turn on call forwarding",
+        "titleCarrier": "Turn on call forwarding with {carrier}",
+        "youDoIt": "You turn forwarding on yourself. TradeCatch cannot change your carrier’s settings.",
+        "dialFromPhone": "Dial these codes from your business phone, one at a time, then press call.",
+        "turnOn": "Turn on",
+        "turnOff": "Turn off",
+        "checkStatus": "Check",
+        "noCode": "Your carrier does not publish a code for this. Ask its support team to set it up.",
+        "cases": {
+          "all": "All calls",
+          "no_answer": "When you don’t answer",
+          "busy": "When you are on another call",
+          "unreachable": "When your phone is off or has no signal"
+        },
+        "menu": {
+          "open": "Open the call settings on your phone, then Call Forwarding.",
+          "chooseAll": "Choose to always forward calls.",
+          "chooseMissed": "Choose the options for no answer, busy and unreachable. If your phone shows only one switch for all calls, ask your carrier.",
+          "enter": "Enter your TradeCatch number.",
+          "confirm": "Save, then place a test call."
+        },
+        "contact": "We don’t have confirmed codes for this phone or provider. Ask your provider’s support team how to forward calls to your TradeCatch number, or let our team help you.",
+        "notes": {
+          "conditional_needs_no_voicemail": "This carrier forwards missed calls only when its voicemail is off.",
+          "voicemail_restore_menu": "To bring your carrier’s voicemail back, choose Deactivate All in the same menu.",
+          "pay_per_use": "This carrier may charge for forwarded minutes, depending on your plan.",
+          "long_distance": "Long-distance charges may apply.",
+          "canada_only": "Calls can be forwarded to Canadian numbers only.",
+          "prepaid_unreachable_only": "On a prepaid plan, only calls that cannot reach your phone are forwarded.",
+          "all_calls_ask_carrier": "To forward every call, ask this carrier’s support team."
+        },
+        "voicemail": "While forwarding is on, callers may no longer reach your carrier’s voicemail. Your carrier may charge for forwarding.",
+        "source": "{carrier} support",
+        "newTab": "(opens in a new tab)",
+        "checkedOn": "Checked on {date}",
+        "notYet": "Do not turn forwarding on yet. We tell you here when your line is ready to answer, so no call is lost.",
+        "codeLater": "Shown when your line is ready",
+        "copy": "Copy",
+        "copied": "Copied",
+        "dial": "Open in phone app"
+      },
+      "actions": {
+        "complete_form": "Finish choosing your phone setup.",
+        "assign_number": "Our team assigns your TradeCatch number.",
+        "review_purchase": "Our team is confirming your number.",
+        "check_routing": "The routing of your number has to be checked.",
+        "fix_routing": "Our team has to finish connecting your number.",
+        "enable_ring_first": "Our team has to change your number’s routing so your phone can ring first.",
+        "turn_off_forwarding": "Turn off forwarding on your old number, then confirm it in the setup.",
+        "apply_setup": "Our team reviews your new setup and switches it on.",
+        "activate_receptionist": "Your receptionist has to be activated.",
+        "resume_receptionist": "Your receptionist is paused. Turn it back on below.",
+        "forward_at_carrier": "Turn on call forwarding with your carrier.",
+        "place_test_call": "Place a test call to confirm the connection.",
+        "mode_not_in_plan": "Choose a way of answering that your plan includes."
+      },
+      "panel": {
+        "title": "How your calls reach you",
+        "intro": "Your phone connection, its status and what is left to do. Both options are included in your plan.",
+        "method": "Connection",
+        "mode": "Answering",
+        "dedicatedNumber": "TradeCatch number",
+        "existingNumber": "Existing business number",
+        "cellphone": "Your cellphone",
+        "carrier": "Carrier",
+        "lastVerified": "Last confirmed by a test call",
+        "notSet": "Not set",
+        "noNumber": "Not assigned yet",
+        "neverVerified": "Not confirmed yet",
+        "changePending": "New setup requested: {method}, {mode}",
+        "changePendingBody": "The setup below keeps answering your calls until the new one is ready.",
+        "outstanding": "What is left to do",
+        "forwardingDone": "I turned forwarding on",
+        "forwardingDoneHint": "This does not confirm the connection. Only a test call does.",
+        "change": "Change phone setup",
+        "start": "Choose phone setup",
+        "close": "Close",
+        "test": "Test the connection",
+        "request": "Request this setup",
+        "save": "Save phone setup",
+        "requested": "Request received. Our team reviews it before anything changes on your line."
+      },
+      "admin": {
+        "title": "Phone setup",
+        "intro": "What this customer asked for, what is live, and what is left before activation.",
+        "loadError": "The phone setup could not be loaded.",
+        "pending": "The customer asked for a new setup. The current one keeps answering calls until you switch it.",
+        "business": "Business",
+        "plan": "Plan",
+        "request": "Request",
+        "requestStatus": {
+          "none": "Not started",
+          "draft": "In progress",
+          "submitted": "Waiting for review",
+          "applied": "Applied"
+        },
+        "area": "Preferred area",
+        "assigned": "Assigned number",
+        "routing": "Number routing",
+        "routingResult": {
+          "webhook": "Calls go to TradeCatch first",
+          "sip_trunk": "Calls go straight to the receptionist",
+          "elsewhere": "Calls do not go to TradeCatch",
+          "unknown": "Not checked"
+        },
+        "answering": "Answering calls",
+        "readiness": "Left before activation",
+        "nothingLeft": "Nothing. The connection is confirmed by a test call.",
+        "actions": {
+          "complete_form": "The customer has not finished the form.",
+          "assign_number": "Assign a TradeCatch number.",
+          "review_purchase": "Check in the provider account whether the last order went through.",
+          "check_routing": "Check the number’s routing.",
+          "fix_routing": "Point the number at TradeCatch in the provider account.",
+          "enable_ring_first": "Move the number off direct routing so the customer’s phone can ring first.",
+          "turn_off_forwarding": "The customer must turn off forwarding on the old number.",
+          "apply_setup": "Review the request, then switch to it.",
+          "activate_receptionist": "Activate the receptionist line.",
+          "resume_receptionist": "The receptionist is paused.",
+          "forward_at_carrier": "The customer must turn on forwarding with their carrier.",
+          "place_test_call": "A test call must confirm the connection.",
+          "mode_not_in_plan": "The answering mode requested is not part of the customer’s plan."
+        },
+        "checkRouting": "Check routing",
+        "apply": "Switch to this setup",
+        "restore": "Restore previous setup",
+        "assignLabel": "Assign a number TradeCatch already owns",
+        "assignHint": "Nothing is purchased. A number used by another business is refused.",
+        "assign": "Assign number",
+        "buyLabel": "Order a new number",
+        "buyHint": "This charges the provider account. Type BUY to confirm.",
+        "buy": "Order number",
+        "uncertain": "The provider did not clearly answer the last order. Check the provider account before anyone orders again.",
+        "releaseLock": "I checked: no number was purchased",
+        "done": "Done.",
+        "readOnly": "Your role can view this setup but not change it.",
+        "errors": {
+          "line_is_live": "This line is answering calls, so its number cannot be replaced here.",
+          "already_assigned": "This business already has a number.",
+          "number_in_use": "Another business uses this number.",
+          "customer_own_number": "This is the customer’s own number. Assign a TradeCatch number.",
+          "owner_phone_missing": "Add a phone number for this business first.",
+          "setup_not_submitted": "The customer has not submitted a phone setup yet.",
+          "purchase_locked": "An order was already placed or is being checked.",
+          "provider_not_configured": "Ordering numbers is not configured in this environment.",
+          "no_number_available": "No number was ordered. None may be available in this area code.",
+          "provider_failed": "The provider did not confirm the order. Check the provider account.",
+          "not_ready": "This setup is not ready. See what is left before activation.",
+          "forbidden": "Your role cannot do this.",
+          "invalid": "Check the number and try again.",
+          "default": "The phone setup could not be changed. Try again."
+        },
+        "recheckCodes": "These carrier steps were checked more than four months ago. Read the carrier’s page again before you share them."
+      },
+      "check": {
+        "title": "Check forwarding automatically",
+        "intro": "We call your business number and see whether the call reaches TradeCatch. Your phone may ring. Let it ring without answering.",
+        "start": "Check my forwarding",
+        "running": "Checking",
+        "result": {
+          "pending": "We are calling your number now. This takes about a minute.",
+          "passed": "Forwarding works. Our call reached TradeCatch.",
+          "not_forwarded": "Our call did not reach TradeCatch. Forwarding looks turned off. Follow your carrier’s steps, then check again.",
+          "answered_missed_calls_only": "Someone answered our call, so we could not check forwarding. Run the check again and let the phone ring.",
+          "answered_ai_answers_all": "Our call was answered before it reached TradeCatch. Forwarding for all calls looks turned off.",
+          "busy": "Your line was busy. Try again in a few minutes.",
+          "failed": "Our call could not be placed. Try again in a few minutes."
+        },
+        "weekly": "Check every week",
+        "weeklyHint": "We call on a weekday between 10 a.m. and 4 p.m. and email you if forwarding stops working.",
+        "next": "Next check: {date}.",
+        "errors": {
+          "too_many_checks": "You reached the limit for now. Try again later.",
+          "check_in_progress": "A check is already in progress.",
+          "not_forwarding": "This line does not use call forwarding.",
+          "check_first": "Run a successful check first.",
+          "provider_failed": "Our call could not be placed. Try again in a few minutes.",
+          "default": "The check could not run. Try again."
+        }
+      }
+    },
+    "coverage": {
+      "days": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "daysShort": {
+        "0": "Sun",
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat"
+      },
+      "allDay": "All day",
+      "weekTitle": "Your week",
+      "essentialActive": "Your receptionist is currently protecting missed calls and covering your business outside working hours.",
+      "essentialPending": "Your receptionist is set to protect missed calls and cover your business outside working hours. A test call confirms it.",
+      "essentialExplained": "During business hours, your phone rings first. When you cannot answer or your business is closed, your AI receptionist takes over.",
+      "carrierSchedule": "You keep your own number, so your carrier decides which calls reach TradeCatch, and when. TradeCatch cannot see or answer a call your carrier does not forward. To change coverage by time of day, set the schedule in your carrier's or phone system's forwarding options.",
+      "downgradeNote": "If you ever move to Essential, your phone rings first during business hours and your receptionist covers missed calls, evenings, weekends and holidays. Immediate daytime answering, custom schedules and automatic booking stay with Professional. Your line keeps working while you switch.",
+      "actions": {
+        "ai_immediate": "AI answers immediately",
+        "human_first": "Your phone rings first, AI takes missed calls",
+        "human_only": "Your phone rings, then voicemail"
+      },
+      "modes": {
+        "ai_answers_all": {
+          "title": "Answer every call",
+          "body": "Your receptionist answers immediately, at any hour.",
+          "example": "Example: a customer calls at 10 a.m. while you are open. Your receptionist picks up right away."
+        },
+        "missed_calls_only": {
+          "title": "Answer missed calls only",
+          "body": "Your phone rings first while you are open. Your receptionist takes the calls you miss, and every call when you are closed.",
+          "example": "Example: you are on a ladder at 2 p.m. Your phone rings, you cannot answer, and your receptionist takes over."
+        },
+        "after_hours_only": {
+          "title": "Answer outside business hours",
+          "body": "You answer while you are open. Your receptionist covers evenings, weekends and holidays.",
+          "example": "Example: a call at 8 p.m. goes to your receptionist. A call at 11 a.m. rings your phone, then goes to voicemail."
+        },
+        "business_hours_only": {
+          "title": "Answer during business hours",
+          "body": "Your receptionist answers while you are open. Outside those hours your phone rings, then voicemail takes a message.",
+          "example": "Example: a call at 11 a.m. goes to your receptionist. A call at 8 p.m. rings your phone, then goes to voicemail."
+        },
+        "custom_schedule": {
+          "title": "Create a custom schedule",
+          "body": "Choose who answers by day, time and special date.",
+          "example": "Example: AI answers weekday mornings, your phone rings first in the afternoon, and AI covers the weekend."
+        }
+      },
+      "upgrade": {
+        "title": "Want your AI receptionist to answer every call, even while you're open? Upgrade to Professional.",
+        "locked": "included with Professional",
+        "cta": "Compare the plans",
+        "refused": "This way of answering comes with Professional. Choose one that your plan includes."
+      },
+      "ring": {
+        "label": "Ring your phone for (seconds)",
+        "hint": "From 10 to 40. Keep it shorter than your voicemail pick-up, usually 15 to 20 seconds."
+      },
+      "facts": {
+        "plan": "Plan",
+        "connection": "Connection",
+        "existingNumber": "Existing business number",
+        "lastTest": "Last successful test",
+        "never": "No test yet",
+        "now": "A call right now"
+      },
+      "transition": {
+        "title": "Your answering mode is not part of your plan",
+        "body": "Your line keeps answering as it does today, so no call is lost. To match your plan, switch to missed calls: your phone rings first during business hours, and your receptionist takes missed calls and every call when you are closed.",
+        "ready": "Your phone number is on file, so you can switch now. Place a test call afterwards.",
+        "needPhone": "Before you switch, add the phone that should ring first below.",
+        "carrier": "Your carrier's forwarding must also change to missed calls only. Change it there first, then save here and place a test call.",
+        "choose": "Switch to missed calls",
+        "chosen": "Selected. Save below to switch.",
+        "open": "Review receptionist availability"
+      },
+      "hours": {
+        "title": "Business hours",
+        "current": "{hours}",
+        "view": "See hours and holidays",
+        "edit": "Edit hours, closed days and holidays",
+        "weekly": "Weekly hours",
+        "opens": "{day}: opens at",
+        "closes": "{day}: closes at",
+        "to": "to",
+        "allDay": "Open 24 hours",
+        "nextDay": "Closes the next day",
+        "closed": "Closed",
+        "copyMonday": "Use Monday for all weekdays",
+        "closures": "Holidays and special dates",
+        "closuresHint": "Add dates when you are closed or keep shorter hours. Your receptionist covers the rest of the day.",
+        "date": "Date",
+        "label": "Name (optional)",
+        "labelPlaceholder": "Example: Canada Day",
+        "reduced": "Open for part of the day",
+        "remove": "Remove",
+        "add": "Add a date",
+        "timezone": "Time zone",
+        "timezoneHint": "Your hours follow this time zone, including daylight saving time.",
+        "save": "Save hours",
+        "saving": "Saving…",
+        "saved": "Business hours saved.",
+        "errors": {
+          "noDays": "Keep at least one day open.",
+          "date": "Choose a date for each holiday, or remove it.",
+          "duplicateDate": "The same date is listed twice. Remove one of them.",
+          "invalid": "Some hours or dates are not valid. Check them and try again.",
+          "forbidden": "Only an owner or admin can change the hours.",
+          "save": "Could not save the hours. Check your connection and try again."
+        }
+      },
+      "schedule": {
+        "title": "Your schedule",
+        "rule": "Rule {number}",
+        "start": "From",
+        "end": "To",
+        "action": "Who answers",
+        "remove": "Remove",
+        "allDay": "All day",
+        "nextDay": "Ends the next day",
+        "addRule": "Add a rule",
+        "otherwise": "The rest of the time",
+        "dates": "Special dates",
+        "datesHint": "On these dates the weekly rules do not apply.",
+        "date": "Date",
+        "addDate": "Add a special date",
+        "errors": {
+          "overlap": "Rules {rules} overlap. Change the days or times so that only one applies.",
+          "noDays": "Choose at least one day for each rule.",
+          "date": "Choose a different date for each special date.",
+          "fix": "Fix the schedule before you save."
+        }
+      },
+      "admin": {
+        "title": "AI Receptionist Availability",
+        "intro": "What the customer asked for, next to what callers really get.",
+        "loadError": "The receptionist's availability could not be loaded.",
+        "requested": "Requested mode",
+        "effective": "Working now",
+        "off": "The receptionist does not answer",
+        "unknown": "Decided by the carrier",
+        "verified": "Confirmed by a test call",
+        "unverified": "Not confirmed",
+        "upgrade": "Upgrade",
+        "upgradeTo": "Can move to {plan}",
+        "upgradeNone": "No plan above this one",
+        "configure": "Configure and test"
+      },
+      "voicemailNote": "When nobody answers and call recording is off in Privacy, no voicemail is recorded. The caller is told the call was noted, and it appears in your call history."
+    },
+    "availability": {
+      "headline": "Answering mode and hours",
+      "intro": "Choose when your receptionist answers calls, then set the hours it follows.",
+      "entitlement": "Your plan does not include the phone receptionist.",
+      "setupFirst": "Set up your phone connection before choosing when your receptionist answers. You can already save your hours below.",
+      "setupLink": "Set up your phone"
     }
   },
   "aiReceptionist": {
@@ -4558,12 +5192,12 @@
       }
     },
     "eyebrow": "Receptionist",
-    "headline": "A bilingual receptionist that answers every call, day or night.",
-    "intro": "The TradeCatch receptionist answers your calls in French or English, finds out what the caller needs, takes their details and sends you the request. Professional also schedules the appointment.",
-    "metaDescription": "The TradeCatch receptionist for Québec contractors: bilingual call answering around the clock, caller details captured and sent to you, and with Professional, appointment scheduling.",
+    "headline": "A bilingual receptionist that answers when you can't.",
+    "intro": "The TradeCatch receptionist answers in French or English, finds out what the caller needs, takes their details and sends you the request. Essential backs you up on missed calls, evenings, weekends and holidays. Professional can answer every call and schedule the appointment.",
+    "metaDescription": "The TradeCatch receptionist for Québec contractors: bilingual backup for missed calls, evenings, weekends and holidays, or a full-time receptionist that books appointments.",
     "heroPointsLabel": "What changes on day one",
     "heroPoints": [
-      "Answers day and night, including while your crew is on site",
+      "Covers missed calls, evenings, weekends and holidays",
       "French and English, offered at the start of every call",
       "Every request recorded with a summary you can read in seconds"
     ],
@@ -4632,8 +5266,8 @@
           "title": "Inbound calls",
           "purpose": "Pick up when your team cannot.",
           "items": [
-            "Answers incoming business calls day and night",
-            "Handles after-hours and overflow calls",
+            "Answers missed calls while you are open, and calls when you are closed",
+            "Professional can also answer every call, or follow your own schedule",
             "Offers French or English at the start of every call",
             "Natural conversation, interruptions handled",
             "Asks follow-up questions when an answer is incomplete",
@@ -4901,11 +5535,11 @@
     "plans": {
       "essential": {
         "name": "Essential",
-        "line": "Answers calls and captures customers"
+        "line": "Your backup receptionist"
       },
       "professional": {
         "name": "Professional",
-        "line": "Adds appointment scheduling"
+        "line": "Your full-time receptionist"
       }
     },
     "perMonth": "/ month"
@@ -5110,12 +5744,12 @@
       "professional": "Professional"
     },
     "kind": {
-      "essential": "Answers calls and captures customers",
-      "professional": "Answers calls and manages appointments"
+      "essential": "Your backup receptionist",
+      "professional": "Your full-time receptionist"
     },
     "channels": {
-      "voice-answering": "Answers calls day and night in French or English, and records every caller’s details and request.",
-      "voice-booking": "Does everything Essential does, and also books appointments straight into your Google Calendar."
+      "voice-answering": "Takes the calls you miss during business hours, and covers evenings, weekends and holidays, in French or English.",
+      "voice-booking": "Answers when you choose, from every call to a custom schedule, and books appointments in your Google Calendar."
     },
     "availability": {
       "included": "Included",
@@ -5125,22 +5759,22 @@
     },
     "capabilities": {
       "answersCalls": {
-        "label": "24/7 AI phone receptionist"
+        "label": "AI phone receptionist"
       },
       "frenchEnglish": {
-        "label": "Canadian French and English"
+        "label": "Bilingual receptionist (French and English)"
       },
       "naturalVoice": {
         "label": "Natural, professional voice"
       },
       "captureDetails": {
-        "label": "Customer name and phone number"
+        "label": "Lead capture"
       },
       "serviceRequests": {
         "label": "Service and quote requests"
       },
       "urgentRequests": {
-        "label": "Urgent requests flagged right away"
+        "label": "Emergency identification and urgent alerts"
       },
       "missedCalls": {
         "label": "Missed-call follow-up"
@@ -5170,10 +5804,10 @@
         "label": "Business information management"
       },
       "autoScheduling": {
-        "label": "Automatic appointment scheduling"
+        "label": "Automatic booking"
       },
       "googleCalendar": {
-        "label": "Google Calendar integration"
+        "label": "Calendar integration for booking"
       },
       "availabilityCheck": {
         "label": "Availability checking"
@@ -5205,6 +5839,27 @@
       "liveTransfer": {
         "label": "Live call transfer to a real person",
         "description": "Instantly transfer calls to a real person when customers request human assistance."
+      },
+      "missedCallAnswering": {
+        "label": "Missed-call answering"
+      },
+      "afterHoursAnswering": {
+        "label": "After-hours answering"
+      },
+      "weekendHolidayAnswering": {
+        "label": "Weekend and holiday coverage"
+      },
+      "immediateAnswering": {
+        "label": "Immediate daytime AI answering"
+      },
+      "customSchedules": {
+        "label": "Custom AI schedules"
+      },
+      "appointmentRequests": {
+        "label": "Appointment requests"
+      },
+      "emergencyBridging": {
+        "label": "Emergency call bridging"
       }
     },
     "addOns": {

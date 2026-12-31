@@ -1,7 +1,15 @@
 import { readJsonBounded } from "@/lib/request-body";
+import { forwardingCheckNumber } from "@/product/phone-setup/forwarding-call";
 import { NextRequest, NextResponse } from "next/server";
 import { allows } from "@/product/security/permissions";
-import { voiceCapabilitiesForPlan } from "@/product/receptionist/plan-limits";
+import { effectiveHours } from "@/product/business-hours/service";
+import {
+  lockedVoiceSettingChanges,
+  lockedVoiceSettingsBody,
+  voiceCapabilitiesForPlan,
+} from "@/product/receptionist/plan-limits";
+import type { ClientAccount } from "@/product/missed-call/types";
+import type { Organization } from "@/product/saas/types";
 import {
   defaultProfileSettings,
   validateProfile,
@@ -9,7 +17,6 @@ import {
   type ReceptionistProfile,
 } from "@/product/receptionist/profile";
 import { getReceptionistRuntime } from "@/product/receptionist/runtime";
-import type { PlanId } from "@/product/saas/entitlements";
 import {
   aiCallHandlingUpdateSchema,
   applyAiCallHandlingUpdate,
@@ -27,11 +34,11 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 /**
- * AI Call Handling: Missed Calls Only / AI Answers All Calls, the
+ * When the receptionist answers (the answering mode and its schedule), the
  * personal-contacts list, and the test call that verifies the routing.
  *
  * GET   the requested mode, effective mode and setup status.
- * PUT   save the mode and contacts (owner/admin; plans with voice only).
+ * PUT   save the mode and contacts (owner/admin; only modes the plan includes).
  * POST  { action: "start_test" | "check_test" | "check_number" }.
  *
  * Nothing here changes Twilio, the SIP trunk or carrier forwarding: the
@@ -52,14 +59,20 @@ function transferTargets(settings: ProfileSettings): (string | undefined)[] {
 }
 
 function viewFor(input: {
-  plan: PlanId | undefined;
+  organization: Organization;
+  client: ClientAccount | null;
   profile: ReceptionistProfile | null;
   settings: ProfileSettings;
   phone: PhoneSettings;
   canEdit: boolean;
 }) {
   return buildAiCallHandlingView({
-    plan: input.plan,
+    ...effectiveHours({
+      settings: input.settings,
+      client: input.client,
+      organizationTimezone: input.organization.timezone,
+    }),
+    plan: input.organization.plan,
     activated: input.profile?.activated ?? false,
     tradecatchNumberE164:
       input.phone.tradecatchNumberE164 || input.profile?.phoneNumberE164,
@@ -101,7 +114,8 @@ export async function GET(request: NextRequest, { params }: Params) {
   return NextResponse.json({
     ok: true,
     aiCallHandling: viewFor({
-      plan: access.organization.plan,
+      organization: access.organization,
+      client: await loadClientForOrg(access.organization),
       profile,
       settings,
       phone,
@@ -192,22 +206,37 @@ export async function PUT(request: NextRequest, { params }: Params) {
   // The same save-time checks as every other receptionist setting, so a
   // save can never leave a live line with a config that fails to build.
   const nextSettings = { ...settings, phoneSettings: applied.phone };
-  const checked = validateProfile(
-    {
-      organizationId: id,
-      phoneNumberE164: profile?.phoneNumberE164,
-      activated: profile?.activated ?? false,
-      settings: nextSettings,
-      updatedAt: new Date().toISOString(),
-    },
-    { client, capabilities: voiceCapabilitiesForPlan(plan) },
+  const locked = lockedVoiceSettingChanges(plan, settings, nextSettings);
+  if (locked.length > 0) {
+    return NextResponse.json(lockedVoiceSettingsBody(locked), { status: 403 });
+  }
+  // Only what this change breaks: a line that is not fully set up yet must
+  // still be able to choose its mode and hours.
+  const problems = (candidate: typeof settings) => {
+    const checked = validateProfile(
+      {
+        organizationId: id,
+        phoneNumberE164: profile?.phoneNumberE164,
+        activated: profile?.activated ?? false,
+        settings: candidate,
+        updatedAt: new Date().toISOString(),
+      },
+      { client, capabilities: voiceCapabilitiesForPlan(plan) },
+    );
+    return checked.ok ? [] : checked.issues;
+  };
+  const known = new Set(
+    problems(settings).map((i) => `${i.field}:${i.message}`),
   );
-  if (!checked.ok) {
+  const introduced = problems(nextSettings).filter(
+    (i) => !known.has(`${i.field}:${i.message}`),
+  );
+  if (introduced.length > 0) {
     return NextResponse.json(
       {
         error: "Invalid call handling settings.",
         code: "invalid",
-        issues: checked.issues.map((i) => ({
+        issues: introduced.map((i) => ({
           field: i.field,
           code: "invalid",
         })),
@@ -227,7 +256,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
     ok: true,
     routingChanged: applied.routingChanged,
     aiCallHandling: viewFor({
-      plan,
+      organization: access.organization,
+      client,
       profile: await runtime.profileStore.getProfile(id),
       settings: saved,
       phone: applied.phone,
@@ -276,6 +306,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   let phone = parsePhoneSettings(settings.phoneSettings);
   const tradecatch = phone.tradecatchNumberE164 || profile?.phoneNumberE164;
   const now = new Date();
+  const client = await loadClientForOrg(access.organization);
   let test: ReturnType<typeof observeTestCall> | undefined;
 
   if (action === "start_test") {
@@ -291,15 +322,29 @@ export async function POST(request: NextRequest, { params }: Params) {
     phone = { ...phone, routingTestStartedAt: now.toISOString() };
     await persistPhone(id, profile, settings, phone, access.userEmail);
   } else if (action === "check_test") {
-    const client = await loadClientForOrg(access.organization);
-    const view = viewFor({ plan, profile, settings, phone, canEdit: true });
+    const view = viewFor({
+      organization: access.organization,
+      client,
+      profile,
+      settings,
+      phone,
+      canEdit: true,
+    });
     const sessions = client
       ? await runtime.store.listSessions({
           clientAccountId: client.id,
           limit: 25,
         })
       : [];
-    test = observeTestCall({ phone, mode: view.requestedMode, sessions, now });
+    test = observeTestCall({
+      phone,
+      mode: view.requestedMode,
+      sessions,
+      now,
+      businessHours: view.businessHours,
+      timezone: view.timezone,
+      requireForwardingProof: forwardingCheckNumber() !== null,
+    });
     if (test.status === "verified") {
       phone = {
         ...phone,
@@ -324,7 +369,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     ok: true,
     ...(test ? { test } : {}),
     aiCallHandling: viewFor({
-      plan,
+      organization: access.organization,
+      client,
       profile: latest,
       settings: latest?.settings ?? settings,
       phone,

@@ -6,6 +6,9 @@ import { CheckoutReturnWatcher } from "@/components/app/CheckoutReturnWatcher";
 import { InstallationCheckoutButton } from "@/components/app/InstallationCheckoutButton";
 import { FullMessagesProvider } from "@/components/FullMessagesProvider";
 import { Link } from "@/i18n/navigation";
+import { answeringModeAllowed } from "@/product/receptionist/plan-limits";
+import { getReceptionistRuntime } from "@/product/receptionist/runtime";
+import { parsePhoneSettings } from "@/product/telephony/phone-settings";
 import { orgHasFeature } from "@/product/saas/entitlements";
 import { PLAN_PRICES, formatPlanPrice } from "@/lib/plans";
 import { ADD_ONS, describePlan } from "@/product/saas/plan-catalog";
@@ -46,6 +49,16 @@ export default async function BillingPage({
         listOverages(org.id).catch(() => []),
       ])
     : [null, null, [], []];
+  // After a downgrade the live line keeps its old way of answering until the owner
+  // changes it. Say so here, where the plan is.
+  const savedMode = org
+    ? await getReceptionistRuntime()
+        .profileStore.getProfile(org.id)
+        .then((p) => p?.activated ? parsePhoneSettings(p.settings.phoneSettings).aiCallMode : undefined)
+        .catch(() => undefined)
+    : undefined;
+  const mustSwitch = Boolean(org && savedMode && !answeringModeAllowed(org.plan, savedMode));
+  const coverageT = await getTranslations("app.coverage");
   // Name, price and features come from the same catalog the website uses.
   const plan = org ? describePlan(org.plan) : null;
   const formatDate = (iso: string) =>
@@ -147,6 +160,18 @@ export default async function BillingPage({
                     {t("billingComparePlans")}
                   </Link>
                 </p>
+              ) : null}
+              {card.professionalNote || mustSwitch ? null : (
+                <p className="mt-3 text-sm text-navy/70">{coverageT("downgradeNote")}</p>
+              )}
+              {mustSwitch ? (
+                <div role="note" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                  <p className="font-semibold">{coverageT("transition.title")}</p>
+                  <p className="mt-1">{coverageT("transition.body")}</p>
+                  <Link href="/app/calls/settings" className="inline-flex min-h-11 items-center font-semibold underline">
+                    {coverageT("transition.open")}
+                  </Link>
+                </div>
               ) : null}
               {confirmed ? (
                 <p role="status" className="mt-3 text-sm font-semibold text-green-800">

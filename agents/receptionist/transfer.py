@@ -483,21 +483,72 @@ def transfer_announcement(
 
 HOLD_ONLY = {"fr": "Donnez-moi une petite seconde.", "en": "Please give me a second."}
 
+# Said by code when the caller described a danger and nobody told them about 911 yet.
+_LEAVE_FIRST = {
+    "fr": "Par sécurité, sortez du bâtiment tout de suite. ",
+    "en": "For your safety, leave the building right away. ",
+}
+_CALL_911 = {
+    "fr": "Si quelqu'un est en danger immédiat, raccrochez et composez le 9-1-1.",
+    "en": "If anyone is in immediate danger, hang up and dial 9-1-1.",
+}
 
-def hold_line(language: str | None, emergency: bool) -> str:
+
+def safety_line(language: str | None, *, leave: bool = False) -> str:
+    """The fixed 911 sentence. `leave`: gas, carbon monoxide or fire, get out first."""
+    code = announcement_language(language)
+    return (_LEAVE_FIRST[code] if leave else "") + _CALL_911[code]
+
+
+_SAYS_911 = re.compile(r"\b9[ .-]?1[ .-]?1\b|\bneuf[ -]un[ -]un\b|\bnine[ -]one[ -]one\b", re.I)
+
+
+def says_911(text: str | None) -> bool:
+    return bool(_SAYS_911.search(text or ""))
+
+
+def say_exactly(language: str | None, sentence: str) -> str:
+    """Instruction for a voice that only speaks through its model."""
+    return (
+        f"Say exactly this to the caller, in {_LANGUAGE_NAMES[announcement_language(language)]}, "
+        f'word for word, and nothing else: "{sentence}"'
+    )
+
+
+def hold_line(language: str | None, emergency: bool, first: str = "") -> str:
     """Instruction for the voice model: speak the fixed announcement, word for word.
+    `first`: a fixed sentence to say before it.
 
     `language` is the call's current language code ("fr" or "en"), the one the
     language menu and set_language keep up to date.
     """
     code = announcement_language(language)
-    sentence = transfer_announcement(code, emergency)
+    sentence = f"{first} {transfer_announcement(code, emergency)}".strip()
     who = "the emergency contact" if emergency else "a member of the team"
     return (
         f"Say exactly this sentence to the caller, in {_LANGUAGE_NAMES[code]}, word for word, "
         f"and nothing else: \"{sentence}\" "
         f"(You are now trying to reach {who}; the caller must stay on the line. "
         "Do not say they are connected, do not add any words, and do not ask a question.)"
+    )
+
+
+def rounds_spent_message(*, emergency: bool) -> str:
+    """Nothing was dialed this time: the lines were already tried on this call. Saying
+    "nobody answered" again would be untrue."""
+    return (
+        "NO line was rung this time: the team was already tried on this call and could not "
+        "be reached. The transfer did NOT connect. Do not say that you tried again or that "
+        "nobody answered just now. "
+        + (
+            "This is an emergency: tell the caller to hang up and call 911 now if anyone is in "
+            "danger, and that the owner is being alerted right away. Make sure you have their "
+            "callback number and the address."
+            if emergency
+            else "Say the team is still not available, and make sure you have the caller's name, "
+            "callback number and reason (record_details), then call request_callback."
+        )
+        + " Do not try to transfer again."
     )
 
 

@@ -485,6 +485,9 @@ export function createPostgresGrowthStore(
         `INSERT INTO tc_timeline_events (
            id, organization_id, kind, ref_id, title, detail, actor, at
          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title, detail = EXCLUDED.detail, at = EXCLUDED.at
+         WHERE tc_timeline_events.organization_id = EXCLUDED.organization_id
          RETURNING *`,
         [
           id,

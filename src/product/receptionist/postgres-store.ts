@@ -138,6 +138,19 @@ export function createPostgresReceptionistStore(
       return res.rows.map(mapRow);
     },
 
+    async listPendingFollowUps(sinceIso, nowIso, limit) {
+      // Both sides of the last comparison are ISO-8601 UTC text, which sorts by time.
+      const res = await pool.query(
+        `SELECT * FROM rc_call_sessions
+         WHERE finalized_at >= $1
+           AND data->'followUp'->>'status' = 'pending'
+           AND COALESCE(data->'followUp'->>'nextAttemptAt', '') <= $2::text
+         ORDER BY finalized_at ASC LIMIT $3`,
+        [sinceIso, nowIso, limit],
+      );
+      return res.rows.map(mapRow);
+    },
+
     async listWithRetryableNotifications(sinceIso, limit) {
       const res = await pool.query(
         `SELECT * FROM rc_call_sessions

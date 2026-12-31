@@ -211,15 +211,9 @@ The LiveKit inbound trunk `ST_SRLKTaYtdLkd` has no allowed addresses and no dige
 
 Dial from the business phone. TradeCatch cannot set or read the carrier's forwarding. That is why a forwarded mode stays "unknown" until a test call arrives.
 
-| Purpose | GSM code (most Canadian carriers) |
-|---|---|
-| No answer | `**61*NUMBER#` |
-| Busy / declined | `**67*NUMBER#` |
-| Off / unreachable | `**62*NUMBER#` |
-| All calls (AI Answers All) | `**21*NUMBER#` |
-| Cancel all forwarding | `##002#` |
+Codes differ between carriers. The customer sees the steps for their own carrier in Phone settings; the sources are in `src/product/phone-setup/carriers.ts`. See [Phone setup](phone-setup.md).
 
-NUMBER is the TradeCatch number's 10 digits. Codes vary between carriers, plans and landlines. With forwarding, the dashboard setting describes what the owner configured on the carrier side. It does not change it.
+With forwarding, the dashboard setting describes what the owner configured on the carrier side. It does not change it.
 
 ## Staging real-call procedure (owner-run, own phones only)
 
@@ -270,4 +264,4 @@ Record each result (pass or fail, plus the CallSid) before enabling a real custo
 - **Mode only**: the owner selects AI Answers All Calls and saves, or switches the voice engine back to Gather. Takes effect on the next call (runtime refresh ≤ 30 s).
 - **Hand-off**: `npx wrangler secret delete RECEPTIONIST_LIVEKIT_SIP_HOST`. The AI leg falls back to the built-in receptionist.
 - **Code**: redeploy the previous Worker and agent versions. Stored new fields are optional and ignored by older code, so no data rollback is needed.
-- **Carrier**: the owner dials `##002#` to cancel forwarding.
+- **Carrier**: the owner cancels forwarding with their own carrier's steps, shown in Phone settings.

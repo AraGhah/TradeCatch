@@ -156,7 +156,13 @@ describe("plan catalog", () => {
         ),
         row.capabilityId,
       );
-      if (capability.group === "appointments") {
+      const professionalOnly = [
+        "immediateAnswering",
+        "customSchedules",
+        "autoScheduling",
+        "googleCalendar",
+      ].includes(row.capabilityId);
+      if (capability.group === "appointments" || professionalOnly) {
         assert.deepEqual(row.values, ["n", "y"], `${row.capabilityId} is Professional only`);
       } else {
         assert.deepEqual(row.values, ["y", "y"], `${row.capabilityId} is in both plans`);

@@ -15,6 +15,26 @@ export const STATUS_RETRY_DELAYS_MS: readonly number[] = [150, 600];
  * the caller's number and opened as an incident, and the call stays
  * unfinalized so the stale-call sweep (or Twilio's next callback) completes it.
  */
+/** Within the 30 s a Cloudflare Worker may keep working after its answer. */
+export const VOICEMAIL_WAIT_MS = 15_000;
+
+/** Give a recording time to arrive before the call is summarized. Never throws. */
+export async function waitForVoicemail(
+  engine: Pick<ReceptionistEngine, "mayStillGetVoicemail">,
+  callSid: string,
+  sleep: (ms: number) => Promise<unknown> = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<void> {
+  try {
+    for (let waited = 0; waited < VOICEMAIL_WAIT_MS; waited += 1000) {
+      if (!(await engine.mayStillGetVoicemail(callSid))) return;
+      await sleep(1000);
+    }
+  } catch {
+    // Not knowing is no reason to hold the call back.
+  }
+}
+
 export async function recordCallStatus(
   engine: Pick<ReceptionistEngine, "handleCallStatus">,
   input: Parameters<ReceptionistEngine["handleCallStatus"]>[0],

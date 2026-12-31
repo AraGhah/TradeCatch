@@ -36,6 +36,8 @@ const PROFESSIONAL_ONLY: FeatureId[] = [
   "AI_PHONE_BOOKING",
   "AI_CALL_TRANSFER",
   "AI_EMERGENCY_ROUTING",
+  "AI_IMMEDIATE_ANSWERING",
+  "AI_CUSTOM_SCHEDULES",
 ];
 
 const SECRET = "plan-access-control-unit-secret-not-for-production";

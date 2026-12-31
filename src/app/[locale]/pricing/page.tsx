@@ -20,9 +20,11 @@ import {
   ReferralProgramTeaser,
   type ReferralProgramTeaserCopy,
 } from "@/components/ReferralProgramTeaser";
+import { CoverageTimeline, type CoverageTimelineCopy } from "@/components/CoverageTimeline";
+import { NumberChoiceSection, type NumberChoiceCopy } from "@/components/NumberChoiceSection";
 import { RoiCalculatorBlock } from "@/components/roi-calculator/RoiCalculatorBlock";
 import { schedulingVerified } from "@/lib/launch-flags";
-import { comparisonRowsFromCatalog } from "@/lib/plan-marketing";
+import { comparisonRowsFromCatalog, PHONE_SETUP_COMPARISON_ROWS } from "@/lib/plan-marketing";
 import { planDisplayName } from "@/lib/plan-names";
 import {
   formatPlanMoney,
@@ -32,6 +34,7 @@ import {
 } from "@/lib/plans";
 import { buildMetadata } from "@/lib/seo";
 import {
+  getCapability,
   hasReceptionistModeChoice,
   isCapabilityIncluded,
   PLAN_ORDER,
@@ -39,6 +42,7 @@ import {
   REFERRAL_ESSENTIAL_REWARD_CENTS,
   REFERRAL_PROFESSIONAL_REWARD_CENTS,
   REFERRAL_WEBSITE_BONUS_CENTS,
+  type CapabilityGroup,
   type PlanId,
 } from "@/product/saas/plan-catalog";
 
@@ -63,7 +67,13 @@ type TierCopy = {
 /** The plan-dependent copy under pricing.planExtras. */
 type PlanExtrasCopy = {
   receptionistChoice: { title: string; items: string[] };
-  liveTransfer: { title: string; label: string; description: string; exclusive: string };
+  liveTransfer: {
+    title: string;
+    label: string;
+    description: string;
+    exclusive: string;
+    routing: string;
+  };
 };
 
 /**
@@ -81,7 +91,10 @@ function planExtras(plan: PlanId, copy: PlanExtrasCopy) {
       ? [
           {
             title: copy.liveTransfer.title,
-            items: [`${copy.liveTransfer.label}: ${copy.liveTransfer.description}`],
+            items: [
+              `${copy.liveTransfer.label}: ${copy.liveTransfer.description}`,
+              copy.liveTransfer.routing,
+            ],
           },
         ]
       : []),
@@ -178,12 +191,13 @@ export default async function PricingPage({
         ],
       },
       includesPrevious: tier.includesPrevious,
-      groups: [...extras.groups, ...tier.groups],
+      groups: [...tier.groups, ...extras.groups],
       // The plan travels with the demo request so the lead stays attributable.
       cta: {
         label: tier.ctaLabel ?? t("cta"),
         href: { pathname: "/book-audit", query: { plan: planId } },
       },
+      assurance: t("numberChoice.cardLine"),
       footnote: (
         <a
           href="#website-service"
@@ -203,15 +217,37 @@ export default async function PricingPage({
   // enforces, so it cannot show Essential with a feature it does not have.
   const comparisonCopy = t.raw("comparison") as Omit<
     PlanComparisonData,
-    "columns" | "rows"
+    "columns" | "groups"
   >;
+  const catalogRows = comparisonRowsFromCatalog();
+  const capabilityRows = (group: CapabilityGroup) =>
+    catalogRows
+      .filter((row) => getCapability(row.capabilityId).group === group)
+      .map((row) => ({
+        feature: plans(`capabilities.${row.capabilityId}.label`),
+        values: row.values,
+      }));
+  const numberRows = (about: "number" | "setup") =>
+    PHONE_SETUP_COMPARISON_ROWS.filter((row) => row.about === about).map((row) => ({
+      feature: t(`comparison.phoneRows.${row.id}`),
+      values: PLAN_ORDER.map(() => row.mark),
+    }));
   const comparison: PlanComparisonData = {
     ...comparisonCopy,
     columns: PLAN_ORDER.map((id) => plans(`names.${id}`)),
-    rows: comparisonRowsFromCatalog().map((row) => ({
-      feature: plans(`capabilities.${row.capabilityId}.label`),
-      values: row.values,
-    })),
+    groups: [
+      {
+        title: t("comparison.groups.availability"),
+        rows: [...numberRows("number"), ...capabilityRows("availability")],
+      },
+      { title: t("comparison.groups.phone"), rows: numberRows("setup") },
+      ...(["answering", "dashboard", "appointments"] as const)
+        .map((group) => ({
+          title: t(`comparison.groups.${group}`),
+          rows: capabilityRows(group),
+        }))
+        .filter((group) => group.rows.length > 0),
+    ],
   };
 
   const faqSchema = {
@@ -294,6 +330,12 @@ export default async function PricingPage({
               ))}
             </ul>
             <p className="m-0 text-center text-[13.5px] text-muted">{t("reassurance")}</p>
+            <div className="mt-[clamp(40px,5vw,64px)]">
+              <CoverageTimeline copy={t.raw("timeline") as CoverageTimelineCopy} />
+            </div>
+            <div className="mt-[clamp(40px,5vw,64px)] mb-[clamp(16px,2vw,28px)]">
+              <NumberChoiceSection copy={t.raw("numberChoice") as NumberChoiceCopy} />
+            </div>
             <div className="mt-[clamp(24px,3vw,36px)]">
               <WebsiteServiceAddOn copy={websiteServiceCopy} />
             </div>

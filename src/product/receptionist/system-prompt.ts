@@ -14,6 +14,7 @@
  * as examples of wording for the model to fill in from the conversation.
  */
 
+import { hoursByTimes, type BusinessHours } from "@/product/business-hours/model";
 import { receptionistNameOrDefault } from "./persona";
 
 export const PROMPT_PLACEHOLDERS = [
@@ -141,7 +142,8 @@ Recognize them at once. Very short, calm sentences; safety first; skip routine q
 
 # TRANSFERS AND MESSAGES
 
-* When the caller asks for a real person, the owner, a technician or a department and a transfer is available, transfer without more questions.
+* When the caller asks to speak with a person, the owner or a department and a transfer is available, transfer at once.
+* "Send a technician" is an appointment. If they want "a specialist", ask: a visit, or a person now?
 * If the transfer is not answered or fails, say so, apologize briefly, and offer to take a message or a callback.
 * For a message, take the name, callback number, reason and urgency, and read the number back. Never guarantee a callback time you cannot verify.
 
@@ -200,15 +202,28 @@ const DAY_NAMES = [
 ];
 
 /** "Monday to Friday, 08:00–17:00" (consecutive days collapse into a range). */
-export function formatBusinessHours(hours: {
-  start: string;
-  end: string;
-  days: number[];
-}): string {
-  const days = [...new Set(hours.days)]
-    .filter((d) => d >= 0 && d <= 6)
-    .sort((a, b) => a - b);
-  if (days.length === 0) return "";
+export function formatBusinessHours(hours: BusinessHours): string {
+  return hoursByTimes(hours)
+    .map(({ range, days }) => formatDays(days, range))
+    .join("; ");
+}
+
+const MAX_CLOSURES_IN_PROMPT = 20;
+
+/** The weekly hours, then the dates that differ, so callers hear about holidays. */
+function hoursWithClosures(hours: BusinessHours): string {
+  const dates = [...(hours.closures ?? [])]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-MAX_CLOSURES_IN_PROMPT)
+    .map(({ date, label, hours: open }) => {
+      const what = open ? `open ${open.start}-${open.end}` : "closed";
+      return `${date} ${what}${label ? ` (${label})` : ""}`;
+    });
+  const weekly = formatBusinessHours(hours);
+  return dates.length ? `${weekly}. Exceptions: ${dates.join(", ")}` : weekly;
+}
+
+function formatDays(days: number[], hours: { start: string; end: string }): string {
   const runs: number[][] = [];
   for (const d of days) {
     const last = runs.at(-1);
@@ -243,7 +258,7 @@ export type PromptValueSource = {
   hasEmergencyLine: boolean;
   appointmentAvailability?: string;
   phoneBooking: boolean;
-  businessHours: { start: string; end: string; days: number[] };
+  businessHours: BusinessHours;
   timezone: string;
 };
 
@@ -257,7 +272,7 @@ export function buildPromptValues(source: PromptValueSource): PromptValues {
     Company: source.businessName,
     ReceptionistName: receptionistNameOrDefault(source.receptionistName),
     Services: source.services.join(", "),
-    BusinessHours: formatBusinessHours(source.businessHours),
+    BusinessHours: hoursWithClosures(source.businessHours),
     ServiceArea: source.serviceAreas.join(", "),
     BusinessAddress: source.businessAddress,
     BusinessPhone: source.businessPhone,

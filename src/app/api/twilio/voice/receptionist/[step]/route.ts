@@ -9,7 +9,10 @@ import {
   receptionistErrorCode,
 } from "@/product/receptionist/diagnostics";
 import { getReceptionistRuntime } from "@/product/receptionist/runtime";
-import { recordCallStatus } from "@/product/receptionist/status-recorder";
+import {
+  recordCallStatus,
+  waitForVoicemail,
+} from "@/product/receptionist/status-recorder";
 import type {
   CallSession,
   ReceptionistConfig,
@@ -27,6 +30,8 @@ import {
   type RelayLeg,
 } from "@/product/telephony/conversation-relay";
 import { planToRelay } from "@/product/telephony/relay-plan";
+import { takeForwardingCheckCall } from "@/product/phone-setup/forwarding-check";
+import { forwardingCheckDeps } from "@/product/phone-setup/runtime";
 import { callEventId } from "@/product/telephony/call-events";
 import {
   recordDialEvents,
@@ -144,11 +149,41 @@ function callbackUrlFor(request: NextRequest): TwimlCallbackUrl {
  * Outside a request scope (tests, scripts) fall back to running inline so the
  * work is never silently dropped.
  */
-async function deferTask(task: () => Promise<void>): Promise<void> {
+async function deferTask(
+  task: (background: boolean) => Promise<void>,
+): Promise<void> {
   try {
-    after(task);
+    after(() => task(true));
   } catch {
-    await task();
+    // The provider is waiting on this one: the task must not dawdle.
+    await task(false);
+  }
+}
+
+/** How long a caller may wait for a server that does not know their number to load it. */
+const LINE_RELOAD_BUDGET_MS = 1200;
+
+/**
+ * refresh() never waits for another request's load, so a server that has just
+ * started can hold no profiles while one is running, and every call it gets would
+ * be refused. A dialed number it does not know is checked against this request's
+ * own load first, for a bounded time: the caller is listening to silence.
+ */
+async function loadUnknownLine(
+  runtime: ReturnType<typeof getReceptionistRuntime>,
+  toE164: string,
+): Promise<void> {
+  if (!toE164 || runtime.engine.resolveConfig(toE164)) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      runtime.refresh(true),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LINE_RELOAD_BUDGET_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -211,6 +246,22 @@ async function handlePost(
     return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
   }
 
+  // TradeCatch's own forwarding check: note that it arrived, then refuse it. It
+  // is not a customer, so nothing is answered, recorded or notified.
+  if (step === "incoming" || step === "status") {
+    const checkCall = await takeForwardingCheckCall(forwardingCheckDeps, {
+      from: form.From || form.Caller,
+      to: form.To || form.Called || "",
+    });
+    if (checkCall) {
+      return step === "status"
+        ? emptyTwiml()
+        : xml(
+            `<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>`,
+          );
+    }
+  }
+
   const callbackUrl = callbackUrlFor(request);
   const render = (plan: VoicePlan) => xml(renderTwiml(plan, callbackUrl));
   const sessionId = request.nextUrl.searchParams.get("session")?.trim() || null;
@@ -225,6 +276,9 @@ async function handlePost(
     runtime = getReceptionistRuntime();
     // Pick up tenant profile edits / activations (cached ~30 s per instance).
     await runtime.refresh();
+    if (step !== "screen" && step !== "screen_result") {
+      await loadUnknownLine(runtime, form.To || form.Called || "");
+    }
   } catch (bootErr) {
     // Never return this text to the caller — it is internal ops telemetry only.
     const bootErrorDetail = receptionistErrorCode(bootErr);
@@ -422,13 +476,16 @@ async function handlePost(
 
       case "voicemail":
         if (!sessionId) {
-          // Fail-safe voicemail with no session: keep the recording visible to ops.
-          logReceptionistDiagnostic({
-            event: "orphan_voicemail",
-            code: "MISSING_SESSION_ID",
-            callSid: form.CallSid,
-          });
-          return render({ sessionId: null, verbs: [{ verb: "hangup" }] });
+          return render(
+            await engine.handleUnlinkedVoicemail({
+              callSid: form.CallSid ?? "",
+              fromE164: form.From || form.Caller || "",
+              toE164: form.To || form.Called || "",
+              recordingUrl: form.RecordingUrl,
+              durationSeconds: num(form.RecordingDuration),
+              defer: (task) => void deferTask(task),
+            }),
+          );
         }
         return render(
           await engine.handleVoicemail({
@@ -450,7 +507,9 @@ async function handlePost(
             !form.ParentCallSid &&
             !(form.Direction ?? "").startsWith("outbound");
           // Summaries + notifications can take a few seconds; respond first.
-          await deferTask(async () => {
+          await deferTask(async (background) => {
+            if (background && inboundParent && callStatus === "completed")
+              await waitForVoicemail(engine, callSid);
             await recordCallStatus(engine, {
               callSid,
               callStatus,

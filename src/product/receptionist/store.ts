@@ -40,6 +40,15 @@ export type ReceptionistStore = {
     beforeIso: string,
     limit: number,
   ): Promise<CallSession[]>;
+  /**
+   * Calls finalized since `sinceIso` whose follow-up is still pending and may be
+   * started again at `nowIso` (oldest first).
+   */
+  listPendingFollowUps(
+    sinceIso: string,
+    nowIso: string,
+    limit: number,
+  ): Promise<CallSession[]>;
   /** Clear transcript + slot PII for finalized calls of a config ended before `beforeIso`. */
   purgeTranscripts(configId: string, beforeIso: string): Promise<number>;
   /**
@@ -133,6 +142,20 @@ export function createMemoryReceptionistStore(): ReceptionistStore {
     async listStaleUnfinalized(beforeIso, limit) {
       return Array.from(byId.values())
         .filter((s) => !s.finalizedAt && s.updatedAt < beforeIso)
+        .slice(0, limit)
+        .map(clone);
+    },
+
+    async listPendingFollowUps(sinceIso, nowIso, limit) {
+      return Array.from(byId.values())
+        .filter(
+          (s) =>
+            s.finalizedAt &&
+            s.finalizedAt >= sinceIso &&
+            s.followUp?.status === "pending" &&
+            (s.followUp.nextAttemptAt ?? "") <= nowIso,
+        )
+        .sort((a, b) => (a.finalizedAt ?? "").localeCompare(b.finalizedAt ?? ""))
         .slice(0, limit)
         .map(clone);
     },

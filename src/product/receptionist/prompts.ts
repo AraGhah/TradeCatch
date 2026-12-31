@@ -201,6 +201,11 @@ export const PHRASES = {
     fr: "Nous n'avons pas pu prendre votre message, mais notre équipe verra votre appel et vous recontactera. Au revoir.",
     en: "We couldn't take your message, but our team will see your call and get back to you. Goodbye.",
   },
+  /** The dialed number belongs to no business we know: nobody would hear a message. */
+  callBackLater: {
+    fr: "Désolée, nous éprouvons un problème technique. Veuillez rappeler un peu plus tard. Au revoir.",
+    en: "Sorry, we're having a technical issue. Please call back a little later. Goodbye.",
+  },
   voicemailThanks: {
     fr: "Merci, votre message a été transmis à l'équipe. Au revoir.",
     en: "Thank you, your message has been sent to the team. Goodbye.",

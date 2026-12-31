@@ -118,7 +118,7 @@ export type { SimulationFinalStatus };
 export type SimulationTermination = CallTermination;
 
 export type SimulationRouting = {
-  action: "ring_human" | "ai" | "reject";
+  action: "ring_human" | "ai" | "reject" | "voicemail";
   reason: string;
   afterHours: boolean;
   ringsFirst: boolean;
@@ -297,7 +297,7 @@ export async function runSimulatedPhoneScenario(input: {
     throw new LiveTestError(
       "call_not_answered_now",
       `The receptionist is set to answer calls ${config.callHandlingMode === "business_hours" ? "during business hours only" : config.callHandlingMode === "after_hours" ? "after hours only" : "in a mode that does not apply right now"}, and a call arriving now would not be answered. Change the call handling mode, or run the test at a time it answers.`,
-      { callHandlingMode: config.callHandlingMode },
+      { callHandlingMode: config.callHandlingMode, aiCallMode: config.aiCallMode },
     );
   }
 

@@ -43,6 +43,25 @@ Safety rules (enforced in code, not prompts):
 - Twilio webhooks reuse `assertTwilioWebhook` (fail-closed in production).
   Production refuses the in-memory session store.
 
+What the owner is owed survives a failure:
+
+- The owner's message, the contact and the CRM entry are part of the call
+  (`CallSession.followUp`). A step that fails is retried by the tick for about a day,
+  then reported once as a platform incident. Usage is counted only the first time.
+- The voice agent posts what it knows during the call
+  (`/api/receptionist/agent/draft`, stored only) and the finished call at the end
+  (`/api/receptionist/agent/report`, retried for about a minute and a half). If its
+  server dies, the tick closes the call from the last draft.
+- A line that is not loaded (switched off, or settings that no longer pass
+  validation) still logs its calls, and keeps a voicemail when call recording is on.
+  An unknown number is told to call back later and is never recorded.
+- One call, one alert: a caller invited to leave a message is announced when the
+  message arrives or the call ends (about 15 seconds are allowed for it). A
+  recording later than that stays on the call record and sends nothing more.
+- Saved settings that stop being valid (a plan change, too many facts) are reduced
+  until they load, instead of silencing the line. A platform incident names what
+  was left out.
+
 ## Setup
 
 1. `npm run db:schema` (adds `rc_call_sessions`, migration `006_ai_receptionist`).
@@ -52,7 +71,8 @@ Safety rules (enforced in code, not prompts):
 3. Enable a profile — either `RECEPTIONIST_ENABLED=1` (derived from the Module A
    client) or `RECEPTIONIST_CONFIG_JSON`.
 4. Cron: `/api/receptionist/tick` runs every 15 minutes (already in
-   `wrangler.jsonc` schedules) to finalize lost calls and purge transcripts.
+   `wrangler.jsonc` schedules) to finalize lost calls, retry owner messages that did not
+   go out, and purge transcripts.
 5. Try it locally without Twilio:
 
 ```bash

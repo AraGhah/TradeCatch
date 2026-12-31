@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useState } from "react";
+import { describeHours } from "@/product/business-hours/format";
+import type { BusinessHours } from "@/product/business-hours/model";
 import type { ProfileSettings } from "@/product/receptionist/profile";
 import type { VoiceCapabilities } from "@/product/receptionist/plan-limits";
 import {
@@ -21,7 +23,7 @@ import { APP_CARD } from "@/components/app/card-classes";
 import { TransferSettingsSection } from "@/components/app/TransferSettingsSection";
 import { transferDraft, transferPatch } from "@/components/app/transfer-draft";
 
-type Hours = { start: string; end: string; days: number[] };
+type Hours = BusinessHours;
 
 type FaqRow = {
   question: string;
@@ -66,6 +68,7 @@ export function ReceptionistSettingsForm({
 }) {
   const t = useTranslations("app.receptionist");
   const tFeedback = useTranslations("feedback");
+  const locale = useLocale();
   const router = useRouter();
   const canPhoneBook = voiceCapabilities?.phoneBooking !== false;
   const canTransfer = voiceCapabilities?.transfer !== false;
@@ -87,12 +90,9 @@ export function ReceptionistSettingsForm({
   const [greetingEn, setGreetingEn] = useState(initial.greetingEn ?? "");
   const [afterFr, setAfterFr] = useState(initial.afterHoursMessageFr ?? "");
   const [afterEn, setAfterEn] = useState(initial.afterHoursMessageEn ?? "");
-  const [customHours, setCustomHours] = useState(
-    Boolean(initial.businessHours),
-  );
-  const [hours, setHours] = useState<Hours>(
-    initial.businessHours ?? defaultHours,
-  );
+  // Edited in one place, on the availability page; this form only shows them.
+  const hours = initial.businessHours ?? defaultHours;
+  const canSchedule = voiceCapabilities?.customSchedules !== false;
   const [personality, setPersonality] = useState(initial.personality ?? "");
   const [companyName, setCompanyName] = useState(
     initial.knowledge.companyName ?? "",
@@ -159,7 +159,6 @@ export function ReceptionistSettingsForm({
     [],
   );
 
-  const days = t.raw("days") as string[];
 
   function toggleLanguage(lang: "fr" | "en") {
     setLanguages((prev) => {
@@ -190,7 +189,6 @@ export function ReceptionistSettingsForm({
       greetingEn,
       afterHoursMessageFr: afterFr,
       afterHoursMessageEn: afterEn,
-      ...(customHours ? { businessHours: hours } : {}),
       personality,
       businessFacts: facts,
       // Unchanged default is stored as blank so it keeps following TradeCatch's.
@@ -315,7 +313,7 @@ export function ReceptionistSettingsForm({
           hasEmergencyLine: transfer.emergency.trim() !== "",
           appointmentAvailability: apptAvailability,
           phoneBooking,
-          businessHours: customHours ? hours : defaultHours,
+          businessHours: hours,
           timezone: t("promptPreviewTimezone"),
         }),
       )
@@ -457,67 +455,30 @@ export function ReceptionistSettingsForm({
                 "disabled",
               ] as const
             ).map((m) => (
-              <option key={m} value={m}>
+              <option
+                key={m}
+                value={m}
+                // Choosing the receptionist's own hours comes with Professional.
+                disabled={
+                  !canSchedule &&
+                  (m === "business_hours" || m === "after_hours") &&
+                  m !== initial.callHandlingMode
+                }
+              >
                 {t(`modes.${m}`)}
               </option>
             ))}
           </select>
         </label>
-        <label className="mt-3 flex items-center gap-2 text-sm text-navy">
-          <input
-            type="checkbox"
-            checked={customHours}
-            onChange={(e) => setCustomHours(e.target.checked)}
-          />
-          {t("hoursCustom")}
-        </label>
-        {customHours ? (
-          <div className="mt-3 flex flex-wrap items-end gap-4">
-            <label className="text-xs text-navy/70">
-              {t("hoursStart")}
-              <input
-                type="time"
-                value={hours.start}
-                onChange={(e) => setHours({ ...hours, start: e.target.value })}
-                className={INPUT}
-              />
-            </label>
-            <label className="text-xs text-navy/70">
-              {t("hoursEnd")}
-              <input
-                type="time"
-                value={hours.end}
-                onChange={(e) => setHours({ ...hours, end: e.target.value })}
-                className={INPUT}
-              />
-            </label>
-            <div className="flex flex-wrap gap-3 text-sm text-navy">
-              {days.map((d, i) => (
-                <label key={d} className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={hours.days.includes(i)}
-                    onChange={() =>
-                      setHours({
-                        ...hours,
-                        days: hours.days.includes(i)
-                          ? hours.days.filter((x) => x !== i)
-                          : [...hours.days, i].sort(),
-                      })
-                    }
-                  />
-                  {d}
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <p className="mt-2 text-xs text-navy/60">
-            {t("hoursDefault", {
-              hours: `${defaultHours.start}-${defaultHours.end} (${defaultHours.days.map((i) => days[i]).join(", ")})`,
-            })}
-          </p>
-        )}
+        <p className="mt-3 text-sm text-navy/80">
+          {t("hoursDefault", { hours: describeHours(hours, locale) })}{" "}
+          <Link
+            href={{ pathname: "/app/calls/settings", hash: "business-hours" }}
+            className="font-semibold text-navy underline underline-offset-2"
+          >
+            {t("hoursEdit")}
+          </Link>
+        </p>
       </fieldset>
 
       <fieldset className={CARD} disabled={dis}>

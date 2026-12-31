@@ -7,6 +7,8 @@
  *
  *   availability → real openings from the scheduling backend, or a reason why none
  *   book         → a reservation; only `status: "confirmed"` lets the agent say "booked"
+ *   draft        → what the agent has learned so far, saved during the call and never
+ *                  sent to anyone: if its server dies, the stale-call sweep still has it
  *   report       → the finished call: slots + transcript → the usual summary,
  *                  notifications, lead sync and SMS recovery (the engine's finalizeSession)
  *
@@ -448,6 +450,15 @@ async function withinBudget<T>(task: () => Promise<T>): Promise<T | null> {
   }
 }
 
+function withoutDraft(
+  activity: CallSession["activity"],
+): CallSession["activity"] {
+  if (!activity?.draft) return activity;
+  const { draft: _draft, ...rest } = activity;
+  void _draft;
+  return rest;
+}
+
 export function createAgentCallService(deps: AgentCallDeps) {
   const clock = deps.clock ?? { now: () => new Date() };
   const nowIso = () => clock.now().toISOString();
@@ -560,12 +571,14 @@ export function createAgentCallService(deps: AgentCallDeps) {
     session: CallSession,
     input: AgentReportInput,
   ): Promise<CallSession> {
+    // Closed from a mid-call draft: the report is the fuller version of the call.
+    const fromDraft = session.activity?.draft === true;
     const turns =
-      session.turns.length === 0 && !session.transcriptPurgedAt
+      (session.turns.length === 0 || fromDraft) && !session.transcriptPurgedAt
         ? cleanTranscript(input.transcript)
         : [];
     const duration =
-      session.durationSeconds === undefined &&
+      (session.durationSeconds === undefined || fromDraft) &&
       typeof input.durationSeconds === "number" &&
       input.durationSeconds >= 0 &&
       input.durationSeconds <= 24 * 3600
@@ -582,12 +595,16 @@ export function createAgentCallService(deps: AgentCallDeps) {
     const updated = await mutate(session.id, (s) => ({
       ...s,
       transfers: withTalkTime(s.transfers, talk),
-      turns: s.turns.length === 0 && turns.length > 0 ? turns : s.turns,
-      callerTurnCount:
-        s.turns.length === 0 && turns.length > 0
-          ? turns.filter((t) => t.speaker === "caller").length
-          : s.callerTurnCount,
-      durationSeconds: s.durationSeconds ?? duration,
+      ...(turns.length > 0 && (s.turns.length === 0 || fromDraft)
+        ? {
+            turns,
+            callerTurnCount: turns.filter((t) => t.speaker === "caller").length,
+          }
+        : {}),
+      durationSeconds: fromDraft
+        ? (duration ?? s.durationSeconds)
+        : (s.durationSeconds ?? duration),
+      activity: withoutDraft(s.activity),
     }));
     return updated ?? session;
   }
@@ -930,13 +947,63 @@ export function createAgentCallService(deps: AgentCallDeps) {
       return confirmedOf(await ensureSession(config, input));
     },
 
+    /**
+     * The call so far, saved while it is still going on. Nobody is told anything.
+     * If the agent's server dies, the final report never comes: the stale-call
+     * sweep then closes the call from this, and the owner still gets the message.
+     */
+    async recordDraft(
+      config: ReceptionistConfig,
+      input: AgentReportInput,
+    ): Promise<boolean> {
+      const session = await ensureSession(config, input);
+      if (session.finalizedAt) return false;
+      const slots = cleanSlots(input.slots);
+      const transcript = cleanTranscript(input.transcript);
+      const saved = await mutate(session.id, (s) => {
+        // The report (or the sweep) may have closed the call since.
+        if (s.finalizedAt) return s;
+        const callback = cleanCallback(input.callback) ?? s.callbackRequest;
+        return {
+          ...s,
+          language: input.language,
+          intent: input.intent ?? s.intent,
+          slots: mergeSlots(s, slots),
+          // A business that keeps no transcripts gets none here either.
+          ...(config.saveCallTranscripts !== false && transcript.length > 0
+            ? { turns: transcript }
+            : {}),
+          callerTurnCount: Math.max(
+            s.callerTurnCount,
+            transcript.filter((t) => t.speaker === "caller").length,
+          ),
+          ...(callback ? { callbackRequest: callback } : {}),
+          urgency: reportedUrgency(
+            s.urgency,
+            input,
+            transcript.filter((t) => t.speaker === "caller").map((t) => t.text),
+          ),
+          durationSeconds: input.durationSeconds ?? s.durationSeconds,
+          activity: s.activity ? { ...s.activity, draft: true } : s.activity,
+        };
+      });
+      return Boolean(saved && !saved.finalizedAt);
+    },
+
     /** The finished call becomes a normal receptionist call record and is finalized. */
     async report(
       config: ReceptionistConfig,
       input: AgentReportInput,
     ): Promise<CallSession | null> {
       const session = await ensureSession(config, input);
-      if (session.finalizedAt) return completeLate(session, input);
+      if (session.finalizedAt) {
+        const completed = await completeLate(session, input);
+        // Saved, but the server stopped before telling the owner: this repeat of
+        // the report picks the work up (finalize refuses while someone is on it).
+        return completed.followUp?.status === "pending"
+          ? ((await deps.finalize(completed.id)) ?? completed)
+          : completed;
+      }
 
       const slots = cleanSlots(input.slots);
       const transcript = cleanTranscript(input.transcript);
@@ -982,6 +1049,7 @@ export function createAgentCallService(deps: AgentCallDeps) {
           step: "done",
           outcome,
           durationSeconds: input.durationSeconds ?? s.durationSeconds,
+          activity: withoutDraft(s.activity),
           endedAt: nowIso(),
         };
       });

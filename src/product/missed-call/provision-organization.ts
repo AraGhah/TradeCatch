@@ -44,7 +44,7 @@ export type ProvisionResult = {
   smsFromNumber: string;
 };
 
-function buildClientAccount(input: {
+export function buildClientAccount(input: {
   organization: OrganizationForProvisioning;
   smsFromNumber: string;
 }): ClientAccount {

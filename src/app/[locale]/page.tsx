@@ -136,6 +136,7 @@ export default async function HomePage({
               receptionistCta={t("pricingPreview.receptionistCta")}
               note={t("pricingPreview.note")}
               billingNote={t("pricingPreview.billingNote")}
+              numberNote={t("pricingPreview.numberNote")}
               recommendedIndex={1}
             />
           </Container>

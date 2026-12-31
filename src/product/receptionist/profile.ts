@@ -14,9 +14,13 @@
  */
 
 import { z } from "zod";
+import { businessHoursSchema } from "@/product/business-hours/model";
+import { isValidTimeZone } from "@/lib/time-zone";
 import type { ClientAccount } from "@/product/missed-call/types";
 import {
   DEFAULT_VOICES,
+  MAX_BUSINESS_FACTS_CHARS,
+  isReservedDemoPhone,
   parseReceptionistConfig,
   validateReceptionistConfig,
 } from "./config";
@@ -184,13 +188,9 @@ export const profileSettingsSchema = z.object({
   greetingEn: optionalText(400),
   afterHoursMessageFr: optionalText(400),
   afterHoursMessageEn: optionalText(400),
-  businessHours: z
-    .object({
-      start: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
-      end: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
-      days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-    })
-    .optional(),
+  businessHours: businessHoursSchema.optional(),
+  /** Time zone the hours are read in. Unset = the phone client's. */
+  timezone: z.string().trim().refine(isValidTimeZone, "invalid_timezone").optional(),
   personality: optionalText(600),
   businessFacts: optionalText(2000),
   /**
@@ -340,7 +340,7 @@ function stylePersonality(
 export function composeBusinessFacts(
   knowledge: KnowledgeSettings | undefined,
   freeform?: string,
-  opts?: { canTransfer?: boolean },
+  opts?: { canTransfer?: boolean; maxChars?: number },
 ): string | undefined {
   const k = knowledge ?? {
     services: [],
@@ -374,13 +374,15 @@ export function composeBusinessFacts(
   if (k.additionalInstructions)
     lines.push(`Business rules: ${k.additionalInstructions}`);
   if (freeform?.trim()) lines.push(freeform.trim());
-  lines.push(
+  const rule =
     opts?.canTransfer === false
       ? "Never invent services, prices, or arrival times. Never offer a live transfer; take a message for a callback instead."
-      : "Never invent services, prices, or arrival times. Offer a human transfer when unsure.",
-  );
-  const text = lines.join("\n").trim();
-  return text || undefined;
+      : "Never invent services, prices, or arrival times. Offer a human transfer when unsure.";
+  let facts = lines.join("\n");
+  const room = (opts?.maxChars ?? Infinity) - rule.length - 1;
+  // Cut the owner's own text, at a word, never the closing rule.
+  if (facts.length > room) facts = facts.slice(0, room).replace(/\s+\S*$/, "");
+  return `${facts}\n${rule}`.trim();
 }
 
 function faqKeywords(f: { question?: string; keywords: string[] }): string[] {
@@ -413,6 +415,8 @@ export type ProfileBuildContext = {
    * (demo, ops tooling and tests that build a profile directly).
    */
   capabilities?: VoiceCapabilities;
+  /** Shorten business facts that are too long instead of refusing them (live load only). */
+  trimFacts?: boolean;
 };
 
 function slug(name: string, index: number): string {
@@ -496,6 +500,7 @@ export function buildProfileConfig(
     : [];
 
   const businessHours = s.businessHours ?? client.businessHours;
+  const timezone = s.timezone ?? client.timezone;
   const systemPrompt = renderPromptTemplate(
     s.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
     buildPromptValues({
@@ -511,7 +516,7 @@ export function buildProfileConfig(
       appointmentAvailability: knowledge.appointmentAvailability,
       phoneBooking,
       businessHours,
-      timezone: client.timezone,
+      timezone,
     }),
   );
 
@@ -528,16 +533,18 @@ export function buildProfileConfig(
     humanRingTimeoutSeconds: phone.humanRingTimeoutSeconds ?? 25,
     voiceEngine: phone.voiceEngine ?? "gather",
     aiCallMode: phone.aiCallMode,
+    aiSchedule: phone.aiCallMode === "custom_schedule" ? phone.aiSchedule : undefined,
     routingMethod: phone.routingMethod,
     ringFirstE164: routingPlan.ringFirstE164,
     callScreening: routingPlan.callScreening,
     personalContacts: (phone.personalContacts ?? []).map((c) => c.e164),
     personalCallPolicy: phone.personalCallPolicy ?? "message",
-    personalCallMessageFr: phone.personalCallMessage?.fr,
-    personalCallMessageEn: phone.personalCallMessage?.en,
+    // The dashboard sends "" for a message the owner left blank.
+    personalCallMessageFr: phone.personalCallMessage?.fr?.trim() || undefined,
+    personalCallMessageEn: phone.personalCallMessage?.en?.trim() || undefined,
     personalCallTransferE164: safeTarget(phone.personalCallTransferE164),
     unknownCallerPolicy: phone.unknownCallerPolicy ?? "ai",
-    timezone: client.timezone,
+    timezone,
     businessHours,
     languages,
     defaultLanguage: languages.includes(s.defaultLanguage)
@@ -563,6 +570,7 @@ export function buildProfileConfig(
     ),
     businessFacts: composeBusinessFacts(knowledge, s.businessFacts, {
       canTransfer,
+      maxChars: ctx.trimFacts ? MAX_BUSINESS_FACTS_CHARS : undefined,
     }),
     systemPrompt,
     routing: (canTransfer ? (s.routing ?? []) : [])
@@ -703,4 +711,149 @@ export function validateProfile(
       };
   }
   return { ok: true, config };
+}
+
+/** Dial targets that would ring the line itself, and repeated departments, taken out. */
+function withoutUnsafeTargets(profile: ReceptionistProfile): ProfileSettings {
+  const s = profile.settings;
+  const usable = (n: string | undefined) =>
+    n && n !== profile.phoneNumberE164 && !isReservedDemoPhone(n) ? n : undefined;
+  const names = new Set<string>();
+  const phone = s.phoneSettings;
+  const transfer = s.transferSettings;
+  return {
+    ...s,
+    emergencyTransferE164: usable(s.emergencyTransferE164),
+    fallbackTransferE164: usable(s.fallbackTransferE164),
+    ...(transfer
+      ? {
+          transferSettings: {
+            ...transfer,
+            primaryTransferE164: usable(transfer.primaryTransferE164),
+            secondaryTransferE164: usable(transfer.secondaryTransferE164),
+            additionalTransferE164s: transfer.additionalTransferE164s?.filter(usable),
+          },
+        }
+      : {}),
+    ...(phone
+      ? {
+          phoneSettings: {
+            ...phone,
+            humanTransferE164: usable(phone.humanTransferE164),
+            backupTransferE164: usable(phone.backupTransferE164),
+            contractorPhoneE164: usable(phone.contractorPhoneE164),
+            personalCallTransferE164: usable(phone.personalCallTransferE164),
+          },
+        }
+      : {}),
+    routing: (s.routing ?? []).filter((r) => {
+      const key = r.name.toLowerCase();
+      if (!usable(r.phoneE164) || names.has(key)) return false;
+      names.add(key);
+      return true;
+    }),
+  };
+}
+
+/**
+ * The config an activated line answers with. Settings are refused when they are
+ * saved, but they can stop fitting later without anyone saving them: a plan
+ * change, a feature switch, a stricter rule. Refusing them here would leave the
+ * business's customers with nobody on the line, so the line is kept answering
+ * with the closest safe version and `degraded` says what no longer fits.
+ *
+ * 1. exactly what was saved;
+ * 2. the same, with long facts shortened, unsafe dial targets removed and a
+ *    message taken when there is nobody to transfer to;
+ * 3. the bare minimum: the business's name, hours, languages, phone rules and
+ *    alerts, taking messages only.
+ */
+export function loadableProfileConfig(
+  profile: ReceptionistProfile,
+  ctx: ProfileBuildContext,
+):
+  | { ok: true; config: ReceptionistConfig; degraded?: ProfileIssue[] }
+  | { ok: false; issues: ProfileIssue[] } {
+  const strict = validateProfile(profile, ctx);
+  if (strict.ok) return strict;
+
+  const env = ctx.env ?? process.env;
+  const demoAllowed =
+    env.NODE_ENV !== "production" || env.MISSED_CALL_ALLOW_DEMO === "1";
+  const answerable = (config: ReceptionistConfig) =>
+    demoAllowed ||
+    !(
+      isReservedDemoPhone(config.phoneNumberE164) ||
+      (config.smsFromE164 && isReservedDemoPhone(config.smsFromE164))
+    );
+
+  const settings = withoutUnsafeTargets(profile);
+  const fallback = defaultProfileSettings();
+  const attempts: [ReceptionistProfile, ProfileBuildContext][] = [
+    [{ ...profile, settings }, { ...ctx, trimFacts: true }],
+    [
+      {
+        ...profile,
+        settings: {
+          ...fallback,
+          languages: settings.languages,
+          defaultLanguage: settings.defaultLanguage,
+          timezone: settings.timezone,
+          businessHours: settings.businessHours,
+          callHandlingMode: settings.callHandlingMode,
+          phoneSettings: settings.phoneSettings,
+          notifyEmail: settings.notifyEmail,
+          notifySmsE164: settings.notifySmsE164,
+          notifyEmailEnabled: settings.notifyEmailEnabled,
+          notifySmsEnabled: settings.notifySmsEnabled,
+          notifyEmergencyOnly: settings.notifyEmergencyOnly,
+          knowledge: {
+            ...fallback.knowledge,
+            companyName: settings.knowledge?.companyName,
+          },
+        },
+      },
+      {
+        ...ctx,
+        trimFacts: true,
+        capabilities: {
+          voice: true,
+          transcripts: true,
+          immediateAnswering: true,
+          customSchedules: true,
+          ...ctx.capabilities,
+          phoneBooking: false,
+          transfer: false,
+          emergencyRouting: false,
+        },
+      },
+    ],
+  ];
+  for (const [candidate, context] of attempts) {
+    try {
+      const built = buildProfileConfig(candidate, context);
+      // The linked client's own numbers can be unusable too.
+      const config: ReceptionistConfig = {
+        ...built,
+        allowVoicemailOnly: true,
+        ...(demoAllowed
+          ? {}
+          : {
+              emergencyTransferE164: realNumber(built.emergencyTransferE164),
+              fallbackTransferE164: realNumber(built.fallbackTransferE164),
+              notifications: built.notifications.filter(
+                (n) => n.type !== "sms" || realNumber(n.toE164),
+              ),
+            }),
+      };
+      if (answerable(config)) return { ok: true, config, degraded: strict.issues };
+    } catch {
+      // Try the next, plainer version.
+    }
+  }
+  return strict;
+}
+
+function realNumber(phone: string | undefined): string | undefined {
+  return phone && !isReservedDemoPhone(phone) ? phone : undefined;
 }

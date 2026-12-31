@@ -191,4 +191,40 @@ describe("receptionist Postgres store — real database", { skip: !dbUrl }, () =
     assert.ok(stored?.finalizedAt);
     assert.equal(sms.sent.length, 1, "the owner is texted exactly once");
   });
+
+  it("finds only the follow-ups that are due, and two servers send one message", async () => {
+    const { store, service, sms } = build();
+    const report = {
+      callId: `${callId}-late`,
+      fromE164: "+15145550124",
+      language: "en" as const,
+      intent: "service_request" as const,
+      slots: { callerName: "Ann Roy", issue: "No hot water" },
+      transcript: [{ speaker: "caller" as const, text: "I have no hot water" }],
+      durationSeconds: 60,
+      endReason: "caller_hung_up" as const,
+    };
+    const results = await Promise.allSettled([
+      service.report(config, report),
+      service.report(config, report),
+    ]);
+    assert.ok(results.some((r) => r.status === "fulfilled"));
+    assert.equal(sms.sent.length, 1, "one owner message for two reports at once");
+
+    const done = (await store.getSessionByCallSid(`lk_${report.callId}`))!;
+    const since = new Date(NOW.getTime() - 86_400_000).toISOString();
+    const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000).toISOString();
+    const pendingIds = async (now: string) =>
+      (await store.listPendingFollowUps(since, now, 200)).map((s) => s.id);
+    assert.ok(!(await pendingIds(at(0))).includes(done.id), "a delivered call is not listed");
+
+    const waiting = await store.saveSession({
+      ...done,
+      followUp: { status: "pending", attempts: 1, nextAttemptAt: at(5) },
+    });
+    assert.ok(!(await pendingIds(at(4))).includes(waiting.id), "not before its time");
+    assert.ok((await pendingIds(at(5))).includes(waiting.id));
+    await store.saveSession({ ...waiting, followUp: { status: "failed", attempts: 6 } });
+    assert.ok(!(await pendingIds(at(60))).includes(waiting.id), "given up: not listed again");
+  });
 });

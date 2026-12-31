@@ -11,13 +11,13 @@ DOUBLED = (
 )
 
 
-def run(chunks):
+def run(chunks, already=()):
     async def collect():
         async def source():
             for chunk in chunks:
                 yield chunk
 
-        return [c async for c in without_repeats(source())]
+        return [c async for c in without_repeats(source(), already=already)]
 
     return asyncio.run(collect())
 
@@ -50,6 +50,22 @@ class RepeatFilterTests(unittest.TestCase):
     def test_short_repeats_and_numbers_are_kept(self):
         self.assertEqual("".join(run(["Oui. Oui. Merci."])), "Oui. Oui. Merci.")
         self.assertEqual("".join(run(["Le 3.5 est noté. Le 3.5 aussi."])), "Le 3.5 est noté. Le 3.5 aussi.")
+
+    def test_a_question_asked_before_the_save_is_not_asked_again_after_it(self):
+        # latency_bench, 2026-12-28: the same question on each side of record_details.
+        before = ["Thanks for confirming. What day and time of day would work best for a visit?"]
+        again = "What day and time of day would work best for a visit?"
+        for size in (1, 5, 100):
+            with self.subTest(size=size):
+                self.assertEqual("".join(run(chunked(again, size), before)), "")
+                self.assertEqual("".join(run(chunked("Great. " + again, size), before)), "Great. ")
+
+    def test_a_different_question_after_the_save_is_said_whole(self):
+        before = ["Thanks. What day would work best?"]
+        for text in ("What day would work best for the electrician?", "What is the address?", "What"):
+            for size in (1, 100):
+                with self.subTest(text=text, size=size):
+                    self.assertEqual("".join(run(chunked(text, size), before)), text)
 
     def test_timed_text_is_passed_through(self):
         class Timed(str):

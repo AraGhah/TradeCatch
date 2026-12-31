@@ -16,7 +16,11 @@ import {
 } from "./diagnostics";
 import { createRuleBrain } from "./brain-rules";
 import { loadReceptionistConfigsFromEnv } from "./config";
-import { createReceptionistEngine, type ReceptionistEngine } from "./engine";
+import {
+  createReceptionistEngine,
+  type ReceptionistEngine,
+  type UnloadedLine,
+} from "./engine";
 import { createLlmClientFromEnv, type LlmClient } from "./llm";
 import { createReceptionistNotifier } from "./notifications";
 import { inactiveLineNotice, type InactiveNoticeLine, type InactiveReason } from "./inactive-line";
@@ -30,7 +34,9 @@ import {
 import { createPhoneScheduler } from "./phone-booking";
 import { createPostgresReceptionistStore } from "./postgres-store";
 import { getPrivacyStore } from "@/product/privacy/runtime";
-import { loadProfileConfigs } from "./profile-loader";
+import { applyPrivacySettings, loadProfileConfigs } from "./profile-loader";
+import { loadableProfileConfig } from "./profile";
+import { voiceCapabilitiesForOrganization } from "./plan-limits";
 import {
   createMemoryProfileStore,
   createPostgresProfileStore,
@@ -59,6 +65,8 @@ type RuntimeState = {
   /** organizationId -> updatedAt of each profile in the last load (staleness check). */
   profileVersions?: Map<string, string>;
   profileLoadError?: string;
+  /** organizationId -> problem already reported by this instance, so each is reported once. */
+  reportedLines: Map<string, string>;
   /** Founder env configs were refused by production validation (see loadEnvConfigs). */
   envConfigError?: string;
   refreshing?: Promise<void>;
@@ -188,8 +196,47 @@ async function leadSyncDeps(store: ReceptionistStore): Promise<LeadSyncDeps> {
   };
 }
 
+/** Skips that mean an activated, paid line is not answering and nobody chose that. */
+const BROKEN_LINE_REASONS = new Set(["client_missing", "duplicate_number"]);
+
+/**
+ * An activated line that stopped answering, or answers with less than its owner
+ * saved, must not be found out from its customers. Profiles are re-read every 30
+ * seconds, so each problem is reported once per instance and again if it changes.
+ */
+function reportLineProblem(
+  state: RuntimeState,
+  organizationId: string,
+  problem: { answering: boolean; detail: string },
+): void {
+  const key = `${problem.answering}:${problem.detail}`;
+  if (state.reportedLines.get(organizationId) === key) return;
+  state.reportedLines.set(organizationId, key);
+  void runAfterResponse(async () => {
+    if (!problem.answering) {
+      await handleReceptionistFailure({
+        organizationId,
+        operation: "profile_load",
+        errorCode: "RECEPTIONIST_LINE_NOT_LOADED",
+      });
+      return;
+    }
+    const { recordFailure } = await import("@/product/reliability/hooks");
+    await recordFailure({
+      organizationId,
+      service: "ai_receptionist",
+      operation: "profile_load",
+      errorCode: "RECEPTIONIST_SETTINGS_REDUCED",
+      severity: "medium",
+      retryable: false,
+      detail: problem.detail,
+    });
+  });
+}
+
 async function reloadProfiles(state: RuntimeState): Promise<void> {
   const startedAt = Date.now();
+  const withProblem = new Set<string>();
   try {
     const [{ getSaasStore }, { getMissedCallReadStore }] = await Promise.all([
       import("@/product/saas/runtime"),
@@ -222,13 +269,38 @@ async function reloadProfiles(state: RuntimeState): Promise<void> {
           // applied); never the driver message, which can quote values.
           databaseFailureCode(error),
         ),
-      onSkip: (organizationId, reason) =>
+      onSkip: (organizationId, reason) => {
         logReceptionistDiagnostic({
           event: "profile_skipped",
           organizationId,
           code: reason.startsWith("invalid:") ? "INVALID_PROFILE" : reason,
-        }),
+        });
+        if (reason.startsWith("invalid:") || BROKEN_LINE_REASONS.has(reason)) {
+          withProblem.add(organizationId);
+          reportLineProblem(state, organizationId, {
+            answering: false,
+            detail: reason.startsWith("invalid:") ? "invalid_settings" : reason,
+          });
+        }
+      },
+      onDegraded: (organizationId, issues) => {
+        logReceptionistDiagnostic({
+          event: "profile_degraded",
+          organizationId,
+          code: "SETTINGS_REDUCED",
+        });
+        withProblem.add(organizationId);
+        reportLineProblem(state, organizationId, {
+          answering: true,
+          detail: rejectionDetail(
+            new Error(issues.map((i) => `${i.field}: ${i.message}`).join("; ")),
+          ),
+        });
+      },
     });
+    for (const id of state.reportedLines.keys()) {
+      if (!withProblem.has(id)) state.reportedLines.delete(id);
+    }
     state.profilesLoadedAt = Date.now();
     state.profileVersions = versions;
     state.profileLoadError = undefined;
@@ -341,6 +413,45 @@ async function describeInactiveLine(
   };
 }
 
+/** Whose number this is, for a call no loaded profile answers. Throws when the database cannot say. */
+async function lookupUnloadedLine(
+  profileStore: ProfileStore,
+  numberE164: string,
+): Promise<UnloadedLine> {
+  const profile = await profileStore.findProfileByNumber(numberE164);
+  if (!profile) return { kind: "unknown" };
+  const [{ getSaasStore }, { getMissedCallReadStore }] = await Promise.all([
+    import("@/product/saas/runtime"),
+    import("@/product/missed-call/runtime"),
+  ]);
+  const org = await getSaasStore().getOrganization(profile.organizationId);
+  if (!org || org.status !== "active") return { kind: "inactive" };
+  const client = org.missedCallClientId
+    ? await getMissedCallReadStore().getClient(org.missedCallClientId)
+    : null;
+  if (!client) throw new Error("client account missing for a business number");
+  const capabilities = voiceCapabilitiesForOrganization(org);
+  const built = loadableProfileConfig(profile, { client, capabilities });
+  if (!built.ok) throw new Error("no usable settings for a business number");
+  let config = built.config;
+  try {
+    const privacy = await getPrivacyStore().getMany([profile.organizationId]);
+    const own = privacy.get(profile.organizationId);
+    if (own) config = applyPrivacySettings(config, own);
+  } catch {
+    // Unknown is not consent: no recording for this call.
+    config = { ...config, callRecordingEnabled: false, saveCallTranscripts: false };
+  }
+  return {
+    kind: "found",
+    config,
+    off:
+      !profile.activated ||
+      profile.settings.callHandlingMode === "disabled" ||
+      !capabilities.voice,
+  };
+}
+
 function bootstrap(): RuntimeState {
   const { store, profileStore, durable } = createStores();
   const { configs: envConfigs, rejected } = loadEnvConfigs();
@@ -389,6 +500,7 @@ function bootstrap(): RuntimeState {
     envConfigError: rejected,
     profileConfigs: [] as ReceptionistConfig[],
     profilesLoadedAt: 0,
+    reportedLines: new Map<string, string>(),
     llm,
     durable,
   } as RuntimeState;
@@ -424,30 +536,43 @@ function bootstrap(): RuntimeState {
       return lookupCallerContext(await leadSyncDeps(store), input);
     },
 
+    lookupUnloadedLine: (toE164) => lookupUnloadedLine(profileStore, toE164),
+
     onFailure(failure) {
       void runAfterResponse(() => handleReceptionistFailure(failure));
     },
     // Only used for businesses that turned on phone booking in their profile.
     scheduler: createPhoneScheduler(scheduling),
 
-    async onFinalized(session, config) {
-      // Meter the call's minutes against the business's monthly allowance.
-      // Finalization is claimed once per call, so this never double-counts.
-      void import("@/product/saas/usage-metering")
-        .then((m) =>
-          m.recordVoiceUsageForClient(
-            config.clientAccountId,
-            session.durationSeconds,
-          ),
-        )
-        .catch(() => undefined);
-      await syncFinalizedCall(await leadSyncDeps(store), config, session);
+    async onFinalized(session, config, { firstRun }) {
+      // Meter the call's minutes against the business's monthly allowance. The
+      // counter only adds, so it runs on the first attempt and never again.
+      if (firstRun) {
+        await import("@/product/saas/usage-metering")
+          .then((m) =>
+            m.recordVoiceUsageForClient(
+              config.clientAccountId,
+              session.durationSeconds,
+            ),
+          )
+          .catch(() => undefined);
+      }
+      // Both are safe to repeat for the same call. Each gets its chance even when
+      // the other fails; a failure is then retried with the call's follow-up.
+      const failures: unknown[] = [];
+      try {
+        await syncFinalizedCall(await leadSyncDeps(store), config, session);
+      } catch (err) {
+        failures.push(err);
+      }
       try {
         const { syncAiCallToCrm } = await import("@/product/crm/bridge");
         await syncAiCallToCrm(session, config.clientAccountId);
       } catch (err) {
-        console.warn("[crm] ai call sync skipped", err);
+        console.warn("[crm] ai call sync failed", receptionistErrorCode(err));
+        failures.push(err);
       }
+      if (failures.length > 0) throw failures[0];
     },
   });
 

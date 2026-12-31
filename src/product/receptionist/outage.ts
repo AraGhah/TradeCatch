@@ -49,8 +49,12 @@ export async function handleReceptionistFailure(
   failure: ReceptionistFailure,
   deps: OutageDeps = liveDeps,
 ): Promise<void> {
-  let organization: { id: string; status: string } | null = null;
-  if (failure.clientAccountId) {
+  // An organization named by the caller was just read as active.
+  let organization: { id: string; status: string } | null =
+    failure.organizationId
+      ? { id: failure.organizationId, status: "active" }
+      : null;
+  if (!organization && failure.clientAccountId) {
     try {
       organization = await deps.findOrganization(failure.clientAccountId);
     } catch (error) {

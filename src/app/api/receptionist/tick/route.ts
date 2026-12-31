@@ -25,7 +25,7 @@ function retryNotifications(
 
 /**
  * Maintenance (cron every 15 min): finalize calls whose Twilio status callback
- * was lost, and purge transcripts past each profile's retention window.
+ * was lost, retry owner messages that did not go out, and purge transcripts past each profile's retention window.
  */
 async function tick(request: NextRequest) {
   const refusal = guardOpsRequest(request, "receptionist.tick");

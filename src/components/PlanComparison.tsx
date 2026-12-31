@@ -1,10 +1,12 @@
+import { Fragment } from "react";
 import {
   StaggerGroup,
   StaggerItem,
   StaggerPop,
 } from "@/components/motion/StaggerGroup";
 
-export type PlanComparisonValue = "y" | "n" | "p" | "l";
+/** "yes" is written out: the row states a fact rather than an included feature. */
+export type PlanComparisonValue = "y" | "n" | "p" | "l" | "yes";
 
 export type PlanComparisonData = {
   eyebrow: string;
@@ -17,7 +19,13 @@ export type PlanComparisonData = {
   plannedLabel: string;
   /** Shown for Growth voice essentials that are not the full Plus set. */
   limitedLabel: string;
-  rows: { feature: string; values: PlanComparisonValue[] }[];
+  yesLabel: string;
+  groups: {
+    title: string;
+    rows: { feature: string; values: PlanComparisonValue[] }[];
+  }[];
+  /** Explains the lines marked with an asterisk. */
+  footnote: string;
   note: string;
 };
 
@@ -32,6 +40,7 @@ export function PlanComparison({ data }: { data: PlanComparisonData }) {
     n: data.notIncludedLabel,
     p: data.plannedLabel,
     l: data.limitedLabel,
+    yes: data.yesLabel,
   };
 
   return (
@@ -69,8 +78,21 @@ export function PlanComparison({ data }: { data: PlanComparisonData }) {
             ))}
           </tr>
         </thead>
+        {data.groups.map((group) => (
+        <Fragment key={group.title}>
+        <tbody>
+          <tr className="border-b border-[rgb(var(--ink-rgb)/0.16)]">
+            <th
+              scope="colgroup"
+              colSpan={data.columns.length + 1}
+              className="pt-7 pb-2.5 font-heading text-[15px] font-bold tracking-[-0.01em] text-heading sm:text-[16px]"
+            >
+              {group.title}
+            </th>
+          </tr>
+        </tbody>
         <StaggerGroup as="tbody" stagger={0.05}>
-          {data.rows.map((row) => (
+          {group.rows.map((row) => (
             <StaggerItem
               as="tr"
               from="left"
@@ -94,9 +116,14 @@ export function PlanComparison({ data }: { data: PlanComparisonData }) {
             </StaggerItem>
           ))}
         </StaggerGroup>
+        </Fragment>
+        ))}
       </table>
 
-      <p className="mt-6 max-w-[54em] text-[13.5px] leading-[1.6] text-muted">
+      <p className="mt-6 mb-0 max-w-[54em] text-[13.5px] leading-[1.6] text-muted">
+        {data.footnote}
+      </p>
+      <p className="mt-2 max-w-[54em] text-[13.5px] leading-[1.6] text-muted">
         {data.note}
       </p>
     </div>
@@ -111,6 +138,10 @@ function Mark({ value, label }: { value: PlanComparisonValue; label: string }) {
         <span className="sr-only">{label}</span>
       </StaggerPop>
     );
+  }
+
+  if (value === "yes") {
+    return <span className="text-[14px] font-semibold text-signal-text">{label}</span>;
   }
 
   if (value === "p" || value === "l") {

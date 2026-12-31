@@ -86,9 +86,15 @@ const only = async (h: Harness) => {
 };
 
 describe("a declined call alerts its owner", () => {
+  /** The call is turned away, and ends with no message left. */
+  const declined = async (h: Harness, input: { callSid: string; fromE164: string; toE164: string }) => {
+    await h.engine.startCall(input);
+    await h.engine.handleCallStatus({ callSid: input.callSid, callStatus: "completed" });
+  };
+
   it("texts and emails the owner, never the caller, with the number readable", async () => {
     const h = setup({ active: false });
-    await h.engine.startCall({ callSid: "CAdec01", fromE164: "(514) 555-9876", toE164: LINE });
+    await declined(h, { callSid: "CAdec01", fromE164: "(514) 555-9876", toE164: LINE });
 
     const call = await only(h);
     assert.equal(call.fromE164, CALLER, "stored as E.164");
@@ -122,7 +128,7 @@ describe("a declined call alerts its owner", () => {
   it("alerts once however many times the provider retries the call", async () => {
     const h = setup({ active: false });
     for (let i = 0; i < 3; i += 1)
-      await h.engine.startCall({ callSid: "CAdec02", fromE164: CALLER, toE164: LINE });
+      await declined(h, { callSid: "CAdec02", fromE164: CALLER, toE164: LINE });
     await only(h);
     assert.equal(h.memorySms.sent.length, 1);
     assert.equal(h.emails.length, 1);
@@ -140,13 +146,15 @@ describe("a declined call alerts its owner", () => {
     await only(h);
     assert.equal(h.memorySms.sent.length, 0, "nothing is sent while the caller waits");
     await Promise.all(later.map((task) => task()));
+    assert.equal(h.memorySms.sent.length, 0, "a message may still come");
+    await h.engine.handleCallStatus({ callSid: "CAdec03", callStatus: "completed" });
     assert.equal(h.memorySms.sent.length, 1);
     assert.equal(h.emails.length, 1);
   });
 
   it("is written in the owner's language", async () => {
     const h = setup({ active: false, config: config({ defaultLanguage: "fr" }) });
-    await h.engine.startCall({ callSid: "CAdec04", fromE164: CALLER, toE164: LINE });
+    await declined(h, { callSid: "CAdec04", fromE164: CALLER, toE164: LINE });
     const body = h.memorySms.sent[0]!.body;
     assert.match(body, /Téléphone: \(514\) 555-9876/);
     assert.match(body, /Statut: Non pris par la réceptionniste — rappeler/);
@@ -155,7 +163,7 @@ describe("a declined call alerts its owner", () => {
 
   it("does not print a withheld caller as a number", async () => {
     const h = setup({ active: false });
-    await h.engine.startCall({ callSid: "CAdec05", fromE164: "anonymous", toE164: LINE });
+    await declined(h, { callSid: "CAdec05", fromE164: "anonymous", toE164: LINE });
     const body = h.memorySms.sent[0]!.body;
     assert.doesNotMatch(body, /Phone:/);
     assert.doesNotMatch(body, /anonymous/i);
@@ -166,19 +174,19 @@ describe("a declined call alerts its owner", () => {
 
   it("respects the owner's choice of emergencies only, and a practice call never alerts", async () => {
     const quiet = setup({ active: false, config: config({ emergencyOnlyAlerts: true }) });
-    await quiet.engine.startCall({ callSid: "CAdec06", fromE164: CALLER, toE164: LINE });
+    await declined(quiet, { callSid: "CAdec06", fromE164: CALLER, toE164: LINE });
     await only(quiet);
     assert.equal(quiet.memorySms.sent.length, 0);
     assert.equal(quiet.emails.length, 0);
 
     const practice = setup({ active: false });
-    await practice.engine.startCall({ callSid: "sim_decline", fromE164: CALLER, toE164: LINE });
+    await declined(practice, { callSid: "sim_decline", fromE164: CALLER, toE164: LINE });
     assert.equal(practice.memorySms.sent.length, 0);
   });
 
   it("keeps the call and records the failure when the alert cannot be sent", async () => {
     const h = setup({ active: false, smsFails: true });
-    await h.engine.startCall({ callSid: "CAdec07", fromE164: CALLER, toE164: LINE });
+    await declined(h, { callSid: "CAdec07", fromE164: CALLER, toE164: LINE });
     const call = await only(h);
     assert.equal(call.activity?.declinedCode, "RECEPTIONIST_DEACTIVATED", "the call is still saved");
     const sms = call.notifications.find((n) => n.channel === "sms");

@@ -15,6 +15,16 @@ or wait half a minute before answering.
   AGENT_INTERRUPTION_MIN_DURATION   seconds of speech that count as an interruption (0.1-2)
   AGENT_INTERRUPTION_MIN_WORDS      words that count as an interruption (0-5)
   AGENT_PREEMPTIVE_GENERATION       "true"/"false": start replying before the turn ends
+  AGENT_TURN_PATIENCE               "off": always wait the longest delay when in doubt (see
+                                    turn_patience.py)
+  AGENT_LLM_REASONING               the same model's reasoning effort: "none" (default where
+                                    the model accepts it), "low"... or "default" for the
+                                    provider's own
+  AGENT_LLM_PRIORITY                "true": LiveKit Inference's priority class for the
+                                    ElevenLabs pipeline's model. Measured 2026-12-28 on the
+                                    production prompt: first token 0.63 s against 0.77 s
+                                    (median of 30). LiveKit does not publish what it costs,
+                                    so it is off by default.
   AGENT_HANG_UP_TAIL_SECONDS        line kept open after the goodbye has played (0-3,
                                     default 0.9) so its last words reach the phone
   AGENT_DELEGATION_REASONING        gpt-live backend reasoning effort before a tool call
@@ -134,6 +144,30 @@ def delegation_options(env: Mapping[str, str]) -> dict[str, Any]:
     if _flag(env, "AGENT_DELEGATION_INSTRUCTIONS") is not False:
         responses["instructions"] = BACKEND_INSTRUCTIONS
     return {"responses_options": responses} if responses else {}
+
+
+# Models that accept reasoning effort "none" (the SDK's own table, _MIN_REASONING_EFFORT).
+_CAN_SKIP_REASONING = ("openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-5.6-", "openai/gpt-6-")
+
+
+def llm_reasoning(env: Mapping[str, str], model: str) -> str | None:
+    """Reasoning effort for the ElevenLabs pipeline's model, or None to send nothing.
+
+    Nothing was sent until 2026-12-28, so the provider's default applied. Live calls logged 0
+    reasoning tokens, but the same request from a test bench came back with up to 313 of
+    them and 2 to 3 s of silence before the first word. "none" makes the fast case certain;
+    agent._ReceptionistLLM raises it by itself once the caller describes an emergency.
+    """
+    raw = (env.get("AGENT_LLM_REASONING") or "").strip().lower()
+    if raw == SERVICE_DEFAULT:
+        return None
+    if raw in REASONING_EFFORTS or raw == "none":
+        return raw
+    return "none" if model.startswith(_CAN_SKIP_REASONING) else None
+
+
+def llm_priority(env: Mapping[str, str]) -> bool:
+    return _flag(env, "AGENT_LLM_PRIORITY") is True
 
 
 def turn_handling_from_env(env: Mapping[str, str]) -> dict[str, Any]:

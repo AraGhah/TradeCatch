@@ -10,6 +10,8 @@
  *   to TwiML for Twilio (see `voice.ts`).
  */
 
+import type { BusinessHours } from "@/product/business-hours/model";
+import type { AiCallMode, AiSchedule } from "@/product/telephony/types";
 import type {
   UrgencyClassification,
   UrgencyRubricEntry,
@@ -84,7 +86,9 @@ export type ReceptionistConfig = {
    */
   voiceEngine: "gather" | "conversation_relay" | "livekit";
   /** Owner's AI Call Handling choice. Unset for founder/env configs. */
-  aiCallMode?: "missed_calls_only" | "ai_answers_all";
+  aiCallMode?: AiCallMode;
+  /** The owner's own answering rules, read only in custom_schedule mode. */
+  aiSchedule?: AiSchedule;
   routingMethod?: "tradecatch_number" | "carrier_forwarding";
   /**
    * The contractor's own phone, rung before the AI in missed-calls-only. It
@@ -102,7 +106,7 @@ export type ReceptionistConfig = {
   /** Withheld / blocked caller IDs. */
   unknownCallerPolicy?: "ai" | "message";
   timezone: string;
-  businessHours: { start: string; end: string; days: number[] };
+  businessHours: BusinessHours;
   languages: ReceptionistLanguage[];
   defaultLanguage: ReceptionistLanguage;
   /** Twilio <Say> voices, e.g. Polly.Gabrielle-Neural (fr-CA) / Polly.Joanna-Neural. */
@@ -372,7 +376,7 @@ export type CallbackRequest = { preferredTime?: string; reason?: string };
  * finalization sends no summary, no SMS recovery and no CRM sync.
  */
 export type CallRouting = {
-  mode?: "missed_calls_only" | "ai_answers_all";
+  mode?: AiCallMode;
   method?: "tradecatch_number" | "carrier_forwarding";
   /** The ring-first leg asked whoever answered to press 1. */
   screened?: boolean;
@@ -533,6 +537,22 @@ export type CallActivity = {
   declinedCode?: string;
   /** `startedAt` is the end time minus the reported duration, not a provider timestamp. */
   startDerived?: true;
+  /** What is stored so far came from the agent during the call; its final report never arrived. */
+  draft?: true;
+};
+
+export type CallFollowUp = {
+  status: "pending" | "done" | "failed";
+  /** Times it was started. */
+  attempts: number;
+  /** Nobody else may start it before this: a lease while it runs, a pause after a failure. */
+  nextAttemptAt?: string;
+  /** The summary is built and saved; a repeat reuses it. */
+  preparedAt?: string;
+  /** The owner's messages were sent (or recorded as failed, for the retry job). */
+  deliveredAt?: string;
+  /** The side effects ran at least once: anything not repeat-safe is skipped after that. */
+  hooksStartedAt?: string;
 };
 
 export type CallSession = {
@@ -575,11 +595,20 @@ export type CallSession = {
   /** Provider, direction and the provider's last reported status. */
   activity?: CallActivity;
   recordingUrl?: string;
+  /** The owner was told about a voicemail that arrived after the call was closed. */
+  voicemailAlertedAt?: string;
   summary?: CallSummary;
   context?: CallContext;
   notifications: NotificationDelivery[];
   notificationRetry?: NotificationRetryState;
   finalizedAt?: string;
+  /**
+   * What the owner is owed after the call (summary, alerts, CRM lead). Saved
+   * with `finalizedAt`, so a server that stops halfway leaves work that the
+   * scheduled tick finishes instead of a call nobody hears about. Absent on
+   * calls that need none and on records older than this field.
+   */
+  followUp?: CallFollowUp;
   /** Set once Module A SMS recovery was handed this call. */
   smsRecoveryTriggeredAt?: string;
   transcriptPurgedAt?: string;

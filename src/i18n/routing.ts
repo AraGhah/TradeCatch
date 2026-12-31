@@ -221,6 +221,10 @@ export const routing = defineRouting({
       en: "/app/reviews",
       fr: "/app/avis",
     },
+    "/app/availability": {
+      en: "/app/availability",
+      fr: "/app/disponibilite",
+    },
     "/app/calls": {
       en: "/app/calls",
       fr: "/app/appels",

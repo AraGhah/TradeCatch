@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { isValidTimeZone } from "@/lib/time-zone";
+import { byDaySchema, closuresSchema } from "@/product/business-hours/model";
+import { AI_CALL_MODES, aiScheduleSchema } from "@/product/telephony/coverage";
+export { isReservedDemoPhone } from "@/product/missed-call/client-config";
 import { isReservedDemoPhone } from "@/product/missed-call/client-config";
 import type { ClientAccount } from "@/product/missed-call/types";
 import { defaultUrgencyRubric } from "@/product/missed-call/urgency";
 import { receptionistNameOrDefault } from "./persona";
 import { ownerPhone, primaryPhone } from "./roster-phones";
 import type { ReceptionistConfig } from "./types";
+
+/** Longest business-facts text a config may carry. */
+export const MAX_BUSINESS_FACTS_CHARS = 4000;
 
 const E164_PHONE = /^\+[1-9]\d{7,14}$/;
 const HH_MM_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -50,7 +56,8 @@ export const receptionistConfigSchema = z.object({
     .enum(["gather", "conversation_relay", "livekit"])
     .default("gather"),
   /** Owner's AI Call Handling choice; unset on founder/env configs. */
-  aiCallMode: z.enum(["missed_calls_only", "ai_answers_all"]).optional(),
+  aiCallMode: z.enum(AI_CALL_MODES).optional(),
+  aiSchedule: aiScheduleSchema.optional(),
   routingMethod: z.enum(["tradecatch_number", "carrier_forwarding"]).optional(),
   /** The contractor's own phone, rung before the AI in missed-calls-only. */
   ringFirstE164: e164.optional(),
@@ -73,6 +80,8 @@ export const receptionistConfigSchema = z.object({
       start: z.string().regex(HH_MM_TIME, "must use 24-hour HH:MM"),
       end: z.string().regex(HH_MM_TIME, "must use 24-hour HH:MM"),
       days: z.array(z.number().int().min(0).max(6)).min(1),
+      byDay: byDaySchema.optional(),
+      closures: closuresSchema.optional(),
     })
     .default({ start: "08:00", end: "17:00", days: [1, 2, 3, 4, 5] }),
   languages: z
@@ -92,7 +101,7 @@ export const receptionistConfigSchema = z.object({
     .enum(["take_message", "take_message_emergency_transfer"])
     .default("take_message_emergency_transfer"),
   personality: z.string().max(2000).optional(),
-  businessFacts: z.string().max(4000).optional(),
+  businessFacts: z.string().max(MAX_BUSINESS_FACTS_CHARS).optional(),
   services: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   serviceAreas: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   pricingInfo: z.string().trim().max(500).optional(),

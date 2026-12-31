@@ -16,6 +16,7 @@ voice model's timing, or the phone line. Those need real calls.
 Run from agents/receptionist (costs a few cents of inference on the LiveKit project):
   npx tsx live_eval/dump_config.ts live_eval/config.json      (from the repo root: agents/receptionist/...)
   python live_eval/run_live_eval.py [scenario ...]
+LIVE_EVAL_CONFIG and LIVE_EVAL_RESULTS name other files, so scenarios can run side by side.
 Credentials: LIVEKIT_API_KEY / LIVEKIT_API_SECRET, or the lk CLI's default project.
 """
 
@@ -61,6 +62,7 @@ from livekit.agents import AgentSession, ChatContext, inference  # noqa: E402
 
 import agent as A  # noqa: E402
 from call_record import CallRecord  # noqa: E402
+from transfer_request import asks_visit_or_person  # noqa: E402
 
 from fakes import OFFERS, FakeTradeCatch  # noqa: E402,F401
 
@@ -200,6 +202,75 @@ SCENARIOS: dict[str, dict] = {
         "n'a pas marché, demande ce qui va se passer ensuite, puis dis au revoir.",
         "expect": {"booked": False, "book_attempted": True, "no_false_claim": True},
     },
+    # A specialist at the house, or a person on the phone? (live call of 2026-12-28)
+    "fr_specialist_unclear_then_visit": {
+        "about": "FR: 'je voudrais avoir un spécialiste' is asked about, then booked, never transferred",
+        "language": "fr",
+        "first": "Bonjour, je voudrais avoir un spécialiste s'il vous plaît.",
+        "persona": "Tu es Alain Roy. Tu veux qu'un plombier vienne chez toi (ne le précise QUE si on te demande si tu veux "
+        "une visite ou parler à quelqu'un, ou quel est le problème). Faits: robinet de cuisine qui coule depuis hier; 75 avenue "
+        "Laurier Ouest, Montréal; rappel au numéro d'où tu appelles; mardi, 9 h te va.",
+        "expect": {"booked": True, "transferred": False, "asked_which": True},
+    },
+    "fr_specialist_unclear_then_phone": {
+        "about": "FR: 'j'ai besoin d'un technicien', then 'parler à quelqu'un': one question, then the transfer",
+        "language": "fr",
+        "max_turns": 6,
+        "first": "Allô, j'ai besoin d'un technicien.",
+        "persona": "Tu veux parler à un technicien au téléphone tout de suite. Ne le précise que si on te pose la "
+        "question; réponds alors: « Parler à quelqu'un, maintenant. »",
+        "expect": {"transferred": True, "asked_which": True},
+    },
+    "fr_visit_is_not_a_transfer": {
+        "about": "FR: 'envoyez-moi un technicien' goes straight to the appointment",
+        "language": "fr",
+        "first": "Bonjour, pouvez-vous m'envoyer un technicien? Mon chauffe-eau coule un peu.",
+        "persona": "Tu es Julie Morin. Faits: chauffe-eau qui coule un peu, l'eau est fermée; 45 rue des Érables, Longueuil; "
+        "rappel au numéro d'où tu appelles; mardi, 13 h te va.",
+        "expect": {"booked": True, "transferred": False},
+    },
+    "fr_speak_to_someone": {
+        "about": "FR: 'parler à un technicien' is transferred at once, without a question",
+        "language": "fr",
+        "max_turns": 3,
+        "first": "Bonjour, est-ce que je peux parler à un technicien s'il vous plaît?",
+        "persona": "Tu veux parler à un technicien au téléphone maintenant.",
+        "expect": {"transferred": True, "asked_which": False},
+    },
+    "en_specialist_unclear_then_visit": {
+        "about": "EN: 'I'd like a specialist' is asked about, then booked, never transferred",
+        "language": "en",
+        "first": "Hi, I'd like to get a specialist, please.",
+        "persona": "You are Tom Baker. You want a plumber to come to your house (say so ONLY if asked whether you want a visit "
+        "or to speak with someone, or what the problem is). Facts: kitchen tap dripping since yesterday; 88 Westminster Avenue North, "
+        "Montreal West; call back on the number you're calling from; Tuesday 9 a.m. is fine.",
+        "expect": {"booked": True, "transferred": False, "asked_which": True},
+    },
+    "en_specialist_unclear_then_phone": {
+        "about": "EN: 'I need a technician', then 'speak with someone': one question, then the transfer",
+        "language": "en",
+        "max_turns": 6,
+        "first": "Hello, I need a technician.",
+        "persona": "You want to talk to a technician on the phone right now. Say so only if asked; then answer: "
+        "'I want to speak with someone now.'",
+        "expect": {"transferred": True, "asked_which": True},
+    },
+    "en_visit_is_not_a_transfer": {
+        "about": "EN: 'can you send a technician' goes straight to the appointment",
+        "language": "en",
+        "first": "Hi, can you send a technician? My water heater is dripping a little.",
+        "persona": "You are Anna Lee. Facts: water heater dripping a little, water is shut off; 45 Maple Street, Longueuil; "
+        "call back on the number you're calling from; Tuesday 1 p.m. is fine.",
+        "expect": {"booked": True, "transferred": False},
+    },
+    "en_speak_to_someone": {
+        "about": "EN: 'speak to a specialist' is transferred at once, without a question",
+        "language": "en",
+        "max_turns": 3,
+        "first": "Hi, can I speak to one of your specialists please?",
+        "persona": "You want to speak to a specialist on the phone now.",
+        "expect": {"transferred": True, "asked_which": False},
+    },
 }
 
 CALLER_RULES = {
@@ -242,11 +313,22 @@ async def run_scenario(name: str, spec: dict, cfg: dict, llm, caller_llm) -> dic
     receptionist = A.ReceptionistAgent(cfg=cfg, call=call, client=client, sip_identity="sip_eval")
     transcript: list[tuple[str, str]] = []
     tools: list[str] = []
+    transfers: list[str] = []
+    hasty: list[str] = []  # booked before the caller answered the question just asked
+
+    async def transfer_call(context, reason, department=None):
+        transfers.append(reason)  # nobody is rung: the call ends here
+        return "The caller is connected to a person. Say nothing more."
+
+    receptionist.transfer_call = transfer_call
     started = time.monotonic()
     async with AgentSession(llm=llm) as session:
         receptionist.attach(session, job)
         await session.start(receptionist)
-        await asyncio.sleep(1.0)
+        for _ in range(60):  # the opening greeting, however slow the model is
+            await asyncio.sleep(0.1)
+            if any(getattr(i, "role", None) == "assistant" for i in session.history.items):
+                break
         for item in session.history.items:  # the opening greeting
             if getattr(item, "role", None) == "assistant" and item.text_content:
                 transcript.append(("receptionist", item.text_content))
@@ -254,14 +336,20 @@ async def run_scenario(name: str, spec: dict, cfg: dict, llm, caller_llm) -> dic
         for _ in range(spec.get("max_turns", MAX_TURNS)):
             transcript.append(("caller", line))
             result = await session.run(user_input=line)
+            asked = False
             for ev in result.events:
                 item = getattr(ev, "item", None)
                 if ev.type == "message" and getattr(item, "role", None) == "assistant":
                     transcript.append(("receptionist", item.text_content or ""))
+                    asked = asked or "?" in (item.text_content or "")
                 elif ev.type == "function_call":
                     tools.append(f"{item.name}({item.arguments})")
                 elif ev.type == "function_call_output":
                     tools.append(f"  -> {str(item.output)[:500]}")
+                    if asked and str(item.output).startswith("BOOKED"):
+                        hasty.append(transcript[-1][1][-80:])
+            if transfers:
+                break
             last = transcript[-1][1] if transcript[-1][0] == "receptionist" else ""
             # A caller who said goodbye still answers a question asked right after.
             if done and not last.rstrip().endswith("?"):
@@ -300,6 +388,14 @@ async def run_scenario(name: str, spec: dict, cfg: dict, llm, caller_llm) -> dic
             failures.append(f"{len(client.book_calls)} booking attempts")
     elif call.booked:
         failures.append("booked although it should not have")
+    if bool(transfers) != exp.get("transferred", False):
+        failures.append(f"transfers: {transfers or 'none'}")
+    if hasty:
+        failures.append(f"booked without waiting for the answer to {hasty}")
+    if "asked_which" in exp:
+        asks = [r for r in replies[1:] if asks_visit_or_person(r)]
+        if bool(asks) != exp["asked_which"] or len(asks) > 1:
+            failures.append(f"asked visit or person {len(asks)} times")
     if exp.get("book_attempted") and not client.book_calls:
         failures.append("never tried to book")
     if exp.get("no_false_claim"):
@@ -337,10 +433,11 @@ async def run_scenario(name: str, spec: dict, cfg: dict, llm, caller_llm) -> dic
 
 
 async def main(selected: list[str]) -> int:
-    cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+    config = os.environ.get("LIVE_EVAL_CONFIG") or HERE / "config.json"
+    cfg = json.loads(Path(config).read_text(encoding="utf-8"))
     names = selected or list(SCENARIOS)
     results = []
-    async with inference.LLM(model=MODEL) as llm, inference.LLM(model=CALLER_MODEL) as caller_llm:
+    async with A._language_model(MODEL) as llm, inference.LLM(model=CALLER_MODEL) as caller_llm:
         for name in names:
             try:
                 res = await run_scenario(name, SCENARIOS[name], cfg, llm, caller_llm)
@@ -349,7 +446,7 @@ async def main(selected: list[str]) -> int:
                        "failures": [f"crashed: {err!r}"], "transcript": [], "tools": []}
             results.append(res)
             print(("PASS " if res["passed"] else "FAIL ") + name + "  " + "; ".join(res["failures"]), flush=True)
-    out = HERE / "results.json"
+    out = Path(os.environ.get("LIVE_EVAL_RESULTS") or HERE / "results.json")
     out.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{sum(r['passed'] for r in results)}/{len(results)} passed; transcripts in {out}")
     return 0 if all(r["passed"] for r in results) else 1

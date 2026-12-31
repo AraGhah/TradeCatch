@@ -15,6 +15,7 @@ import {
   Shield,
   UserRound,
   ClipboardList,
+  Clock,
 } from "lucide-react";
 import { NotificationBell } from "@/components/app/NotificationBell";
 import { SessionKeeper } from "@/components/app/SessionKeeper";
@@ -43,6 +44,7 @@ import type { ComponentProps } from "react";
 const NAV_ITEMS = [
   { href: "/app", key: "overview", icon: LayoutDashboard },
   { href: "/app/calls", key: "callActivity", icon: Phone },
+  { href: "/app/availability", key: "answeringHours", icon: Clock },
   { href: "/app/leads", key: "customerRequests", icon: ClipboardList },
   {
     href: "/app/bookings",
