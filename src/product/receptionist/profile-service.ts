@@ -17,6 +17,7 @@ import {
   validateProfile,
   type ProfileIssue,
 } from "./profile";
+import { parsePhoneSettings } from "@/product/telephony/phone-settings";
 import { isProfileConflict, type ProfileStore } from "./profile-store";
 
 export type ServiceResult = { status: number; body: Record<string, unknown> };
@@ -333,12 +334,24 @@ export async function activateProfile(
   if (input.activated) {
     // Never go live with settings that would not pass the production checks.
     const existing = await deps.profiles.getProfile(input.organizationId);
+    const settings = existing?.settings ?? defaultProfileSettings();
+    const phone = parsePhoneSettings(settings.phoneSettings);
+    // A new line on a backup plan starts as a backup: without a chosen mode the
+    // receptionist would answer every call. A line already live is left alone.
+    if (!existing?.activated && !phone.aiCallMode && !capabilities.immediateAnswering) {
+      settings.phoneSettings = {
+        ...phone,
+        aiCallMode: "missed_calls_only",
+        inboundStrategy: phone.routingMethod === "carrier_forwarding" ? "ai_first" : "human_first",
+      };
+      await deps.profiles.saveSettings(input.organizationId, settings, input.actor);
+    }
     const checked = validateProfile(
       {
         organizationId: input.organizationId,
         phoneNumberE164: input.phoneNumberE164,
         activated: true,
-        settings: existing?.settings ?? defaultProfileSettings(),
+        settings,
         updatedAt: new Date().toISOString(),
       },
       { client, env: deps.env, capabilities },
