@@ -9,11 +9,15 @@ import { useGuarded } from "@/lib/client/use-single-flight";
 import { CARRIER_GUIDES, CARRIERS, DEVICES } from "@/product/phone-setup/carriers";
 import {
   phoneSetupRequestSchema,
+  submitIssues,
   VOICEMAIL_STATES,
   type PhoneSetupRequest,
   type PhoneSetupView,
 } from "@/product/phone-setup/model";
 import type { AiCallMode, CallRoutingMethod } from "@/product/telephony/types";
+import type { BusinessHours } from "@/product/business-hours/model";
+import { ModeCards } from "../coverage/ModeCards";
+import { ScheduleEditor, scheduleProblem, starterSchedule } from "../coverage/ScheduleEditor";
 import { prettyPhone } from "./shared";
 
 const INPUT =
@@ -27,7 +31,6 @@ const METHODS: { id: CallRoutingMethod; icon: typeof Smartphone }[] = [
   { id: "tradecatch_number", icon: Smartphone },
   { id: "carrier_forwarding", icon: PhoneForwarded },
 ];
-const MODES: AiCallMode[] = ["ai_answers_all", "missed_calls_only"];
 
 type Form = Omit<PhoneSetupRequest, "forwardingOff"> & {
   forwardingOff?: boolean;
@@ -42,7 +45,12 @@ function initialForm(view: PhoneSetupView): Form {
   return {
     ...r,
     method: r.method ?? c.method ?? undefined,
-    mode: r.mode ?? (c.method ? c.mode : undefined),
+    // A plan with one way of answering has nothing to choose.
+    mode:
+      [r.mode, c.method ? c.mode : undefined].find((m) => m && view.allowedModes.includes(m)) ??
+      (view.allowedModes.length === 1 ? view.allowedModes[0] : undefined),
+    aiSchedule: r.aiSchedule ?? c.aiSchedule ?? undefined,
+    ringTimeoutSeconds: r.ringTimeoutSeconds ?? c.ringTimeoutSeconds,
     contractorPhoneE164: prettyPhone(r.contractorPhoneE164 ?? c.contractorPhoneE164),
     existingNumberE164: prettyPhone(r.existingNumberE164 ?? c.existingNumberE164),
     carrier: r.carrier ?? c.carrier ?? undefined,
@@ -61,6 +69,8 @@ function toRequest(form: Form): PhoneSetupRequest {
     JSON.stringify({
       method: form.method,
       mode: form.mode,
+      aiSchedule: form.mode === "custom_schedule" ? form.aiSchedule : undefined,
+      ringTimeoutSeconds: form.ringTimeoutSeconds,
       contractorPhoneE164: text(form.contractorPhoneE164),
       ...(dedicated
         ? {
@@ -199,7 +209,7 @@ function CallPath({ method, mode }: { method: CallRoutingMethod; mode: AiCallMod
   const t = useTranslations("app.phoneSetup.path");
   const dedicated = method === "tradecatch_number";
   const steps =
-    mode === "missed_calls_only"
+    mode !== "ai_answers_all"
       ? [
           { icon: UserRound, text: t(dedicated ? "callsDedicated" : "callsExisting") },
           { icon: Smartphone, text: t("ringsFirst") },
@@ -237,14 +247,21 @@ export function PhoneSetupFlow({
   submitLabel,
   onSaved,
   extraAction,
+  part,
+  businessHours,
 }: {
   organizationId: string;
   initial: PhoneSetupView;
   submitLabel: string;
   onSaved: (view: PhoneSetupView, result: { submitted: boolean; waiting: boolean }) => void;
   extraAction?: ReactNode;
+  /** One half of the form at a time, for onboarding. The whole form when omitted. */
+  part?: "connection" | "answering";
+  /** Where a new custom schedule starts from. */
+  businessHours?: BusinessHours;
 }) {
   const t = useTranslations("app.phoneSetup");
+  const coverage = useTranslations("app.coverage");
   const [form, setForm] = useState(() => initialForm(initial));
   // Requests run one after another, each with the version the last one returned.
   const version = useRef(initial.version);
@@ -313,13 +330,37 @@ export function PhoneSetupFlow({
   }, [edits]);
 
   const save = useGuarded(async (submit: boolean) => {
+    if (part !== "connection" && mode === "custom_schedule") {
+      if (!form.aiSchedule || scheduleProblem(form.aiSchedule)) {
+        setMessage({ tone: "error", text: coverage("schedule.errors.fix") });
+        return;
+      }
+    }
+    // The first half is checked before moving on, but submitted with the second.
+    if (part === "connection" && submit) {
+      const parsed = phoneSetupRequestSchema.safeParse(toRequest(form));
+      const missing = parsed.success
+        ? submitIssues(
+            { ...parsed.data, mode: "ai_answers_all" },
+            {
+              tradecatchNumberE164: initial.current.tradecatchNumberE164 ?? undefined,
+              notifyEmail: form.notifyEmail.trim() || undefined,
+            },
+          )
+        : parsed.error.issues.map((i) => ({ field: String(i.path[0]), code: "invalid" }));
+      if (missing.length > 0) {
+        setErrors(Object.fromEntries(missing.map((i) => [i.field, i.code])));
+        setMessage({ tone: "error", text: t("errors.check") });
+        return;
+      }
+    }
     setBusy(submit ? "submit" : "draft");
     setMessage(null);
     setErrors({});
     try {
       await queue.current;
       const { ok, data } = await put({
-        submit,
+        submit: submit && part !== "connection",
         request: toRequest(form),
         notifyEmail: form.notifyEmail.trim() || undefined,
         language: form.language,
@@ -332,6 +373,8 @@ export function PhoneSetupFlow({
           text:
             data?.code === "conflict"
               ? t("errors.conflict")
+              : data?.code === "plan_upgrade_required"
+              ? coverage("upgrade.refused")
               : data?.code === "forbidden"
                 ? t("errors.forbidden")
                 : data?.code === "invalid"
@@ -368,6 +411,8 @@ export function PhoneSetupFlow({
       }}
       className="flex flex-col gap-6"
     >
+      {part === "answering" ? null : (
+      <>
       <fieldset disabled={locked} className="min-w-0">
         <legend className="font-heading text-lg font-bold text-navy">{t("heading")}</legend>
         <p className="mt-1 text-sm text-navy/80">{t("intro")}</p>
@@ -424,9 +469,12 @@ export function PhoneSetupFlow({
           </div>
         ) : null}
       </fieldset>
+      </>
+      )}
 
       {method ? (
         <>
+          {part === "answering" ? null : (
           <fieldset disabled={locked} className="min-w-0">
             <legend className="font-heading text-base font-bold text-navy">
               {t(`details.${method}`)}
@@ -613,26 +661,45 @@ export function PhoneSetupFlow({
               {t(method === "tradecatch_number" ? "dedicatedNote" : "existingNote")}
             </p>
           </fieldset>
+          )}
 
+          {part === "connection" ? null : (
+          <>
           <fieldset disabled={locked} className="min-w-0">
             <legend className="font-heading text-base font-bold text-navy">{t("modeTitle")}</legend>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              {MODES.map((id) => (
-                <ChoiceCard
-                  key={id}
-                  name="phone-setup-mode"
-                  value={id}
-                  checked={mode === id}
-                  onSelect={() => set({ mode: id })}
-                  title={t(`modes.${id}.title`)}
-                  body={t(`modes.${id}.body`)}
-                />
-              ))}
+            {initial.allowedModes.length === 1 ? (
+              <p className="mt-1 text-sm leading-relaxed text-navy/80">{coverage("essentialExplained")}</p>
+            ) : null}
+            <div className="mt-3">
+              <ModeCards
+                name="phone-setup-mode"
+                value={mode}
+                allowed={initial.allowedModes}
+                upgradable={initial.upgradePlan !== null}
+                onChange={(id) =>
+                  set({
+                    mode: id,
+                    ...(id === "custom_schedule" && !form.aiSchedule
+                      ? {
+                          aiSchedule: starterSchedule(
+                            businessHours ?? { start: "09:00", end: "17:00", days: [1, 2, 3, 4, 5] },
+                          ),
+                        }
+                      : {}),
+                  })
+                }
+              />
             </div>
+            {mode === "custom_schedule" && form.aiSchedule ? (
+              <div className="mt-5">
+                <h3 className="mb-3 text-sm font-semibold text-navy">{coverage("schedule.title")}</h3>
+                <ScheduleEditor value={form.aiSchedule} onChange={(aiSchedule) => set({ aiSchedule })} />
+              </div>
+            ) : null}
             {errors.mode ? (
               <p className="mt-2 text-sm font-medium text-red-700">{t("errors.required")}</p>
             ) : null}
-            {mode === "missed_calls_only" ? (
+            {mode && mode !== "ai_answers_all" ? (
               <p role="status" className="mt-3 text-sm text-navy/80">
                 {method === "carrier_forwarding"
                   ? t("modeSupport.carrier")
@@ -643,11 +710,38 @@ export function PhoneSetupFlow({
                       : t("modeSupport.pending")}
               </p>
             ) : null}
+            {mode && mode !== "ai_answers_all" && method === "carrier_forwarding" ? (
+              <p className="mt-2 text-sm text-navy/80">{coverage("carrierSchedule")}</p>
+            ) : null}
+            {mode && mode !== "ai_answers_all" && method === "tradecatch_number" ? (
+              <div className="mt-4 max-w-xs">
+                <Labelled label={coverage("ring.label")} hint={coverage("ring.hint")}>
+                  {({ id, describedBy }) => (
+                    <input
+                      id={id}
+                      aria-describedby={describedBy}
+                      className={INPUT}
+                      type="number"
+                      min={10}
+                      max={40}
+                      value={form.ringTimeoutSeconds ?? ""}
+                      onChange={(e) =>
+                        set({ ringTimeoutSeconds: e.target.value ? Number(e.target.value) : undefined })
+                      }
+                    />
+                  )}
+                </Labelled>
+              </div>
+            ) : null}
           </fieldset>
 
-          {mode ? <CallPath method={method} mode={mode} /> : null}
+          {mode === "missed_calls_only" || mode === "ai_answers_all" ? (
+            <CallPath method={method} mode={mode} />
+          ) : null}
+          </>
+          )}
 
-          {leavingForwarding ? (
+          {part !== "answering" && leavingForwarding ? (
             <label className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
               <input
                 type="checkbox"
@@ -660,6 +754,7 @@ export function PhoneSetupFlow({
             </label>
           ) : null}
 
+          {part === "answering" ? null : (
           <fieldset disabled={locked} className="min-w-0">
             <legend className="font-heading text-base font-bold text-navy">{t("contactTitle")}</legend>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -697,6 +792,7 @@ export function PhoneSetupFlow({
               </Labelled>
             </div>
           </fieldset>
+          )}
         </>
       ) : null}
 
@@ -749,5 +845,6 @@ const FIELD_NAMES: Record<string, true> = {
   carrier: true,
   device: true,
   usedForPersonal: true,
+  aiSchedule: true,
   notifyEmail: true,
 };
