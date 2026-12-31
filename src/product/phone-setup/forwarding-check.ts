@@ -11,6 +11,7 @@
 import { randomUUID } from "@/lib/id";
 import { normalizeContactE164, parsePhoneSettings } from "@/product/telephony/phone-settings";
 import { legacyAiCallMode } from "@/product/telephony/ai-call-handling";
+import { forwardingKind } from "./carriers";
 import type { ReceptionistProfile } from "@/product/receptionist/profile";
 import type { ProfileStore } from "@/product/receptionist/profile-store";
 import type { BusinessNotifyInput } from "@/lib/business-notifications";
@@ -74,7 +75,15 @@ function lineOf(profile: ReceptionistProfile | null) {
   if (phone.routingMethod !== "carrier_forwarding" || !phone.businessPhoneE164 || !number) {
     return null;
   }
-  return { phone, number, business: phone.businessPhoneE164, mode: phone.aiCallMode ?? legacyAiCallMode(phone) };
+  const answering = phone.aiCallMode ?? legacyAiCallMode(phone);
+  return {
+    phone,
+    number,
+    business: phone.businessPhoneE164,
+    answering,
+    // A check proves what the carrier forwards, not the hours TradeCatch applies.
+    mode: forwardingKind(answering),
+  };
 }
 
 async function passedOnThisSetup(deps: ForwardingCheckDeps, organizationId: string) {
@@ -155,7 +164,7 @@ async function updateLine(deps: ForwardingCheckDeps, check: ForwardingCheck, pas
         routingTestStartedAt: undefined,
         routingVerification: passed
           ? {
-              mode: check.mode,
+              mode: line.answering,
               method: "carrier_forwarding",
               path: "forwarded_by_carrier",
               verifiedAt: deps.now().toISOString(),
