@@ -13,7 +13,7 @@ import { randomUUID } from "@/lib/id";
 import { normalizeProviderNumber } from "@/lib/phone";
 import { logReceptionistDiagnostic } from "./diagnostics";
 import { isAfterHours } from "@/product/missed-call/call-handling";
-import { shouldAnswerCall } from "./call-handling";
+import { lineIsOn } from "./call-handling";
 import { resolveInboundRouting } from "@/product/telephony/call-routing";
 import {
   LIVEKIT_MIN_ANSWERED_SECONDS,
@@ -808,15 +808,29 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         phoneE164: config.fallbackTransferE164,
         timeoutSeconds: transferRingTimeoutSeconds(config),
       });
-    } else if (config?.callRecordingEnabled === false) {
+    } else {
+      verbs.push(...voicemailVerbs(config, lang, opts.canText !== false));
+    }
+    return { sessionId, verbs };
+  }
+
+  /** Take a message without the AI, or say the call was noted when recording is off. */
+  function voicemailVerbs(
+    config: ReceptionistConfig | null,
+    lang: ReceptionistLanguage,
+    canText: boolean,
+  ): VoiceVerb[] {
+    const voice =
+      config?.voices[lang] ??
+      (lang === "fr" ? "Polly.Gabrielle-Neural" : "Polly.Joanna-Neural");
+    if (config?.callRecordingEnabled === false) {
       // The business switched recording off: no audio is captured, not even
       // a voicemail, and the caller is never told to call back. They are
       // promised the missed-call text only when it will really be sent
       // (sendFailSafeTextBack); otherwise they are told the team will see the
       // call. The call is logged and finalized like any other unanswered call.
-      const promisesText =
-        opts.canText !== false && textBackAvailable(config);
-      verbs.push(
+      const promisesText = canText && textBackAvailable(config);
+      return [
         {
           verb: "say",
           text: phrase(promisesText ? "textBackComing" : "callLogged", lang),
@@ -824,19 +838,31 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
           voice,
         },
         { verb: "hangup" },
-      );
-    } else {
-      verbs.push(
-        {
-          verb: "say",
-          text: phrase("voicemailIntro", lang),
-          language: lang,
-          voice,
-        },
-        { verb: "record", next: "voicemail", maxLengthSeconds: 120 },
-      );
+      ];
     }
-    return { sessionId, verbs };
+    return [
+      {
+        verb: "say",
+        text: phrase("voicemailIntro", lang),
+        language: lang,
+        voice,
+      },
+      { verb: "record", next: "voicemail", maxLengthSeconds: 120 },
+    ];
+  }
+
+  /**
+   * The owner scheduled no AI for this call and nobody took it. No text is
+   * promised here: finalization sends the missed-call text when it applies.
+   */
+  function scheduledVoicemailPlan(
+    config: ReceptionistConfig,
+    session: CallSession,
+  ): VoicePlan {
+    return {
+      sessionId: session.id,
+      verbs: voicemailVerbs(config, session.language, false),
+    };
   }
 
   function startTransfer(
@@ -1560,7 +1586,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       }
 
       const at = clock.now();
-      if (!shouldAnswerCall(config, at)) {
+      if (!lineIsOn(config)) {
         logReceptionistDiagnostic({
           event: "incoming_declined",
           code: "CALL_HANDLING_MODE_DECLINED",
@@ -1593,7 +1619,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
 
       const handsOff =
         policy.kind === "ai" &&
-        routing.action !== "ring_human" &&
+        routing.action === "ai" &&
         usesLivekit(config);
       // During an agent outage the backup answers at once, not after the 15 s wait.
       const skipAgent = handsOff && (await agentRecentlyFailed(config, at));
@@ -1636,7 +1662,8 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
               ? "completed"
               : "in_progress",
         step:
-          policy.kind !== "ai" && policy.kind !== "personal_transfer"
+          (policy.kind !== "ai" && policy.kind !== "personal_transfer") ||
+          routing.action === "voicemail"
             ? "done"
             : opening.step,
         afterHours,
@@ -1717,6 +1744,10 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       }
       if (policy.kind === "personal_end") {
         return hangupPlan(session.id);
+      }
+      // Decided again on a retry: a voicemail prompt can simply be repeated.
+      if (routing.action === "voicemail" && session.status === "in_progress") {
+        return scheduledVoicemailPlan(config, session);
       }
 
       if (!created) {
@@ -2412,7 +2443,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
               // In missed-calls-only the contractor took their own call: they
               // need no summary of it, and it is not a lead to chase.
               routing:
-                ringFirst && config.aiCallMode === "missed_calls_only"
+                ringFirst && config.aiCallMode && config.aiCallMode !== "ai_answers_all"
                   ? { ...routing, quiet: true }
                   : routing,
             };
@@ -2432,6 +2463,18 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
               endedAt: session.endedAt ?? nowIso(),
             };
             return { session: next, result: hangupPlan(session.id) };
+          }
+
+          // The AI is off for this period: nobody picked up, so take a voicemail.
+          if (ringFirst && last?.continueWithAi === false) {
+            const next: CallSession = {
+              ...session,
+              transfers,
+              routing,
+              status: "in_progress",
+              step: "done",
+            };
+            return { session: next, result: scheduledVoicemailPlan(config, session) };
           }
 
           // Overflow / human-first ring failed → hand to the AI receptionist.
