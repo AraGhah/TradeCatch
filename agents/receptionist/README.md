@@ -115,6 +115,13 @@ The model has two transfer tools, `transfer_to_human(department?)` and
   danger and takes an urgent callback). The report says `completed: false`, and
   TradeCatch sends the owner the `transfer_failed` alert (and, for an emergency, marks
   the call critical).
+* **Danger is not left to the model.** `urgency.py` recognises danger in the caller's own
+  words. If the model has not given the 911 advice and called `transfer_emergency` within
+  about 6 seconds, code says the fixed 9-1-1 sentence and rings the emergency line. For
+  water or no heat, the model's answer stands unless the caller says again that it is not
+  stopping. No line or no transfers in the plan: the 911 advice and an urgent callback
+  only. New wordings are still missed: add them to `test_danger_phrases.py`.
+* **An emergency always gets its own try**, even after two failed ordinary transfers.
 * **Logs.** Structured events `transfer_requested`, `transfer_accepted`,
   `transfer_failed`, `transfer_timeout`, `transfer_fallback_started`,
   `transfer_fallback_completed`, `transfer_ended`, `callback_requested`, with an allow-list of fields (call id, reason,

@@ -59,7 +59,15 @@ import phrases
 from address import PART_LABELS, caller_objected
 from call_record import CallRecord, FoundAppointment, TransferAttempt, is_e164
 from calendar_sounds import CALENDAR_KINDS, CalendarSounds
-from urgency import EMERGENCY, classify as classify_urgency
+from urgency import (
+    EMERGENCY,
+    EVACUATE_KINDS,
+    LIFE_KINDS,
+    STATED,
+    classify as classify_urgency,
+    danger_over,
+    possible_danger,
+)
 from caller_policy import CallerPolicy, parse_caller_policy, say_exactly_instruction
 from delivery import (
     DELIVERY_POLICY,
@@ -111,6 +119,10 @@ from transfer import (
     failure_message,
     format_event,
     hold_line,
+    rounds_spent_message,
+    safety_line,
+    say_exactly,
+    says_911,
     screening_lines,
     transfer_announcement,
     transfer_event,
@@ -270,8 +282,22 @@ VAD_SILENCE_SECONDS = 0.55
 ANNOUNCED_TRANSFER_GRACE_SECONDS = 1.0
 # ...and the hold line then only asks for a second, instead of announcing it twice.
 ANNOUNCED_TRANSFER_RECENT_SECONDS = 10.0
+# The caller described a danger: how long the model has to give the 911 advice and call
+# transfer_emergency itself. It does both within a few seconds when it does them at all;
+# in 8 of 48 emergencies it never made the call (measured 2026-12-28).
+DANGER_GRACE_SECONDS = 6.0
+# ...and at most this long while it is still speaking or a tool is still running.
+DANGER_MAX_WAIT_SECONDS = 20.0
+# What is known of the call is sent this long after the first news, then at most this
+# often, so a server that dies mid-call does not take the caller's message with it.
+DRAFT_FIRST_SECONDS = 2.0
+DRAFT_EVERY_SECONDS = 20.0
+# How long the process may live after a call: the report's own retries
+# (tradecatch_api.REPORT_BUDGET_SECONDS), after the wait below. LiveKit's default is 10 s,
+# which killed the report whenever TradeCatch took longer than that to come back.
+SHUTDOWN_SECONDS = 180.0
 # How long the report of a finished transferred conversation waits for the call's own.
-REPORT_WAIT_SECONDS = 8.0
+REPORT_WAIT_SECONDS = 60.0
 # How long the "please hold" line may take before ringing starts anyway.
 HOLD_LINE_TIMEOUT_SECONDS = 10.0
 # Every screening attempt uses the same side-room name and identity, and the previous
@@ -373,6 +399,20 @@ class ReceptionistAgent(Agent):
             transfers or transfer_settings(os.environ), cfg
         )
         self._transfer_rounds = 0
+        # Emergencies among them: one is always allowed, whatever was tried before.
+        self._emergency_rounds = 0
+        # The danger being watched ("stated", "home" or "life", worst so far), since when, and
+        # at which turn of the call: see _note_danger.
+        self._danger_watched: str | None = None
+        self._danger_at: float | None = None
+        self._danger_turn = 0
+        self._danger_repeated = False
+        self._danger_over = False
+        # An emergency transfer was asked for on this call, by the model or by code.
+        self._emergency_taken_up = False
+        # When a reply with the 911 advice was last written (it may still be playing).
+        self._advised_911_at: float | None = None
+        self.danger_grace = DANGER_GRACE_SECONDS
         self._active_transfer: ScreenedTransfer | DirectTransfer | None = None
         # When the caller last asked for a person out loud and no transfer has started yet.
         self._person_asked_at: float | None = None
@@ -479,6 +519,12 @@ class ReceptionistAgent(Agent):
         self._booking_corrections = 0
         self._reported = False
         self._report_lock = asyncio.Lock()
+        # The one report of this call, however many places ask for it (finish).
+        self._report_task: asyncio.Task[None] | None = None
+        self._draft_task: asyncio.Task[Any] | None = None
+        self._draft_wanted = False
+        self.draft_first = DRAFT_FIRST_SECONDS
+        self.draft_every = DRAFT_EVERY_SECONDS
         # The reply gap the caller hears (stop talking -> first sound) and where the time
         # went, logged per turn without any of their words (latency.py).
         self._turn = TurnTimer()
@@ -505,6 +551,14 @@ class ReceptionistAgent(Agent):
             self._booking_open = resumed_from._booking_open
             self._booking_corrections = resumed_from._booking_corrections
             self._transfer_rounds = resumed_from._transfer_rounds
+            self._emergency_rounds = resumed_from._emergency_rounds
+            self._danger_watched = resumed_from._danger_watched
+            self._danger_at = resumed_from._danger_at
+            self._danger_turn = resumed_from._danger_turn
+            self._danger_repeated = resumed_from._danger_repeated
+            self._danger_over = resumed_from._danger_over
+            self._emergency_taken_up = resumed_from._emergency_taken_up
+            self._advised_911_at = resumed_from._advised_911_at
             self._intent_questions = resumed_from._intent_questions
             self._silence = resumed_from._silence
             with contextlib.suppress(Exception):
@@ -681,6 +735,9 @@ class ReceptionistAgent(Agent):
                 instructions=phrases.resume_instruction(language, self._call.on_file(self._call.language)),
                 allow_interruptions=True,
             )
+            if self._danger_at is not None and not self._emergency_taken_up:
+                # The voice died while a danger was being handled: keep watching it.
+                self._spawn(self._answer_danger(self._danger_at))
             return
         # The opening is in the start language: the voice says it with that language's
         # pronunciation, and the speech-to-text keeps listening for both.
@@ -1062,7 +1119,130 @@ class ReceptionistAgent(Agent):
         self._set_turn_wait(text)
         self._pin_stt_early(text, getattr(ev, "language", None))
         self._honor_language_request(text)
+        self._note_danger(text)
         self._honor_person_request(text)
+
+    def _is_emergency(self) -> bool:
+        """The caller described a danger, or a tool said so. The caller's own words count
+        on their own: a tool the model forgot to call must not cost them the emergency line."""
+        return self._call.emergency or self._call.urgency.level == EMERGENCY
+
+    def _note_danger(self, text: str | None) -> None:
+        """The caller described a danger: make sure they hear the 911 advice and that the
+        emergency line rings, whatever the model does (_answer_danger).
+
+        Watched once per call, again when it turns out worse ("it's an emergency", then a
+        flood, then sparks), and once more when it is described again after the
+        receptionist's answer ("no, it won't stop!").
+        """
+        heard = classify_urgency(text)
+        kind = heard.kind if heard is not None else None
+        if kind is None:
+            if danger_over(text):
+                self._danger_over = True
+            return
+        self._call.urgency.hear(text)
+        if self._closing or self._keep_job_alive or self._emergency_taken_up:
+            return
+        now = time.monotonic()
+        level = "life" if kind in LIFE_KINDS else "stated" if kind == STATED else "home"
+        rank = {None: 0, "stated": 1, "home": 2, "life": 3}
+        if level == "life" and self._danger_watched == "life":
+            return
+        if rank[level] <= rank[self._danger_watched]:
+            if self._danger_repeated or not self._answered_danger():
+                return
+            self._danger_repeated = True
+        self._danger_over = danger_over(text)
+        if rank[level] > rank[self._danger_watched]:
+            self._danger_watched = level
+        self._danger_at = now
+        self._danger_turn = self._call.turns_total
+        logger.info("the caller described a danger (%s)", kind)
+        self._spawn(self._answer_danger(now))
+
+    def _answered_danger(self) -> bool:
+        """The receptionist said something since the danger was described."""
+        return bool(self._call.agent_lines(since=self._danger_turn))
+
+    def _told_911(self, *, written: bool = False) -> bool:
+        """The caller was told about 911 since describing the danger. `written`: a reply
+        still being spoken counts too."""
+        if any(says_911(line) for line in self._call.agent_lines(since=self._danger_turn)):
+            return True
+        return (
+            written
+            and self._danger_at is not None
+            and self._advised_911_at is not None
+            and self._advised_911_at >= self._danger_at
+        )
+
+    def _safety_line_due(self) -> str:
+        """The fixed 911 sentence when the caller still has to hear it, else ""."""
+        if self._danger_at is None or self._told_911(written=True):
+            return ""
+        return safety_line(
+            self._call.language, leave=self._call.urgency.kind in EVACUATE_KINDS
+        )
+
+    def _emergency_line_ready(self) -> bool:
+        """An emergency transfer started now would really ring a line."""
+        if not self._sip_identity or self._transfer_settings.mode == "off":
+            return False
+        cfg = with_env_lines(self._cfg if self._has_config else None, self._env_lines)
+        if not cfg:
+            return self._retry_config
+        plan = plan_transfer(
+            cfg, "emergency", business_number=self._call.number, caller=self._call.from_e164
+        )
+        return bool(plan.targets)
+
+    async def _answer_danger(self, noted_at: float) -> None:
+        """The model gets a moment to give the 911 advice and call transfer_emergency; then
+        code does what is still missing.
+
+        A danger to people always gets both. A danger to the home (water, no heat) is the
+        model's to judge once it has answered: a leak that stops when the water is shut
+        off is no emergency. Code steps in for it only when nothing was answered, or when
+        the caller describes it again after the answer.
+        """
+        await asyncio.sleep(self.danger_grace)
+        waited = self.danger_grace
+        while self._transferring or (
+            waited < DANGER_MAX_WAIT_SECONDS
+            and (
+                self._agent_state in ("speaking", "thinking")
+                or self._operation_pending()
+                or getattr(self.session, "user_state", None) == "speaking"
+            )
+        ):
+            await asyncio.sleep(0.25)
+            waited += 0.25
+        if (
+            self._danger_at != noted_at
+            or self._closing
+            or self._keep_job_alive
+            or self._emergency_taken_up
+            or not self._caller_present()
+        ):
+            return
+        if self._danger_watched != "life" and (
+            self._danger_over or (self._answered_danger() and not self._danger_repeated)
+        ):
+            return
+        if self._told_911() and not self._emergency_line_ready():
+            return  # told what to do, and there is no line to ring: the model takes the callback
+        logger.warning("the caller described a danger and the model did not act on it; acting")
+        with contextlib.suppress(Exception):
+            await self.session.interrupt()
+        if not self._emergency_line_ready():
+            # No transfer will announce anything: say the 911 sentence on its own.
+            due = self._safety_line_due()
+            if due:
+                await self._say_fixed(due)
+        if self._transferring or self._closing or self._emergency_taken_up:
+            return
+        await self._transfer_by_code("emergency")
 
     def _honor_language_request(self, text: str | None) -> None:
         """The caller asked out loud for the other language ("in English please",
@@ -1133,7 +1313,7 @@ class ReceptionistAgent(Agent):
     def _intent_question(self) -> str | None:
         """"visit" or "unclear" when the caller's own words do not ask for a person on the
         phone; None when a transfer may start. Reads their last few lines, newest first."""
-        if self._call.emergency or self._transfer_rounds > 0:
+        if self._is_emergency() or self._transfer_rounds > 0:
             return None  # an emergency, or a request already honored once
         lines = [line for line in self._call.caller_lines() if (line or "").strip()]
         if not lines:
@@ -1189,9 +1369,6 @@ class ReceptionistAgent(Agent):
         does, so a request heard in the transcript always reaches the phone line, or the
         caller hears why it cannot.
         """
-        reason: Literal["caller_request", "emergency"] = (
-            "emergency" if self._call.emergency else "caller_request"
-        )
         await asyncio.sleep(self.person_request_grace if grace is None else grace)
         waited = 0.0
         # The model may be calling the tool right now; never wait on it for long.
@@ -1207,6 +1384,10 @@ class ReceptionistAgent(Agent):
             await self.session.interrupt()
         if self._person_asked_at != asked_at or self._transferring:
             return
+        await self._transfer_by_code("emergency" if self._is_emergency() else "caller_request")
+
+    async def _transfer_by_code(self, reason: Literal["caller_request", "emergency"]) -> None:
+        """Run the transfer the model did not start, then have it tell the caller how it went."""
         self._transfer_from_code = True
         try:
             result = await self.transfer_call(_CodeRunContext(self.session), reason)
@@ -1281,6 +1462,8 @@ class ReceptionistAgent(Agent):
         drift_checked = False
         async for chunk in text:
             heard.append(str(chunk))
+            if says_911("".join(heard[-12:])):
+                self._advised_911_at = time.monotonic()
             if self._switch_watch is not None:
                 spoken = phrases.reply_language("".join(heard))
                 if spoken is not None:
@@ -1331,6 +1514,8 @@ class ReceptionistAgent(Agent):
                 said += delta.content
                 self._reply_asks = said.rstrip(" \n\"»”’)*").endswith("?")
                 self._reply_has_question = "?" in said
+                if says_911(said[-40:]):
+                    self._advised_911_at = time.monotonic()
             if answering and delta is not None:
                 if (delta.content or "").strip():
                     answering = False
@@ -1586,6 +1771,7 @@ class ReceptionistAgent(Agent):
             self._caller_activity()
             self._silence.on_caller_turn(item.text_content)
             self._honor_language_request(item.text_content)
+            self._note_danger(item.text_content)
             self._honor_person_request(item.text_content)
             if item.text_content and item.text_content.strip():
                 self._spawn(self._watch_reply(now))
@@ -1609,6 +1795,8 @@ class ReceptionistAgent(Agent):
             self._transfer_offered_at = now if offers_transfer(item.text_content) else None
             self._honor_transfer_announcement(item.text_content)
             self._check_booking_claim(item.text_content)
+        if speaker:
+            self._save_draft()
         if speaker and self._call.turns_total and self._call.turns_total % MEMO_EVERY_TURNS == 0:
             # Long call: restate what is known, so it survives the model's context limit.
             self._spawn(self._remember_details("long call"))
@@ -1800,7 +1988,7 @@ class ReceptionistAgent(Agent):
         settings = self._transfer_settings
         plan = plan_transfer(
             self._cfg,
-            "emergency" if self._call.emergency else "caller_request",
+            "emergency" if self._is_emergency() else "caller_request",
             business_number=self._call.number,
             caller=self._call.from_e164,
         )
@@ -1832,11 +2020,56 @@ class ReceptionistAgent(Agent):
         await _end_room(hang_up_tail_seconds(os.environ))
 
     async def finish(self) -> None:
-        """Send the call to TradeCatch once, whatever way the call ended."""
+        """Send the call to TradeCatch once, whatever way the call ended.
+
+        Called when the session closes and again when the process shuts down. Both wait for
+        the same report: the second used to return at once because the first had begun, and
+        the process then exited in the middle of sending it.
+        """
         async with self._report_lock:
+            if self._handed_off:
+                return
+            if self._report_task is None:
+                self._reported = True
+                self._report_task = asyncio.create_task(self._send_report())
+            sending = self._report_task
+        await asyncio.shield(sending)
+
+    def _save_draft(self) -> None:
+        """Something new is known: have it kept by TradeCatch, in the background."""
+        client = self._client
+        if (
+            not callable(getattr(client, "draft", None))
+            or not getattr(client, "drafts_supported", True)
+            or self._reported
+            or self._closing
+            or self._handed_off
+            or not self._call.number
+            or not any(t.get("speaker") == "caller" for t in self._call.transcript)
+        ):
+            return
+        self._draft_wanted = True
+        if self._draft_task is None or self._draft_task.done():
+            self._draft_task = self._spawn(self._send_drafts())
+
+    async def _send_drafts(self) -> None:
+        pause = self.draft_first
+        while self._draft_wanted:
+            await asyncio.sleep(pause)
             if self._reported or self._handed_off:
                 return
-            self._reported = True
+            self._draft_wanted = False
+            await self._client.draft(self._call.payload())
+            if not getattr(self._client, "drafts_supported", True):
+                return
+            # Stays here for the pause: what comes meanwhile goes out together after it.
+            pause = 0.0
+            await asyncio.sleep(self.draft_every)
+
+    async def _send_report(self) -> None:
+        draft, self._draft_task = self._draft_task, None
+        if draft is not None:
+            draft.cancel()  # the report says all of it, and more
         if self._client is None or not self._call.number:
             logger.error("call not reported: no TradeCatch connection or dialed number")
             return
@@ -2655,11 +2888,16 @@ class ReceptionistAgent(Agent):
             department: Optional name of a department the caller asked for, exactly as
                 offered. Never a phone number.
         """
-        if not (department or "").strip() and not self._transferring and not self._keep_job_alive:
+        named = bool((department or "").strip())
+        if not named and not self._transferring and not self._keep_job_alive:
             question = self._ask_intent()
             if question is not None:
                 return question
-        return await self.transfer_call(context, "caller_request", department)
+        # In danger, "someone" is whoever answers now: the emergency line, at any hour.
+        emergency = self._is_emergency() and not named
+        return await self.transfer_call(
+            context, "emergency" if emergency else "caller_request", department
+        )
 
     @function_tool()
     async def transfer_emergency(self, context: RunContext) -> str:
@@ -2702,6 +2940,7 @@ class ReceptionistAgent(Agent):
             return "The caller is already connected to a person. Say nothing more."
         if self._transferring:
             return "A transfer is already in progress. Say nothing more."
+        self._emergency_taken_up = self._emergency_taken_up or emergency
 
         cfg = self._cfg if self._has_config else None
         settings = self._transfer_settings
@@ -2775,17 +3014,15 @@ class ReceptionistAgent(Agent):
                 attempts=0,
                 can_retry=False,
             )
-        if self._transfer_rounds >= MAX_TRANSFER_ROUNDS:
+        if self._transfer_rounds >= MAX_TRANSFER_ROUNDS and not (
+            emergency and self._emergency_rounds == 0
+        ):
             self._log_fallback(emergency)
-            return failure_message(
-                TransferFailure("no_answer"),
-                emergency=emergency,
-                attempts=0,
-                can_retry=False,
-            )
+            return rounds_spent_message(emergency=emergency)
 
         self._transferring = True
         self._transfer_rounds += 1
+        self._emergency_rounds += emergency
         try:
             outcome, attempts, target = await self._run_transfer(
                 context, plan, settings, emergency
@@ -2944,6 +3181,8 @@ class ReceptionistAgent(Agent):
         A speech-to-speech voice without a separate voice still needs the model.
         """
         session = context.session
+        # The 911 advice comes first when the caller described a danger and has not had it.
+        first = self._safety_line_due() if emergency else ""
         announced = self._transfer_announced_at
         already = (
             announced is not None
@@ -2952,25 +3191,47 @@ class ReceptionistAgent(Agent):
         try:
             if getattr(session, "tts", None) is not None:
                 speech = session.say(
-                    transfer_announcement(language, emergency, already_announced=already),
+                    f"{first} {transfer_announcement(language, emergency, already_announced=already)}".strip(),
                     allow_interruptions=False,
                 )
             else:
-                model = getattr(session, "llm", None)
-                server_turns = isinstance(model, RealtimeModel) and model.capabilities.turn_detection
                 speech = session.generate_reply(
-                    instructions=hold_line(language, emergency), allow_interruptions=server_turns
+                    instructions=hold_line(language, emergency, first),
+                    allow_interruptions=self._server_turns(),
                 )
-
-            async def finished() -> None:
-                await speech
-
-            waiter = self._spawn(finished())
-            done, _ = await asyncio.wait({waiter}, timeout=HOLD_LINE_TIMEOUT_SECONDS)
-            if not done:
+            if not await self._spoken(speech):
                 logger.warning("the hold announcement took too long; ringing anyway")
         except Exception:
             logger.warning("could not announce the hold", exc_info=True)
+
+    def _server_turns(self) -> bool:
+        """The voice model decides the turns itself and refuses uninterruptible replies."""
+        model = getattr(self.session, "llm", None)
+        return isinstance(model, RealtimeModel) and bool(model.capabilities.turn_detection)
+
+    async def _spoken(self, speech: Any) -> bool:
+        """Wait for one fixed sentence to be heard. False if it takes too long."""
+
+        async def finished() -> None:
+            await speech
+
+        done, _ = await asyncio.wait({self._spawn(finished())}, timeout=HOLD_LINE_TIMEOUT_SECONDS)
+        return bool(done)
+
+    async def _say_fixed(self, sentence: str) -> None:
+        """Say one fixed sentence, word for word, and wait for it. Never raises."""
+        session = self.session
+        try:
+            if getattr(session, "tts", None) is not None:
+                speech = session.say(sentence, allow_interruptions=False)
+            else:
+                speech = session.generate_reply(
+                    instructions=say_exactly(self._call.language, sentence),
+                    allow_interruptions=self._server_turns(),
+                )
+            await self._spoken(speech)
+        except Exception:
+            logger.warning("could not say the safety line", exc_info=True)
 
     async def _attempt(
         self,
@@ -3239,7 +3500,7 @@ def _why(outcome: TransferOutcome) -> str:
     return f"{outcome.mechanism or 'transfer'}: {failure.kind}{code}"
 
 
-server = AgentServer()
+server = AgentServer(shutdown_process_timeout=SHUTDOWN_SECONDS)
 
 
 def prewarm(proc: Any) -> None:
@@ -3327,6 +3588,8 @@ STRICT_OPTIONAL_FIELDS = 5
 QUIET_TOOLS = frozenset({"record_details", "set_language"})
 # Reasoning effort once the caller has described a danger (see _ReceptionistLLM).
 EMERGENCY_REASONING = "low"
+# A mere hint of danger keeps the model thinking for this many caller turns.
+DOUBT_LINES = 2
 
 
 @functools.cache
@@ -3353,13 +3616,14 @@ def _brief_tool(tool: Any) -> Any:
 
 
 def _danger_described(chat_ctx: Any) -> bool:
-    """The caller described an emergency at some point in this conversation."""
-    for item in chat_ctx.items:
-        if getattr(item, "role", None) == "user":
-            heard = classify_urgency(item.text_content)
-            if heard is not None and heard.level == EMERGENCY:
-                return True
-    return False
+    """The caller described an emergency at some point in this conversation, or may have in
+    their last words ("there's a weird smell"): worth thinking about before answering."""
+    lines = [i.text_content for i in chat_ctx.items if getattr(i, "role", None) == "user"]
+    for line in lines:
+        heard = classify_urgency(line)
+        if heard is not None and heard.level == EMERGENCY:
+            return True
+    return any(possible_danger(line) for line in lines[-DOUBT_LINES:])
 
 
 class _ReceptionistLLM(inference.LLM):

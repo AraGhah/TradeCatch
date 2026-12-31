@@ -5,7 +5,12 @@ from unittest.mock import patch
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from tradecatch_api import TradeCatchClient, _seconds
+from tradecatch_api import (
+    REPORT_NOT_FOUND_RETRIES,
+    REPORT_PAUSES_SECONDS,
+    TradeCatchClient,
+    _seconds,
+)
 
 BODY = {"number": "+14382314700", "callId": "call-abc123", "language": "fr"}
 
@@ -33,7 +38,7 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
             return web.json_response(self.payload)
 
         app = web.Application()
-        for path in ("availability", "book", "report"):
+        for path in ("availability", "book", "report", "draft"):
             app.router.add_post(f"/api/receptionist/agent/{path}", handle)
         app.router.add_get("/api/receptionist/agent-config", handle)
         self.server = TestServer(app)
@@ -71,10 +76,47 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self.client.report(BODY))
         self.assertEqual(len(self.requests), 3)
 
-    async def test_report_gives_up_after_three_attempts(self):
-        self.statuses = [500, 500, 500, 500]
+    async def test_report_waits_out_a_long_outage(self):
+        # A deploy or a database pause: three attempts in three seconds lost the call.
+        self.statuses = [503, 500, 429, 503, 408]
+        self.payload = {"ok": True, "recorded": True}
+        self.assertTrue(await self.client.report(BODY))
+        self.assertEqual(len(self.requests), 6)
+        self.assertGreaterEqual(sum(REPORT_PAUSES_SECONDS), 60)
+
+    async def test_report_gives_up_in_the_end(self):
+        self.statuses = [500] * 20
         self.assertFalse(await self.client.report(BODY))
-        self.assertEqual(len(self.requests), 3)
+        self.assertEqual(len(self.requests), len(REPORT_PAUSES_SECONDS) + 1)
+
+    async def test_report_asks_a_loading_server_again_but_not_forever(self):
+        self.statuses = [404]
+        self.payload = {"ok": True, "recorded": True}
+        self.assertTrue(await self.client.report(BODY))
+        self.statuses = [404] * 20
+        self.requests.clear()
+        self.assertFalse(await self.client.report(BODY))
+        self.assertEqual(len(self.requests), 1 + REPORT_NOT_FOUND_RETRIES)
+
+    async def test_report_stays_within_its_budget(self):
+        with patch("tradecatch_api.REPORT_BUDGET_SECONDS", 0.5):
+            self.assertFalse(await self.client.report(BODY))
+        self.assertEqual(self.requests, [])
+
+    async def test_a_draft_is_sent_once_and_tells_if_it_was_kept(self):
+        self.payload = {"ok": True, "saved": True}
+        self.assertTrue(await self.client.draft(BODY))
+        self.statuses = [500]
+        self.assertFalse(await self.client.draft(BODY))
+        self.assertEqual([r["path"] for r in self.requests], ["/api/receptionist/agent/draft"] * 2)
+        self.assertTrue(self.client.drafts_supported)
+
+    async def test_a_server_without_drafts_is_not_asked_all_call_long(self):
+        self.statuses = [404, 404]
+        await self.client.draft(BODY)
+        self.assertTrue(self.client.drafts_supported)
+        await self.client.draft(BODY)
+        self.assertFalse(self.client.drafts_supported)
 
     async def test_a_rejected_request_is_not_retried(self):
         self.statuses = [401]

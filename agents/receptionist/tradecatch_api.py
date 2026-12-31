@@ -25,7 +25,17 @@ AVAILABILITY_TIMEOUT_SECONDS = 9.0
 BOOK_TIMEOUT_SECONDS = 9.0
 REPORT_TIMEOUT_SECONDS = 10.0
 
-REPORT_ATTEMPTS = 3
+# The report is the owner's only trace of the call, and nobody is waiting on the line any
+# more: a server restart, a deploy or a database pause is waited out (about a minute of
+# pauses, at most REPORT_BUDGET_SECONDS). agent.py keeps the process alive longer than this.
+REPORT_PAUSES_SECONDS = (1.0, 2.0, 4.0, 8.0, 15.0, 30.0)
+REPORT_BUDGET_SECONDS = 110.0
+# A 404 can come from a server whose business list is still loading. Asked again this often.
+REPORT_NOT_FOUND_RETRIES = 3
+# What is known so far, sent during the call. Never worth holding anything up.
+DRAFT_TIMEOUT_SECONDS = 5.0
+# This many "not found" in a row: a web server without drafts. Stop asking on this call.
+DRAFT_REFUSALS = 2
 BOOK_ATTEMPTS = 2
 # A lookup only reads the calendar, so a dropped connection or a 5xx (a cold
 # server, a Worker restart) is retried once instead of telling the caller the
@@ -65,6 +75,7 @@ class TradeCatchClient:
         }
         self._session = session
         self._retry_pause = retry_pause
+        self._draft_refusals = 0
         # HTTP status of the last settings read that got an answer (None: no answer).
         self._config_status: int | None = None
         # This client is scoped to one call. Only transient failures may be
@@ -284,11 +295,49 @@ class TradeCatchClient:
         return result if isinstance(result, dict) else None
 
     async def report(self, body: Mapping[str, Any]) -> bool:
-        # Repeating a report is harmless: the server finalizes each call once.
-        data = await self._post(
-            "/api/receptionist/agent/report",
-            body,
-            timeout=REPORT_TIMEOUT_SECONDS,
-            attempts=REPORT_ATTEMPTS,
-        )
-        return bool(data and data.get("recorded"))
+        """The finished call. Repeating a report is harmless: the server finalizes each
+        call once. Retried until it is taken or REPORT_BUDGET_SECONDS is spent."""
+        path = "/api/receptionist/agent/report"
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        not_found = 0
+        for pause in (*REPORT_PAUSES_SECONDS, None):
+            left = REPORT_BUDGET_SECONDS - (loop.time() - started)
+            if left < 1.0:
+                break
+            answer = await self._request(
+                "POST", path, timeout=min(REPORT_TIMEOUT_SECONDS, left), json=body
+            )
+            if answer is not None:
+                status, data = answer
+                if status == 200 and data.get("ok") is True:
+                    return bool(data.get("recorded"))
+                logger.warning("%s returned %s", path, status)
+                not_found += status == 404
+                worth_repeating = status >= 500 or status in (408, 429) or status == 200
+                if not worth_repeating and not (
+                    status == 404 and not_found <= REPORT_NOT_FOUND_RETRIES
+                ):
+                    logger.error("%s refused the report (%s)", path, status)
+                    return False
+            if pause is not None:
+                await asyncio.sleep(pause * self._retry_pause / RETRY_PAUSE_SECONDS)
+        logger.error("%s: no usable answer after every attempt", path)
+        return False
+
+    @property
+    def drafts_supported(self) -> bool:
+        return self._draft_refusals < DRAFT_REFUSALS
+
+    async def draft(self, body: Mapping[str, Any]) -> bool:
+        """What is known of a call still in progress, kept by the server in case this
+        process dies before the report. One attempt: the next draft says more anyway."""
+        path = "/api/receptionist/agent/draft"
+        answer = await self._request("POST", path, timeout=DRAFT_TIMEOUT_SECONDS, json=body)
+        if answer is None:
+            return False
+        status, data = answer
+        self._draft_refusals = self._draft_refusals + 1 if status == 404 else 0
+        if status != 200:
+            logger.warning("%s returned %s", path, status)
+        return status == 200 and bool(data.get("saved"))
