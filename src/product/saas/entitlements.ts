@@ -60,6 +60,10 @@ export const FEATURE_IDS = [
   "ADVANCED_ANALYTICS",
   "EMAIL_AUTOMATION",
   "AI_RECEPTIONIST_VOICE",
+  "AI_MISSED_CALL_ANSWERING",
+  "AI_AFTER_HOURS_ANSWERING",
+  "AI_IMMEDIATE_ANSWERING",
+  "AI_CUSTOM_SCHEDULES",
   "AI_PHONE_BOOKING",
   "AI_CALL_TRANSFER",
   "AI_EMERGENCY_ROUTING",
@@ -101,6 +105,12 @@ const GROWTH_EXTRA = [
   // Receptionist Plus features below, and the receptionist runtime enforces
   // the split (see src/product/receptionist/plan-limits.ts).
   "AI_RECEPTIONIST_VOICE",
+  // Sold before answering modes were split by plan: legacy customers keep
+  // every way of answering they already had.
+  "AI_MISSED_CALL_ANSWERING",
+  "AI_AFTER_HOURS_ANSWERING",
+  "AI_IMMEDIATE_ANSWERING",
+  "AI_CUSTOM_SCHEDULES",
   "CRM_INTEGRATION_LIMITED",
 ] as const satisfies readonly FeatureId[];
 
@@ -129,7 +139,11 @@ const RECEPTIONIST_EXTRA = [
 ] as const satisfies readonly FeatureId[];
 
 /**
- * ESSENTIAL: every call answered and every opportunity captured.
+ * ESSENTIAL: the backup receptionist. The business answers its own calls; the
+ * AI takes the ones it misses, and every call outside business hours. It never
+ * answers first while the business is open (AI_IMMEDIATE_ANSWERING), and the
+ * answering times follow the business hours (AI_CUSTOM_SCHEDULES is
+ * Professional).
  *
  * The complete answering receptionist (no artificially reduced quality) plus
  * the customer dashboard. It collects appointment REQUESTS but has no booking
@@ -139,11 +153,15 @@ const RECEPTIONIST_EXTRA = [
 const ESSENTIAL_FEATURES = [
   ...STARTER_FEATURES,
   "AI_RECEPTIONIST_VOICE",
+  "AI_MISSED_CALL_ANSWERING",
+  "AI_AFTER_HOURS_ANSWERING",
   "AI_CALL_TRANSCRIPTS",
 ] as const satisfies readonly FeatureId[];
 
 /**
- * PROFESSIONAL: everything in Essential, plus appointments and live transfer.
+ * PROFESSIONAL: the full-time receptionist. Everything in Essential, plus the
+ * choice of when the AI answers (every call, or any schedule), appointments and
+ * live transfer.
  * The receptionist checks availability and books during the call, and the
  * dashboard gets the calendar, reminders and appointment history. It can also
  * hand a live call to the business's own transfer number (and an emergency to
@@ -152,6 +170,8 @@ const ESSENTIAL_FEATURES = [
  * until the operator switches transfer on.
  */
 const PROFESSIONAL_EXTRA = [
+  "AI_IMMEDIATE_ANSWERING",
+  "AI_CUSTOM_SCHEDULES",
   "APPOINTMENT_BOOKING",
   "AI_PHONE_BOOKING",
   "AI_CALL_TRANSFER",
@@ -286,8 +306,24 @@ export const FEATURE_LABELS: Record<FeatureId, { en: string; fr: string }> = {
     fr: "Relances automatiques par courriel",
   },
   AI_RECEPTIONIST_VOICE: {
-    en: "Bilingual 24/7 AI call answering",
-    fr: "Réception d'appels IA bilingue 24/7",
+    en: "Bilingual AI call answering",
+    fr: "Réception d'appels IA bilingue",
+  },
+  AI_MISSED_CALL_ANSWERING: {
+    en: "Missed-call answering",
+    fr: "Réponse aux appels manqués",
+  },
+  AI_AFTER_HOURS_ANSWERING: {
+    en: "After-hours, weekend and holiday answering",
+    fr: "Réponse le soir, la fin de semaine et les jours fériés",
+  },
+  AI_IMMEDIATE_ANSWERING: {
+    en: "Immediate daytime AI answering",
+    fr: "Réponse immédiate par l'IA pendant les heures d'ouverture",
+  },
+  AI_CUSTOM_SCHEDULES: {
+    en: "Custom AI answering schedules",
+    fr: "Horaires de réponse personnalisés",
   },
   AI_PHONE_BOOKING: {
     en: "Appointment booking on the call",
