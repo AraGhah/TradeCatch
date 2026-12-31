@@ -111,7 +111,7 @@ describe("agent config", () => {
           transfer: false,
           emergencyRouting: false,
           phoneBooking: false,
-          transcripts: false,
+          transcripts: false, immediateAnswering: false, customSchedules: false,
         },
       },
     );
