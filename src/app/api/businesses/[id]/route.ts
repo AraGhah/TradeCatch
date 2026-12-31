@@ -179,6 +179,18 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (parsed.data.timezone) {
     try {
       await getSchedulingService().setTimeZone(id, parsed.data.timezone);
+      const profiles = getReceptionistRuntime().profileStore;
+      const profile = await profiles.getProfile(id);
+      if (profile && profile.settings.timezone !== parsed.data.timezone) {
+        await profiles.saveSettings(
+          id,
+          { ...profile.settings, timezone: parsed.data.timezone },
+          profile.updatedBy ?? "business-settings",
+        );
+        await getReceptionistRuntime()
+          .refresh(true)
+          .catch(() => undefined);
+      }
     } catch (error) {
       return schedulingFailure(error, "update timezone");
     }
