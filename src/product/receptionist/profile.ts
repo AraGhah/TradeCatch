@@ -14,6 +14,8 @@
  */
 
 import { z } from "zod";
+import { businessHoursSchema } from "@/product/business-hours/model";
+import { isValidTimeZone } from "@/lib/time-zone";
 import type { ClientAccount } from "@/product/missed-call/types";
 import {
   DEFAULT_VOICES,
@@ -184,13 +186,9 @@ export const profileSettingsSchema = z.object({
   greetingEn: optionalText(400),
   afterHoursMessageFr: optionalText(400),
   afterHoursMessageEn: optionalText(400),
-  businessHours: z
-    .object({
-      start: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
-      end: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
-      days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-    })
-    .optional(),
+  businessHours: businessHoursSchema.optional(),
+  /** Time zone the hours are read in. Unset = the phone client's. */
+  timezone: z.string().trim().refine(isValidTimeZone, "invalid_timezone").optional(),
   personality: optionalText(600),
   businessFacts: optionalText(2000),
   /**
@@ -496,6 +494,7 @@ export function buildProfileConfig(
     : [];
 
   const businessHours = s.businessHours ?? client.businessHours;
+  const timezone = s.timezone ?? client.timezone;
   const systemPrompt = renderPromptTemplate(
     s.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
     buildPromptValues({
@@ -511,7 +510,7 @@ export function buildProfileConfig(
       appointmentAvailability: knowledge.appointmentAvailability,
       phoneBooking,
       businessHours,
-      timezone: client.timezone,
+      timezone,
     }),
   );
 
@@ -528,6 +527,7 @@ export function buildProfileConfig(
     humanRingTimeoutSeconds: phone.humanRingTimeoutSeconds ?? 25,
     voiceEngine: phone.voiceEngine ?? "gather",
     aiCallMode: phone.aiCallMode,
+    aiSchedule: phone.aiCallMode === "custom_schedule" ? phone.aiSchedule : undefined,
     routingMethod: phone.routingMethod,
     ringFirstE164: routingPlan.ringFirstE164,
     callScreening: routingPlan.callScreening,
@@ -537,7 +537,7 @@ export function buildProfileConfig(
     personalCallMessageEn: phone.personalCallMessage?.en,
     personalCallTransferE164: safeTarget(phone.personalCallTransferE164),
     unknownCallerPolicy: phone.unknownCallerPolicy ?? "ai",
-    timezone: client.timezone,
+    timezone,
     businessHours,
     languages,
     defaultLanguage: languages.includes(s.defaultLanguage)

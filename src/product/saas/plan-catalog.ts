@@ -8,8 +8,8 @@
  * comparison table is mapped to an entitlement, and tests/unit/plan-catalog.test.ts
  * fails if the site would advertise something a plan does not actually have.
  *
- * Launch offering: Essential (answers calls and captures customers) and
- * Professional (answers calls and manages appointments). The earlier Starter,
+ * Launch offering: Essential (the backup receptionist: missed calls and closed
+ * hours) and Professional (the full-time receptionist: any hours, and appointments). The earlier Starter,
  * Growth and Receptionist plans are legacy ids that keep working for existing
  * customers but are never listed here.
  *
@@ -63,7 +63,7 @@ export const PLAN_CHANNEL: Record<PlanId, PlanChannel> = {
 /* Capabilities                                                               */
 /* -------------------------------------------------------------------------- */
 
-export type CapabilityGroup = "answering" | "dashboard" | "appointments" | "transfer";
+export type CapabilityGroup = "availability" | "answering" | "dashboard" | "appointments";
 
 export type Capability = {
   /** Message key: plans.capabilities.<id> */
@@ -80,13 +80,24 @@ export type Capability = {
  * one silently.
  */
 export const CAPABILITIES = [
-  // Essential: answers calls and captures customers
+  // When the receptionist answers, and what it may do with the call
+  { id: "missedCallAnswering", group: "availability", feature: "AI_MISSED_CALL_ANSWERING" },
+  { id: "afterHoursAnswering", group: "availability", feature: "AI_AFTER_HOURS_ANSWERING" },
+  { id: "weekendHolidayAnswering", group: "availability", feature: "AI_AFTER_HOURS_ANSWERING" },
+  { id: "immediateAnswering", group: "availability", feature: "AI_IMMEDIATE_ANSWERING" },
+  { id: "customSchedules", group: "availability", feature: "AI_CUSTOM_SCHEDULES" },
+  { id: "frenchEnglish", group: "availability", feature: "AI_RECEPTIONIST_VOICE" },
+  { id: "captureDetails", group: "availability", feature: "AI_RECEPTIONIST_VOICE" },
+  { id: "appointmentRequests", group: "availability", feature: "AI_RECEPTIONIST_VOICE" },
+  { id: "autoScheduling", group: "availability", feature: "AI_PHONE_BOOKING" },
+  { id: "googleCalendar", group: "availability", feature: "APPOINTMENT_BOOKING" },
+  // Backed by launch-gated entitlements: shown only while callTransfer is on.
+  { id: "liveTransfer", group: "availability", feature: "AI_CALL_TRANSFER" },
+  { id: "urgentRequests", group: "availability", feature: "AI_RECEPTIONIST_VOICE" },
+  { id: "emergencyBridging", group: "availability", feature: "AI_EMERGENCY_ROUTING" },
   { id: "answersCalls", group: "answering", feature: "AI_RECEPTIONIST_VOICE" },
-  { id: "frenchEnglish", group: "answering", feature: "AI_RECEPTIONIST_VOICE" },
   { id: "naturalVoice", group: "answering", feature: "AI_RECEPTIONIST_VOICE" },
-  { id: "captureDetails", group: "answering", feature: "AI_RECEPTIONIST_VOICE" },
   { id: "serviceRequests", group: "answering", feature: "AI_RECEPTIONIST_VOICE" },
-  { id: "urgentRequests", group: "answering", feature: "AI_RECEPTIONIST_VOICE" },
   { id: "missedCalls", group: "answering", feature: "MISSED_CALL_RECOVERY" },
   { id: "smsFollowUps", group: "answering", feature: "QUOTE_FOLLOW_UP" },
   { id: "dashboard", group: "dashboard", feature: "BASIC_ANALYTICS" },
@@ -96,9 +107,7 @@ export const CAPABILITIES = [
   { id: "accountCenter", group: "dashboard", feature: "BUSINESS_NOTIFICATIONS" },
   { id: "billingManagement", group: "dashboard", feature: "BUSINESS_NOTIFICATIONS" },
   { id: "businessInfo", group: "dashboard", feature: "BUSINESS_NOTIFICATIONS" },
-  // Professional: answers calls and manages appointments
-  { id: "autoScheduling", group: "appointments", feature: "AI_PHONE_BOOKING" },
-  { id: "googleCalendar", group: "appointments", feature: "APPOINTMENT_BOOKING" },
+  // Professional: manages appointments
   { id: "availabilityCheck", group: "appointments", feature: "APPOINTMENT_BOOKING" },
   { id: "rescheduleCancel", group: "appointments", feature: "APPOINTMENT_BOOKING" },
   { id: "smsConfirmations", group: "appointments", feature: "APPOINTMENT_BOOKING" },
@@ -108,9 +117,6 @@ export const CAPABILITIES = [
   { id: "appointmentHistory", group: "appointments", feature: "APPOINTMENT_BOOKING" },
   { id: "appointmentStats", group: "appointments", feature: "APPOINTMENT_BOOKING" },
   { id: "schedulingRules", group: "appointments", feature: "APPOINTMENT_BOOKING" },
-  // Professional only: hand the caller to a real person on request. Backed by
-  // AI_CALL_TRANSFER, so it is shown only while the callTransfer launch switch is on.
-  { id: "liveTransfer", group: "transfer", feature: "AI_CALL_TRANSFER" },
 ] as const satisfies readonly Capability[];
 
 export type CapabilityId = (typeof CAPABILITIES)[number]["id"];
@@ -173,14 +179,14 @@ export const PLAN_CATALOG: Record<PublicPlanId, PlanDefinition> = {
     planInterest: "essential",
     emphasis: "standard",
     cardCapabilities: [
-      "answersCalls",
+      "missedCallAnswering",
+      "afterHoursAnswering",
+      "weekendHolidayAnswering",
       "frenchEnglish",
       "captureDetails",
+      "appointmentRequests",
       "urgentRequests",
-      "missedCalls",
-      "smsFollowUps",
       "dashboard",
-      "accountCenter",
     ],
     // Essential includes one receptionist mode, chosen by the business.
     receptionistModes: ["voice", "sms"],
@@ -191,14 +197,14 @@ export const PLAN_CATALOG: Record<PublicPlanId, PlanDefinition> = {
     planInterest: "professional",
     emphasis: "featured",
     cardCapabilities: [
+      "immediateAnswering",
+      "customSchedules",
       "autoScheduling",
       "googleCalendar",
-      "availabilityCheck",
       "rescheduleCancel",
       "smsConfirmations",
       "reminders",
       "calendarView",
-      "schedulingRules",
       "liveTransfer",
     ],
     // Booking happens on the call, so Professional always answers by voice.

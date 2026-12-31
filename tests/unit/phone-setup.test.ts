@@ -73,7 +73,7 @@ const forwarding: PhoneSetupRequest = {
   usedForPersonal: false,
 };
 
-function org(plan: PlanId = "essential", over: Partial<SetupOrganization> = {}): SetupOrganization {
+function org(plan: PlanId = "professional", over: Partial<SetupOrganization> = {}): SetupOrganization {
   return {
     id: "org_1",
     name: "Bea's Plumbing",
@@ -142,6 +142,23 @@ describe("phone setup: both plans, both options", () => {
   for (const plan of PLANS) {
     for (const request of [dedicated, forwarding]) {
       for (const mode of ["ai_answers_all", "missed_calls_only"] as const) {
+        if (plan === "essential" && mode === "ai_answers_all") {
+          it(`${plan} cannot choose ${request.method} with ${mode}, as a draft or submitted`, async () => {
+            const { deps } = harness();
+            for (const submitted of [false, true]) {
+              const result = await savePhoneSetup(deps, org(plan), {
+                expectedVersion: 0,
+                request: { ...request, mode },
+                submit: submitted,
+                notifyEmail: "owner@example.com",
+                actor: "owner@example.com",
+              });
+              assert.ok(!result.ok && result.code === "plan_upgrade_required" && result.status === 403);
+            }
+            assert.equal(await deps.profiles.getProfile("org_1"), null);
+          });
+          continue;
+        }
         it(`${plan} can choose ${request.method} with ${mode}`, async () => {
           const { deps } = harness();
           const result = await submit(deps, org(plan), { ...request, mode });
@@ -302,6 +319,32 @@ describe("phone setup: a line that answers calls is protected", () => {
   });
 });
 
+describe("phone setup: after a downgrade", () => {
+  it("the live line keeps working until the business is moved to backup answering", async () => {
+    const { deps } = harness();
+    await live(deps, org("professional"), {
+      aiCallMode: "ai_answers_all",
+      routingMethod: "tradecatch_number",
+      contractorPhoneE164: CELL,
+      numberRoutingCheck: { result: "webhook", checkedAt: "2026-12-01T00:00:00Z" },
+    });
+    await submit(deps, org("professional"), { ...dedicated, mode: "after_hours_only" });
+    const after = org("essential");
+    const refused = await applyPhoneSetup(deps, after, "staff");
+    assert.ok(!refused.ok && refused.blockers?.includes("mode_not_in_plan"));
+    assert.equal((await phoneOf(deps)).aiCallMode, "ai_answers_all", "nothing changed by itself");
+    const view = await loadPhoneSetupView(deps, after, EDIT);
+    assert.deepEqual(view.allowedModes, ["missed_calls_only"]);
+    assert.equal(view.upgradePlan, "professional");
+
+    await submit(deps, after, { ...dedicated, mode: "missed_calls_only" });
+    assert.deepEqual(await applyPhoneSetup(deps, after, "staff"), { ok: true });
+    const restored = await restorePhoneSetup(deps, after, "staff");
+    assert.ok(!restored.ok, "restore cannot bring back a mode the plan lacks");
+    assert.equal((await phoneOf(deps)).aiCallMode, "missed_calls_only");
+  });
+});
+
 describe("phone setup: status comes from facts", () => {
   it("forwarding: a customer's word moves it to 'awaiting test call', only a call verifies", async () => {
     const { deps } = harness();
@@ -459,7 +502,7 @@ describe("phone setup: numbers", () => {
     await deps.profiles.setActivation("org_3", { phoneNumberE164: TC, activated: false }, "seed");
     for (const numberE164 of [OTHER_TC, TC]) {
       assert.equal(await heldByAnother(deps, org(), numberE164), true);
-      const result = await assignExistingNumber(deps, org("essential", { phoneE164: CELL }), {
+      const result = await assignExistingNumber(deps, org("professional", { phoneE164: CELL }), {
         numberE164,
         actor: "staff",
       });

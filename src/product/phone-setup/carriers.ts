@@ -8,6 +8,8 @@
  * off itself; the customer (or their carrier) always does.
  */
 
+import type { AiCallMode } from "@/product/telephony/types";
+
 export const CHECKED_ON = "2026-12-28";
 
 /** Carriers change their codes: after this long, staff are asked to read the pages again. */
@@ -131,6 +133,15 @@ export const CARRIER_GUIDES: Record<CarrierId, CarrierGuide> = {
   other: { name: "Other", kind: "contact", notes: [] },
 };
 
+/**
+ * What to forward for each answering mode. A carrier's code is either on or off:
+ * it cannot follow opening hours, so every mode but "answer every call" forwards
+ * missed calls only and leaves the schedule to TradeCatch.
+ */
+export type ForwardingKind = "missed_calls_only" | "ai_answers_all";
+export const forwardingKind = (mode: AiCallMode): ForwardingKind =>
+  mode === "ai_answers_all" ? "ai_answers_all" : "missed_calls_only";
+
 export type ForwardingStep = {
   case: ForwardingCase;
   /** Null: this carrier publishes no code for this case. */
@@ -159,7 +170,7 @@ export type ForwardingInstructions = {
 export function forwardingInstructions(input: {
   carrier: CarrierId;
   device: DeviceId;
-  mode: "missed_calls_only" | "ai_answers_all";
+  mode: ForwardingKind;
   /** The number to forward to, or null while it does not answer calls yet. */
   tradecatchNumberE164: string | null;
 }): ForwardingInstructions {

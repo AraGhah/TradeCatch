@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { BusinessHours } from "@/product/business-hours/model";
+import { AI_CALL_MODES, aiScheduleSchema } from "./coverage";
 import type { PhoneSettings, PhoneSettingsView } from "./types";
 
 export const CANADIAN_AREA_CODES = new Set(
@@ -88,7 +90,8 @@ const personalMessageText = z
  * profile stored before this feature parses to exactly what it was.
  */
 export const aiCallHandlingFields = {
-  aiCallMode: z.enum(["missed_calls_only", "ai_answers_all"]).optional(),
+  aiCallMode: z.enum(AI_CALL_MODES).optional(),
+  aiSchedule: aiScheduleSchema.optional(),
   routingMethod: z.enum(["tradecatch_number", "carrier_forwarding"]).optional(),
   contractorPhoneE164: safeOptionalCanadian,
   personalContacts: z
@@ -116,7 +119,7 @@ export const aiCallHandlingFields = {
     .optional(),
   routingVerification: z
     .object({
-      mode: z.enum(["missed_calls_only", "ai_answers_all"]),
+      mode: z.enum(AI_CALL_MODES),
       method: z.enum(["tradecatch_number", "carrier_forwarding"]),
       path: z.enum([
         "rang_contractor_first",
@@ -179,7 +182,7 @@ export function buildPhoneSettingsView(input: {
   profilePhoneE164?: string;
   callHandlingMode: string;
   defaultLanguage: "fr" | "en";
-  businessHours?: { start: string; end: string; days: number[] };
+  businessHours?: BusinessHours;
   receptionistName?: string;
   phone: PhoneSettings;
   env?: NodeJS.ProcessEnv;

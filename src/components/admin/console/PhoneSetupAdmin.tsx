@@ -51,6 +51,7 @@ export function PhoneSetupAdmin({
   planLabel: string;
 }) {
   const t = useTranslations("app.phoneSetup");
+  const modes = useTranslations("app.coverage.modes");
   const locale = useLocaleTag();
   const loadError = useLoadErrorText();
   const url = `/api/admin/businesses/${encodeURIComponent(organizationId)}/phone-setup`;
@@ -111,7 +112,7 @@ export function PhoneSetupAdmin({
                     [t("admin.plan"), planLabel],
                     [t("admin.request"), t(`admin.requestStatus.${view.requestStatus}`)],
                     [t("panel.method"), method ? t(`methods.${method}.title`) : none],
-                    [t("panel.mode"), mode ? t(`modes.${mode}.title`) : none],
+                    [t("panel.mode"), mode ? modes(`${mode}.title`) : none],
                     [
                       t("admin.area"),
                       [asked?.preferredCity, asked?.preferredAreaCode].filter(Boolean).join(", ") || none,

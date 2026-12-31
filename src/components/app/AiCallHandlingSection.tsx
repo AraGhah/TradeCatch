@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { BusyLabel } from "@/components/ui/Spinner";
 import { useRef, useState } from "react";
 import type { AiCallHandlingView } from "@/product/telephony/ai-call-handling-service";
@@ -14,6 +14,13 @@ import type {
 
 import { timedFetch } from "@/lib/client/timed-fetch";
 import { APP_CARD } from "@/components/app/card-classes";
+import { planDisplayName } from "@/lib/plan-names";
+import { describeHours } from "@/product/business-hours/format";
+import { modeRingsPhone } from "@/product/telephony/coverage";
+import { BusinessHoursForm } from "./coverage/BusinessHoursForm";
+import { ModeCards } from "./coverage/ModeCards";
+import { ScheduleEditor, scheduleProblem, starterSchedule } from "./coverage/ScheduleEditor";
+import { WeekCoverage } from "./coverage/WeekCoverage";
 const INPUT =
   "mt-1 w-full rounded-md border border-navy/20 px-3 py-2 text-sm text-navy disabled:bg-navy/5";
 const CARD = APP_CARD;
@@ -25,7 +32,16 @@ const SECONDARY =
 type Contact = { e164: string; label: string };
 
 type TestState =
-  | { status: "not_started" | "expired" | "waiting" | "verified" | "unproven" }
+  | {
+      status:
+        | "not_started"
+        | "expired"
+        | "waiting"
+        | "verified"
+        | "unproven"
+        | "answered_by_you"
+        | "ai_off_now";
+    }
   | { status: "other_path"; path: string };
 
 /** "+15145550142" → "514 555-0142" for reading; the stored value stays E.164. */
@@ -42,9 +58,14 @@ export function AiCallHandlingSection({
   initial: AiCallHandlingView;
 }) {
   const t = useTranslations("app.aiCallHandling");
+  const tc = useTranslations("app.coverage");
+  const locale = useLocale();
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [mode, setMode] = useState<AiCallMode>(initial.requestedMode);
+  const [schedule, setSchedule] = useState(
+    initial.aiSchedule ?? starterSchedule(initial.businessHours),
+  );
   // How the phone is connected is chosen in the panel above, never here.
   const method: CallRoutingMethod = initial.routingMethod;
   const [contractor, setContractor] = useState(initial.contractorPhoneE164 ?? "");
@@ -77,6 +98,9 @@ export function AiCallHandlingSection({
   const noVoice = view.status === "unsupported_plan";
   const disabled = readOnly || noVoice || busy !== null;
   const active = view.status === "verified";
+  const allowed = view.modes.filter((m) => m.allowed).map((m) => m.id);
+  const keepsOldMode = mode === view.requestedMode && !view.modeAllowed;
+  const backup = allowed.length === 1;
 
   async function call(
     methodName: "PUT" | "POST",
@@ -91,6 +115,15 @@ export function AiCallHandlingSection({
     return { ok: res.ok, data };
   }
 
+  /** New hours move the coverage shown here; the server works it out. */
+  async function reload() {
+    const res = await timedFetch(`/api/businesses/${organizationId}/ai-call-handling`).catch(() => null);
+    const data = res?.ok
+      ? ((await res.json().catch(() => null)) as { aiCallHandling?: AiCallHandlingView } | null)
+      : null;
+    if (data?.aiCallHandling) setView(data.aiCallHandling);
+  }
+
   function errorText(data: Record<string, unknown> | null): string {
     const codeValue = typeof data?.code === "string" ? data.code : "";
     if (codeValue === "plan_upgrade_required") return t("errors.plan");
@@ -103,6 +136,10 @@ export function AiCallHandlingSection({
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
     if (inFlight.current) return;
+    if (mode === "custom_schedule" && scheduleProblem(schedule)) {
+      setError(tc("schedule.errors.fix"));
+      return;
+    }
     inFlight.current = true;
     setBusy("save");
     setSaved(false);
@@ -110,7 +147,9 @@ export function AiCallHandlingSection({
     setFieldErrors([]);
     try {
       const { ok, data } = await call("PUT", {
-        aiCallMode: mode,
+        // A mode kept from an earlier plan is left as it is, not chosen again.
+        aiCallMode: keepsOldMode ? undefined : mode,
+        aiSchedule: mode === "custom_schedule" && !keepsOldMode ? schedule : undefined,
         routingMethod: method,
         contractorPhoneE164: contractor,
         businessPhoneE164: businessPhone,
@@ -169,7 +208,30 @@ export function AiCallHandlingSection({
       ? "border-amber-300 bg-amber-50 text-amber-900"
       : "border-navy/15 bg-white text-navy/80";
   const hasError = (field: string) => fieldErrors.some((f) => f.startsWith(field));
-  const tc = view.tradecatchNumberE164;
+  const number = view.tradecatchNumberE164;
+  const facts: [string, string][] = [
+    [tc("facts.plan"), view.plan ? planDisplayName(view.plan) : t("numbers.none")],
+    [
+      tc("facts.connection"),
+      t(`routing.${method}.name`),
+    ],
+    [t("numbers.tradecatch"), number ? pretty(number) : t("numbers.none")],
+    [
+      method === "carrier_forwarding" ? tc("facts.existingNumber") : t("numbers.contractor"),
+      pretty(method === "carrier_forwarding" ? view.businessPhoneE164 : view.contractorPhoneE164) ||
+        t("numbers.none"),
+    ],
+    [
+      tc("facts.lastTest"),
+      view.lastVerifiedAt
+        ? new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", {
+            dateStyle: "long",
+            timeStyle: "short",
+          }).format(new Date(view.lastVerifiedAt))
+        : tc("facts.never"),
+    ],
+    [tc("facts.now"), view.nowAction ? tc(`actions.${view.nowAction}`) : tc("admin.off")],
+  ];
 
   return (
     <section aria-labelledby="ai-call-handling-title" className="flex flex-col gap-5">
@@ -186,8 +248,8 @@ export function AiCallHandlingSection({
       <div role="status" className={`rounded-md border px-4 py-3 text-sm ${statusTone}`}>
         <p className="font-semibold">
           {active
-            ? t("state.active", { mode: t(`modes.${view.requestedMode}.name`) })
-            : t("state.requested", { mode: t(`modes.${view.requestedMode}.name`) })}
+            ? t("state.active", { mode: tc(`modes.${view.requestedMode}.title`) })
+            : t("state.requested", { mode: tc(`modes.${view.requestedMode}.title`) })}
         </p>
         <p className="mt-1">{t(`status.${view.status}`)}</p>
         {view.effectiveMode !== view.requestedMode ? (
@@ -197,60 +259,109 @@ export function AiCallHandlingSection({
           <p className="mt-1 text-xs opacity-90">{t("legacyNote")}</p>
         ) : null}
         {[...view.issues, ...view.warnings].length > 0 ? (
-          <ul className="mt-2 list-disc pl-5 text-xs">
+          <ul className="mt-2 list-disc pl-5 text-[13px]">
             {[...view.issues, ...view.warnings].map((issue) => (
               <li key={issue}>{t(`issues.${issue}`)}</li>
             ))}
           </ul>
         ) : null}
-        <dl className="mt-3 grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
+      </div>
+
+      {view.modeAllowed || noVoice ? null : (
+        <div role="note" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-semibold">{tc("transition.title")}</p>
+          <p className="mt-1">{tc("transition.body")}</p>
+          <p className="mt-1">
+            {tc(
+              method === "carrier_forwarding"
+                ? "transition.carrier"
+                : view.contractorPhoneE164
+                  ? "transition.ready"
+                  : "transition.needPhone",
+            )}
+          </p>
+          {readOnly ? null : (
+            <button
+              type="button"
+              className={`${SECONDARY} mt-3 min-h-11`}
+              disabled={disabled || mode === "missed_calls_only"}
+              onClick={() => setMode("missed_calls_only")}
+            >
+              {tc(mode === "missed_calls_only" ? "transition.chosen" : "transition.choose")}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className={CARD}>
+        {backup && view.modeAllowed ? (
+          <p className="mb-4 text-base font-medium text-navy">
+            {tc(active ? "essentialActive" : "essentialPending")}
+          </p>
+        ) : null}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <dl className="m-0 text-sm">
+            {facts.map(([label, value]) => (
+              <div
+                key={label}
+                className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t border-navy/10 py-2.5 first:border-t-0 first:pt-0"
+              >
+                <dt className="text-navy/70">{label}</dt>
+                <dd className="font-medium text-navy">{value}</dd>
+              </div>
+            ))}
+          </dl>
           <div>
-            <dt className="inline font-semibold">{t("numbers.tradecatch")}: </dt>
-            <dd className="inline">{tc ? pretty(tc) : t("numbers.none")}</dd>
+            <h3 className="mb-3 text-sm font-semibold text-navy">{tc("weekTitle")}</h3>
+            <WeekCoverage week={view.week} />
           </div>
-          <div>
-            <dt className="inline font-semibold">{t("numbers.contractor")}: </dt>
-            <dd className="inline">
-              {view.contractorPhoneE164 ? pretty(view.contractorPhoneE164) : t("numbers.none")}
-            </dd>
+        </div>
+      </div>
+
+      <div className={CARD} id="business-hours">
+        <h3 className="text-base font-semibold text-navy">{tc("hours.title")}</h3>
+        <p className="mt-1 mb-4 text-sm text-navy/80">
+          {tc("hours.current", { hours: describeHours(view.businessHours, locale) })}
+        </p>
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-navy underline underline-offset-2">
+            {tc(readOnly ? "hours.view" : "hours.edit")}
+          </summary>
+          <div className="mt-3">
+            <BusinessHoursForm
+              organizationId={organizationId}
+              initial={view.businessHours}
+              timezone={view.timezone}
+              readOnly={readOnly}
+              onSaved={() => void reload()}
+            />
           </div>
-        </dl>
+        </details>
       </div>
 
       <form onSubmit={(e) => void onSave(e)} className="flex flex-col gap-5">
         <fieldset className={CARD} disabled={disabled}>
           <legend className="px-1 text-sm font-semibold text-navy">{t("modeLegend")}</legend>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {(["missed_calls_only", "ai_answers_all"] as const).map((m) => (
-              <label
-                key={m}
-                className={`flex cursor-pointer gap-3 rounded-md border px-3 py-3 text-sm ${
-                  mode === m ? "border-navy bg-navy/5" : "border-navy/15"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="aiCallMode"
-                  value={m}
-                  checked={mode === m}
-                  onChange={() => setMode(m)}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="font-semibold text-navy">
-                    {t(`modes.${m}.name`)}
-                    {m === "missed_calls_only" ? (
-                      <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-semibold text-green-900">
-                        {t("recommended")}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="mt-1 block text-navy/70">{t(`modes.${m}.description`)}</span>
-                </span>
-              </label>
-            ))}
+          <div className="mt-3">
+            <ModeCards
+              name="aiCallMode"
+              value={mode}
+              allowed={allowed}
+              upgradable={view.upgradePlan !== null && !noVoice}
+              kept={view.modeAllowed ? undefined : view.requestedMode}
+              onChange={setMode}
+            />
           </div>
-          <p className="mt-3 text-xs text-navy/70">{t("switchBack")}</p>
+          {mode === "custom_schedule" ? (
+            <div className="mt-5 border-t border-navy/10 pt-4">
+              <h3 className="mb-3 text-sm font-semibold text-navy">{tc("schedule.title")}</h3>
+              <ScheduleEditor value={schedule} onChange={setSchedule} />
+            </div>
+          ) : null}
+          {method === "carrier_forwarding" ? (
+            <p className="mt-3 text-sm text-navy/80">{tc("carrierSchedule")}</p>
+          ) : null}
+          <p className="mt-3 text-[13px] text-navy/70">{t("switchBack")}</p>
         </fieldset>
 
         <fieldset className={CARD} disabled={disabled}>
@@ -293,7 +404,7 @@ export function AiCallHandlingSection({
                 <span className="mt-1 block text-navy/70">{t("fields.businessPhoneHelp")}</span>
               </label>
             )}
-            {method === "tradecatch_number" && mode === "missed_calls_only" ? (
+            {method === "tradecatch_number" && modeRingsPhone({ aiSchedule: schedule }, mode) ? (
               <label className="text-xs text-navy/70">
                 {t("fields.ringTimeout")}
                 <input
@@ -461,7 +572,7 @@ export function AiCallHandlingSection({
           <button
             type="button"
             className={SECONDARY}
-            disabled={disabled || !tc}
+            disabled={disabled || !number}
             aria-busy={busy === "number"}
             onClick={() => void onAction("check_number")}
           >

@@ -25,6 +25,7 @@ export function PhoneConnectionPanel({
   initial: PhoneSetupView;
 }) {
   const t = useTranslations("app.phoneSetup");
+  const modes = useTranslations("app.coverage.modes");
   const locale = useLocale();
   const router = useRouter();
   const [view, setView] = useState(initial);
@@ -58,7 +59,7 @@ export function PhoneConnectionPanel({
   const carrier = current.carrier;
   const rows: [string, string][] = [
     [t("panel.method"), current.method ? t(`methods.${current.method}.title`) : none],
-    [t("panel.mode"), current.method ? t(`modes.${current.mode}.title`) : none],
+    [t("panel.mode"), current.method ? modes(`${current.mode}.title`) : none],
     [t("panel.dedicatedNumber"), prettyPhone(current.tradecatchNumberE164) || t("panel.noNumber")],
     [t("panel.existingNumber"), prettyPhone(current.existingNumberE164) || none],
     [t("panel.cellphone"), prettyPhone(current.contractorPhoneE164) || none],
@@ -95,7 +96,7 @@ export function PhoneConnectionPanel({
           <p className="font-semibold">
             {t("panel.changePending", {
               method: view.request.method ? t(`methods.${view.request.method}.title`) : "",
-              mode: view.request.mode ? t(`modes.${view.request.mode}.title`) : "",
+              mode: view.request.mode ? modes(`${view.request.mode}.title`) : "",
             })}
           </p>
           <p className="mt-1">{t("panel.changePendingBody")}</p>

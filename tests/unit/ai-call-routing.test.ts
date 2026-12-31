@@ -591,6 +591,90 @@ describe("during an agent outage, callers do not each wait for the agent", () =>
   });
 });
 
+describe("periods without the AI: ring the business, then voicemail", () => {
+  const AFTER_HOURS: Partial<PhoneSettings> = { ...MISSED, aiCallMode: "after_hours_only" };
+  const verbs = (plan: VoicePlan) => plan.verbs.map((v) => v.verb);
+  const start = (h: ReturnType<typeof harness>) =>
+    h.engine.startCall({ callSid: "CA_cov", fromE164: CALLER, toE164: TRADECATCH });
+  const dialResult = (h: ReturnType<typeof harness>, id: string, status: string) =>
+    h.engine.handleDialResult({ sessionId: id, dialStatus: status });
+
+  it("in hours the phone rings; unanswered goes to voicemail, never the AI", async () => {
+    const h = harness(growthConfig(AFTER_HOURS));
+    const plan = await start(h);
+    assert.deepEqual(verbs(plan), ["dial"]);
+    const next = await dialResult(h, plan.sessionId!, "no-answer");
+    assert.ok(verbs(next).includes("record"), verbs(next).join());
+    assert.ok(!verbs(next).includes("gather"));
+    // A repeated callback cannot start a second ring or bring the AI in.
+    const again = await dialResult(h, plan.sessionId!, "no-answer");
+    assert.ok(!verbs(again).includes("dial") && !verbs(again).includes("gather"));
+  });
+
+  it("with no phone to ring, or a forwarded call, it is voicemail at once: no loop", async () => {
+    const noPhone = harness(growthConfig({ ...AFTER_HOURS, contractorPhoneE164: undefined }));
+    assert.ok(verbs(await start(noPhone)).includes("record"));
+    const forwarded = harness(
+      growthConfig({
+        ...AFTER_HOURS,
+        routingMethod: "carrier_forwarding",
+        contractorPhoneE164: CONTRACTOR,
+        businessPhoneE164: CONTRACTOR,
+      }),
+    );
+    const plan = await start(forwarded);
+    assert.ok(!verbs(plan).includes("dial"), "the forwarding phone is never rung again");
+    assert.ok(verbs(plan).includes("record"));
+  });
+
+  it("outside hours the AI answers at once", async () => {
+    const h = harness(growthConfig(AFTER_HOURS));
+    h.clockState.now = new Date("2026-03-05T03:00:00Z");
+    assert.ok(verbs(await start(h)).includes("gather"));
+  });
+
+  it("a custom schedule can ring first and then use the AI", async () => {
+    const h = harness(
+      growthConfig({
+        ...MISSED,
+        aiCallMode: "custom_schedule",
+        aiSchedule: { rules: [], otherwise: "human_first" },
+      }),
+    );
+    const plan = await start(h);
+    assert.deepEqual(verbs(plan), ["dial"]);
+    assert.ok(verbs(await dialResult(h, plan.sessionId!, "busy")).includes("gather"));
+  });
+
+  it("only a test call the AI took part in verifies", () => {
+    const phone = parsePhoneSettings({ ...AFTER_HOURS, routingTestStartedAt: NOW.toISOString() });
+    const session = (startedAt: string, routing: object, transfers: object[] = []) =>
+      ({ id: "s", callSid: "CA1", startedAt, transfers, routing, configId: "c" }) as unknown as CallSession;
+    const observe = (s: CallSession, now: Date) =>
+      observeTestCall({
+        phone,
+        mode: "after_hours_only",
+        sessions: [s],
+        now,
+        businessHours: { start: "08:00", end: "17:00", days: [1, 2, 3, 4, 5] },
+        timezone: "America/Toronto",
+      }).status;
+    const soon = new Date(NOW.getTime() + 60_000);
+    assert.equal(observe(session(soon.toISOString(), { method: "tradecatch_number" }), soon), "ai_off_now");
+    const answered = observeTestCall({
+      phone: parsePhoneSettings({ ...MISSED, routingTestStartedAt: NOW.toISOString() }),
+      mode: "missed_calls_only",
+      sessions: [
+        session(soon.toISOString(), { method: "tradecatch_number", ringResult: "accepted" }, [
+          { reason: "human_first", status: "completed" },
+        ]),
+      ],
+      now: soon,
+    });
+    assert.equal(answered.status, "answered_by_you");
+  });
+});
+
 describe("changing modes", () => {
   it("switching modes changes the live routing and resets verification", () => {
     const base = parsePhoneSettings({

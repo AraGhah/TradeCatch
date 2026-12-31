@@ -44,14 +44,17 @@ test.describe("phone setup", () => {
   test("Essential: onboarding keeps a dedicated number choice through a refresh", async ({ page }) => {
     await workspaceSession(page, "en", "essential");
     await page.goto("/app/onboarding");
+    await page.getByLabel("Services", { exact: true }).fill("Drain cleaning, water heaters");
     await page.getByLabel(/email/i).first().fill("owner@example.test");
+    await shot(page, "onboarding-1-business-en");
     await page.getByRole("button", { name: "Continue" }).click();
-    const skip = page.getByRole("button", { name: "Skip for now" });
-    const heading = page.getByText("How would you like to receive business calls?");
-    // Plans with review requests have one more step before this one.
-    await expect(heading.or(skip).first()).toBeVisible();
-    if (!(await heading.isVisible())) await skip.click();
-    await expect(heading).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Business hours" })).toBeVisible();
+    await page.getByRole("checkbox", { name: "Saturday" }).check();
+    await page.getByLabel("Saturday: closes at").fill("12:00");
+    await expectAccessible(page, "#main, main");
+    await shot(page, "onboarding-2-hours-en");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("How would you like to receive business calls?")).toBeVisible();
 
     // The helper recommends; it never selects by itself.
     const a = page.getByRole("radio", { name: /Get a dedicated business number/ });
@@ -88,12 +91,19 @@ test.describe("phone setup", () => {
 
     await page.getByLabel("Preferred city or region").fill("Laval");
     await page.getByLabel("Your cellphone").fill("514 201-0142");
-    await page.getByRole("radio", { name: /Answer missed calls only/ }).check();
+    await page.getByRole("button", { name: "Continue" }).click();
+    // Essential has one way of answering; the others are shown locked, not selectable.
+    await expect(page.getByText(/During business hours, your phone rings first/)).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Answer missed calls only/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /Answer every call/ })).toHaveCount(0);
+    await expect(page.getByText(/Upgrade to Professional/)).toBeVisible();
     await expect(page.getByText(/We confirm that your number can ring your phone first/)).toBeVisible();
     await expectAccessible(page, "form");
     await shot(page, "onboarding-dedicated-en");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Your phone setup is saved.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/Not confirmed yet/)).toBeVisible();
+    await shot(page, "onboarding-5-test-en");
 
     await page.goto("/app/calls/settings");
     const panel = page.locator("section", { has: page.locator("#phone-connection-title") });

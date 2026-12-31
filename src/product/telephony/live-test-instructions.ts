@@ -34,6 +34,7 @@ import type {
 } from "@/product/receptionist/types";
 import { isAfterHours } from "@/product/missed-call/call-handling";
 import { resolveInboundRouting } from "./call-routing";
+import { modeRingsPhone } from "./coverage";
 import { ringFirstBlockedByPlan } from "./plan-routing";
 import { parsePhoneSettings } from "./phone-settings";
 import { SIMULATED_CALLER_E164 } from "./live-test";
@@ -68,7 +69,7 @@ export type LiveTestInstructions = {
   numbers: LiveTestNumber[];
   /** What a call arriving now does, from the saved routing. */
   routing: {
-    action: "ring_human" | "ai" | "reject";
+    action: "ring_human" | "ai" | "reject" | "voicemail";
     reason: string;
     afterHours: boolean;
     /** Saved to ring the contractor first, but the plan has no live transfer. */
@@ -170,7 +171,8 @@ export function buildLiveTestInstructions(input: {
   // own phone must ring first, as resolveAiCallHandling says
   // ("number_routed_to_sip_trunk"). It used to be reported as a problem always.
   const trunkIsTheRoute =
-    phone.voiceEngine === "livekit" && phone.aiCallMode !== "missed_calls_only";
+    phone.voiceEngine === "livekit" &&
+    (!phone.aiCallMode || !modeRingsPhone(phone, phone.aiCallMode));
   add(
     "number_routed_to_tradecatch",
     routingCheck === "webhook" || (routingCheck === "sip_trunk" && trunkIsTheRoute)

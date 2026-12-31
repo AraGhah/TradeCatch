@@ -46,11 +46,11 @@ export function comparisonRowsFromCatalog(): {
  * them: choosing a number never depends on the plan.
  */
 export const PHONE_SETUP_COMPARISON_ROWS = [
-  { id: "dedicatedNumber", mark: "y" },
-  { id: "keepNumber", mark: "y" },
-  { id: "setupChoice", mark: "y" },
-  { id: "assistedSetup", mark: "y" },
-  { id: "noExtraSim", mark: "yes" },
+  { id: "dedicatedNumber", mark: "y", about: "number" },
+  { id: "keepNumber", mark: "y", about: "number" },
+  { id: "setupChoice", mark: "y", about: "setup" },
+  { id: "assistedSetup", mark: "y", about: "setup" },
+  { id: "noExtraSim", mark: "yes", about: "setup" },
 ] as const;
 
 /** The card's lines that the plan really has today (a switched-off launch feature drops out). */
