@@ -21,6 +21,7 @@ import {
 import type { BusinessFeatureFlags } from "@/product/demo/types";
 import { effectiveReceptionistMode } from "@/product/saas/plan-catalog";
 import type { ProfileSettings } from "./profile";
+import type { AiCallMode } from "@/product/telephony/types";
 import type { ReceptionistConfig } from "./types";
 
 export type VoiceCapabilities = {
@@ -34,7 +35,35 @@ export type VoiceCapabilities = {
   emergencyRouting: boolean;
   /** Full call transcripts are kept and shown to the owner. */
   transcripts: boolean;
+  /** It may answer first while the business is open. */
+  immediateAnswering: boolean;
+  /** The owner may choose other answering times than the business hours. */
+  customSchedules: boolean;
 };
+
+/** The entitlement behind each answering mode. */
+export const ANSWERING_MODE_FEATURE: Record<AiCallMode, FeatureId> = {
+  missed_calls_only: "AI_MISSED_CALL_ANSWERING",
+  ai_answers_all: "AI_IMMEDIATE_ANSWERING",
+  after_hours_only: "AI_CUSTOM_SCHEDULES",
+  business_hours_only: "AI_CUSTOM_SCHEDULES",
+  custom_schedule: "AI_CUSTOM_SCHEDULES",
+};
+
+export function answeringModeAllowed(plan: PlanId, mode: AiCallMode): boolean {
+  return orgHasFeature(plan, ANSWERING_MODE_FEATURE[mode]);
+}
+
+/**
+ * The modes a phone setup may ask for. A plan without the voice line has no
+ * answering to restrict yet: its setup only records what the business wants.
+ */
+export function selectableAnsweringModes(plan: PlanId): AiCallMode[] {
+  const modes = Object.keys(ANSWERING_MODE_FEATURE) as AiCallMode[];
+  return orgHasFeature(plan, "AI_RECEPTIONIST_VOICE")
+    ? modes.filter((mode) => answeringModeAllowed(plan, mode))
+    : ["missed_calls_only", "ai_answers_all"];
+}
 
 export function voiceCapabilitiesForPlan(plan: PlanId): VoiceCapabilities {
   return {
@@ -43,6 +72,8 @@ export function voiceCapabilitiesForPlan(plan: PlanId): VoiceCapabilities {
     transfer: orgHasFeature(plan, "AI_CALL_TRANSFER"),
     emergencyRouting: orgHasFeature(plan, "AI_EMERGENCY_ROUTING"),
     transcripts: orgHasFeature(plan, "AI_CALL_TRANSCRIPTS"),
+    immediateAnswering: orgHasFeature(plan, "AI_IMMEDIATE_ANSWERING"),
+    customSchedules: orgHasFeature(plan, "AI_CUSTOM_SCHEDULES"),
   };
 }
 
@@ -131,6 +162,7 @@ type LockedSettings = Pick<
   | "phoneSettings"
   | "routing"
   | "appointmentSettings"
+  | "callHandlingMode"
 >;
 
 const number = (value: string | null | undefined) => (value ?? "").trim();
@@ -151,6 +183,51 @@ function transferNumbers(s: Partial<LockedSettings>): Set<string> {
   return new Set(numbers);
 }
 
+type SavedPhone = Partial<LockedSettings["phoneSettings"]>;
+
+/** The mode a saved phone setup produces, whether or not one was ever chosen. */
+const savedMode = (phone: SavedPhone): AiCallMode =>
+  phone.aiCallMode ??
+  (phone.inboundStrategy === "human_first" ? "missed_calls_only" : "ai_answers_all");
+
+/** "The AI answers" windows of the older call-handling setting. */
+const isWindow = (mode: unknown) => mode === "business_hours" || mode === "after_hours";
+
+/** Answering choices a save would add that the plan does not include. */
+function lockedAnsweringChanges(
+  plan: PlanId,
+  before: Partial<LockedSettings>,
+  after: Partial<LockedSettings>,
+): FeatureId[] {
+  const was: SavedPhone = before.phoneSettings ?? {};
+  const now: SavedPhone = after.phoneSettings ?? {};
+  const mode = savedMode(now);
+  const out: FeatureId[] = [];
+  // Choosing a mode for the first time is a choice too, even when calls were
+  // already handled that way.
+  const modeChosen = mode !== savedMode(was) || (now.aiCallMode && !was.aiCallMode);
+  if (modeChosen && !answeringModeAllowed(plan, mode)) out.push(ANSWERING_MODE_FEATURE[mode]);
+  if (
+    !orgHasFeature(plan, "AI_IMMEDIATE_ANSWERING") &&
+    mode === "missed_calls_only" &&
+    now.routingMethod !== "carrier_forwarding" &&
+    number(was.contractorPhoneE164) &&
+    !number(now.contractorPhoneE164)
+  ) {
+    // Without a phone to ring first, the AI would answer every call.
+    out.push("AI_IMMEDIATE_ANSWERING");
+  }
+  if (!orgHasFeature(plan, "AI_CUSTOM_SCHEDULES")) {
+    const scheduleChanged =
+      now.aiSchedule !== undefined &&
+      JSON.stringify(now.aiSchedule) !== JSON.stringify(was.aiSchedule);
+    const windowChanged =
+      isWindow(after.callHandlingMode) && after.callHandlingMode !== before.callHandlingMode;
+    if (scheduleChanged || windowChanged) out.push("AI_CUSTOM_SCHEDULES");
+  }
+  return [...new Set(out)];
+}
+
 /**
  * The Professional features a settings save would switch on or reconfigure
  * although the plan does not include them. Empty means the save may go ahead.
@@ -168,7 +245,9 @@ export function lockedVoiceSettingChanges(
   after: Partial<LockedSettings>,
 ): FeatureId[] {
   const caps = voiceCapabilitiesForPlan(plan);
-  const out: FeatureId[] = [];
+  // Any plan with voice has at least the backup modes; a plan without it is
+  // refused elsewhere.
+  const out: FeatureId[] = caps.voice ? lockedAnsweringChanges(plan, before, after) : [];
   if (
     !caps.phoneBooking &&
     after.appointmentSettings?.phoneBooking === true &&

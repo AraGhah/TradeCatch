@@ -58,6 +58,8 @@ describe("voice capabilities per plan", () => {
       transfer: false,
       emergencyRouting: false,
       transcripts: false,
+      immediateAnswering: false,
+      customSchedules: false,
     });
   });
 
@@ -68,6 +70,8 @@ describe("voice capabilities per plan", () => {
       transfer: false,
       emergencyRouting: false,
       transcripts: false,
+      immediateAnswering: true,
+      customSchedules: true,
     });
     assert.deepEqual(unavailableVoiceSettings("growth"), [
       "phoneBooking",
@@ -83,6 +87,8 @@ describe("voice capabilities per plan", () => {
       transfer: true,
       emergencyRouting: true,
       transcripts: true,
+      immediateAnswering: true,
+      customSchedules: true,
     });
     assert.deepEqual(unavailableVoiceSettings("receptionist"), []);
   });
