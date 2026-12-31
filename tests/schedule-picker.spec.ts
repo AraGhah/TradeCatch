@@ -44,6 +44,16 @@ const COPY = {
   },
 } as const;
 
+async function firstAvailableDay(picker: Locator, next: RegExp) {
+  await expect(picker.locator("button[data-date]").first()).toBeVisible();
+  const day = picker.locator("button[data-date]:not([disabled])").first();
+  if ((await day.count()) === 0) {
+    await picker.getByRole("button", { name: next }).click();
+  }
+  await expect(day).toBeVisible();
+  return day;
+}
+
 /** Picks the first day with free times, then the first (or last) time on it. */
 async function pickTime(
   page: Page,
@@ -53,14 +63,7 @@ async function pickTime(
   copy?: { pickTime: RegExp; groups: RegExp },
 ) {
   const picker = scope.getByTestId("schedule-picker");
-  await expect(picker.locator("button[data-date]").first()).toBeVisible();
-  let day = picker.locator("button[data-date]:not([disabled])").first();
-  if ((await day.count()) === 0) {
-    // Nothing left this month (late on the last working day): go to the next.
-    await picker.getByRole("button", { name: next }).click();
-    day = picker.locator("button[data-date]:not([disabled])").first();
-  }
-  await expect(day).toBeVisible();
+  const day = await firstAvailableDay(picker, next);
   const dayKey = (await day.getAttribute("data-date"))!;
   await day.click();
   const slots = picker.locator("button[data-slot]");
@@ -235,8 +238,7 @@ test("calendar picker is usable on a phone and passes the accessibility scan (en
 
   // The month grid: tap targets are at least 44px and nothing scrolls sideways.
   const grid = page.getByTestId("schedule-picker");
-  await expect(grid.locator("button[data-date]").first()).toBeVisible();
-  const day = grid.locator("button[data-date]:not([disabled])").first();
+  const day = await firstAvailableDay(grid, c.next);
   expect((await day.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await overflow()).toBeLessThanOrEqual(0);
 
