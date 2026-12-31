@@ -1,6 +1,6 @@
 /**
  * Shared plumbing for the voice agent's POST endpoints
- * (/api/receptionist/agent/{availability,book,report}).
+ * (/api/receptionist/agent/{availability,book,draft,report}).
  *
  * Same trust model as GET /api/receptionist/agent-config: ops bearer (plus
  * X-Ops-Actor in production), the dialed number picks the business by exact
@@ -232,9 +232,25 @@ export async function handleAgentRequest<S extends z.ZodType>(
   await runtime.refresh(false);
   // Exact number match only: an unknown number must never be answered as some
   // other business.
-  const config = runtime.configs.find(
-    (c) => c.enabled && digits(c.phoneNumberE164) === digits(body.number),
-  );
+  const findConfig = () =>
+    runtime.configs.find(
+      (c) => c.enabled && digits(c.phoneNumberE164) === digits(body.number),
+    );
+  let config = findConfig();
+  // refresh() never waits for another request's load, so a server that has just
+  // started can hold no profiles at all while one is running. Telling the agent
+  // "no such business" then makes it throw the call's report away. A miss is
+  // checked against this request's own load before it is believed.
+  if (!config) {
+    await runtime.refresh(true);
+    config = findConfig();
+  }
+  if (!config && runtime.profileLoadError) {
+    return NextResponse.json(
+      { error: "Temporarily unavailable." },
+      { status: 503, headers: { "Retry-After": "5" } },
+    );
+  }
   if (!config) {
     return NextResponse.json(
       { error: "No active receptionist for that number." },

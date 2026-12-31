@@ -402,7 +402,7 @@ describe("forwarding check store", () => {
       assert.ok(["127.0.0.1", "localhost"].includes(new URL(url!).hostname), "disposable local server only");
       pool = new Pool({ connectionString: url, max: 5 });
       await clean();
-      await pool.query("INSERT INTO tc_organizations (id, name) VALUES ('org_a', 'A'), ('org_b', 'B')");
+      await pool.query("INSERT INTO tc_organizations (id, name, slug) VALUES ('org_a', 'A', 'org-a'), ('org_b', 'B', 'org-b')");
     });
     after(async () => {
       await clean();

@@ -361,7 +361,11 @@ export function ownerCallEmail(
     subject: ownerCallEmailSubject(config),
     title: fr ? "Résumé d'un nouvel appel client" : "New Customer Call Summary",
     // One email per finished call and recipient, even if the report is retried.
-    idempotencyKey: `rcs-${session.id}-email-${to.toLowerCase()}`.slice(0, 256),
+    // A voicemail can follow a "missed call" email about the same call: with the
+    // same key the provider would drop it.
+    idempotencyKey: `rcs-${session.id}-${
+      session.voicemailAlertedAt ? "voicemail-" : ""
+    }email-${to.toLowerCase()}`.slice(0, 256),
     status: callStatusBanner({ summary, booked, emergency, needsFollowUp, lang }),
     lines: [],
     sections: [

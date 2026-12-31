@@ -165,8 +165,11 @@ function scenarios(label: string, makeStore: () => Promise<ReceptionistStore>) {
       assert.equal(calls[0]!.activity?.declinedCode, "RECEPTIONIST_DEACTIVATED");
       assert.equal(callState(calls[0]!), "unanswered");
       assert.ok(calls[0]!.finalizedAt);
-      // The owner is told about a call nobody handled (tests/unit/call-activity-owner-alerts.test.ts
-      // covers the wording and the caller never being texted) ...
+      // The owner is told about a call nobody handled once it ends with no message
+      // (tests/unit/call-activity-owner-alerts.test.ts covers the wording and the caller
+      // never being texted) ...
+      assert.equal(off.emails.length, 0, "a message may still come");
+      await status(off, "CAa0000000000000000000000000000056", "completed");
       assert.equal(off.emails.length, 1, "the owner is told");
       // ... and Twilio retrying the same declined call changes and alerts nothing.
       await incoming(off, "CAa0000000000000000000000000000056");

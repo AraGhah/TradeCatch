@@ -2,12 +2,16 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/lib/time-zone";
 import { byDaySchema, closuresSchema } from "@/product/business-hours/model";
 import { AI_CALL_MODES, aiScheduleSchema } from "@/product/telephony/coverage";
+export { isReservedDemoPhone } from "@/product/missed-call/client-config";
 import { isReservedDemoPhone } from "@/product/missed-call/client-config";
 import type { ClientAccount } from "@/product/missed-call/types";
 import { defaultUrgencyRubric } from "@/product/missed-call/urgency";
 import { receptionistNameOrDefault } from "./persona";
 import { ownerPhone, primaryPhone } from "./roster-phones";
 import type { ReceptionistConfig } from "./types";
+
+/** Longest business-facts text a config may carry. */
+export const MAX_BUSINESS_FACTS_CHARS = 4000;
 
 const E164_PHONE = /^\+[1-9]\d{7,14}$/;
 const HH_MM_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -97,7 +101,7 @@ export const receptionistConfigSchema = z.object({
     .enum(["take_message", "take_message_emergency_transfer"])
     .default("take_message_emergency_transfer"),
   personality: z.string().max(2000).optional(),
-  businessFacts: z.string().max(4000).optional(),
+  businessFacts: z.string().max(MAX_BUSINESS_FACTS_CHARS).optional(),
   services: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   serviceAreas: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   pricingInfo: z.string().trim().max(500).optional(),

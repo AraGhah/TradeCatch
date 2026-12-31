@@ -59,7 +59,7 @@ afterEach(() => {
   }
 });
 
-test("canonical voice URL reproduces unconfigured voicemail and identifies the missing mapping", async () => {
+test("canonical voice URL asks for no message on a number no business owns, and identifies the missing mapping", async () => {
   const response = await voice(
     request("/api/webhooks/twilio/voice", {
       CallSid: callSid,
@@ -70,11 +70,10 @@ test("canonical voice URL reproduces unconfigured voicemail and identifies the m
   assert.equal(response.status, 200);
   const xml = await response.text();
   assert.match(xml, /problème technique/);
-  assert.match(
-    xml,
-    /<Record action="https:\/\/tradecatch.test\/api\/twilio\/voice\/receptionist\/voicemail"/,
-  );
-  assert.doesNotMatch(xml, /<Gather|<Connect|session=/);
+  // Nobody would ever hear a message left here, so none is invited.
+  assert.match(xml, /Veuillez rappeler[\s\S]*Please call back/);
+  assert.match(xml, /<Hangup\/>/);
+  assert.doesNotMatch(xml, /<Record|<Gather|<Connect|session=/);
   assert.deepEqual(JSON.parse(lines[0]!), {
     event: "tradecatch.receptionist.incoming_declined",
     code: "NO_ENABLED_CONFIG_FOR_NUMBER",
@@ -93,7 +92,7 @@ test("canonical voice URL reproduces unconfigured voicemail and identifies the m
     { params: Promise.resolve({ step: "voicemail" }) },
   );
   assert.match(await ended.text(), /<Hangup\/>/);
-  assert.match(lines.join(""), /MISSING_SESSION_ID/);
+  assert.match(lines.join(""), /NO_BUSINESS_FOR_NUMBER/);
   assert.doesNotMatch(
     lines.join(""),
     /private\.example|15145559876|14385597001/,

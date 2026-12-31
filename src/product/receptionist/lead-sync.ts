@@ -138,6 +138,8 @@ export async function syncFinalizedCall(
   const critical = session.urgency?.level === "critical";
 
   await deps.growth.addTimelineEvent({
+    // The call's own id: a repeated sync updates the same line of the timeline.
+    id: `tl_call_${session.id}`,
     organizationId: org.id,
     kind: "ai_call",
     refId: session.id,
@@ -169,7 +171,10 @@ export async function syncFinalizedCall(
       status: nextStatus,
       // A phone conversation happened: a human should look at it, not the SMS bot.
       conversationMode: critical ? "needs_attention" : lead.conversationMode,
-      message: [lead.message, note].filter(Boolean).join("\n").slice(0, 2000),
+      // A repeated sync of the same call must not add its note twice.
+      message: lead.message?.includes(note)
+        ? lead.message
+        : [lead.message, note].filter(Boolean).join("\n").slice(0, 2000),
     });
     result.websiteLeadUpdated = true;
   }

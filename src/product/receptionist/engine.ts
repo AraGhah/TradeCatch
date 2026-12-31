@@ -71,6 +71,7 @@ import {
   looksEnglish,
 } from "./language-select";
 import type { LlmClient } from "./llm";
+import { DEFAULT_VOICES } from "./config";
 import type { ReceptionistNotifier } from "./notifications";
 import {
   greetingStatement,
@@ -125,12 +126,23 @@ export type ReceptionistEngineDeps = {
     excludeSessionId: string;
   }) => Promise<CallContext | null>;
   /** Side effects after a call is finalized (timeline, CRM…). */
+  /**
+   * Throwing means "run me again later": the follow-up stays pending. A repeat
+   * has `firstRun: false`, for the effects that must happen once.
+   */
   onFinalized?: (
     session: CallSession,
     config: ReceptionistConfig,
+    run: { firstRun: boolean },
   ) => Promise<void>;
   /** Scheduling is used only after the owner's phone-booking opt-in. */
   scheduler?: ReceptionistScheduler;
+  /**
+   * Which business a number belongs to when no loaded profile answers it (not
+   * loaded on this server, or switched off), read straight from the database.
+   * Asked only for calls that would otherwise belong to nobody.
+   */
+  lookupUnloadedLine?: (toE164: string) => Promise<UnloadedLine>;
   /** Report an outage without delaying the live call. Delivery owns its lifetime. */
   onFailure?: (failure: ReceptionistFailure) => void;
   /**
@@ -155,11 +167,57 @@ export type ReceptionistEngineDeps = {
   confirmActive?: (config: ReceptionistConfig) => Promise<boolean>;
 };
 
+export type UnloadedLine =
+  | {
+      kind: "found";
+      /** Good enough to take a message and tell the owner; never used to converse. */
+      config: ReceptionistConfig;
+      /** The owner switched the receptionist off, as opposed to "not loaded here". */
+      off: boolean;
+    }
+  /** The number's organization is suspended or closed. */
+  | { kind: "inactive" }
+  /** No business has this number. */
+  | { kind: "unknown" };
+
 export type ReceptionistFailure = {
   clientAccountId?: string;
+  /** When the business is known by its organization rather than its client account. */
+  organizationId?: string;
   operation: string;
   errorCode: string;
 };
+
+/** How long one server may work on a call's follow-up before another may take over. */
+const FOLLOW_UP_LEASE_MS = 5 * 60_000;
+/** Pause after each failed attempt; one attempt per entry, then an incident. */
+const FOLLOW_UP_BACKOFF_MS = [1, 5, 15, 60, 240, 720].map((m) => m * 60_000);
+/** A pending follow-up older than this is left alone: the news is no longer news. */
+const FOLLOW_UP_WINDOW_MS = 72 * 3_600_000;
+
+function followUpDue(session: CallSession, now: Date): boolean {
+  const work = session.followUp;
+  return (
+    work?.status === "pending" &&
+    (!work.nextAttemptAt || Date.parse(work.nextAttemptAt) <= now.getTime())
+  );
+}
+
+/**
+ * How a call that never got its end ended. The voice agent saves what it learns
+ * during the call, so a call whose final report never came can still hold a
+ * booking or a request, and must not read as a hang-up.
+ */
+function abandonedOutcome(session: CallSession): NonNullable<CallSession["outcome"]> {
+  if (session.activity?.origin !== "agent_report") return "caller_hung_up";
+  if (session.booking?.status === "booked") return "appointment_booked";
+  return session.slots.issue || session.slots.message || session.callbackRequest
+    ? "message_taken"
+    : "caller_hung_up";
+}
+
+/** The caller is on the line while a number is looked up. */
+const LINE_LOOKUP_TIMEOUT_MS = 2500;
 
 /** Twilio allows ~15 s per webhook; a slow calendar must not eat all of it. */
 const SCHEDULER_TIMEOUT_MS = 7000;
@@ -296,6 +354,124 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
     return deps.configs().find((c) => c.id === session.configId) ?? null;
   }
 
+  /** Whose number this is, or null when it cannot be told right now. */
+  async function lookupLine(toE164: string): Promise<UnloadedLine | null> {
+    if (!deps.lookupUnloadedLine || !toE164) return null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        deps.lookupUnloadedLine(toE164),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), LINE_LOOKUP_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (err) {
+      logReceptionistDiagnostic({
+        event: "incoming_declined",
+        code: "LINE_LOOKUP_FAILED",
+        dialedNumber: toE164,
+        error: err,
+      });
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** The call's own config, also when its line is not loaded here or was switched off since. */
+  async function configForStored(
+    session: CallSession,
+  ): Promise<ReceptionistConfig | null> {
+    const loaded = configFor(session);
+    if (loaded) return loaded;
+    const line = await lookupLine(session.toE164);
+    return line?.kind === "found" && line.config.id === session.configId
+      ? line.config
+      : null;
+  }
+
+  /** Something of ours to repair; the business's receptionist is not reported offline. */
+  function reportPlatformFailure(operation: string, errorCode: string) {
+    try {
+      deps.onFailure?.({ operation, errorCode });
+    } catch (err) {
+      console.warn("[receptionist] failure report skipped", err);
+    }
+  }
+
+  /** Send the owner an alert and note the deliveries on the call, where the retry job finds a failed one. */
+  async function deliverAndRecord(
+    config: ReceptionistConfig,
+    session: CallSession,
+    summary: CallSummary,
+  ): Promise<void> {
+    const deliveries = await deps.notifier.deliverSummary(config, session, summary);
+    if (deliveries.length === 0) return;
+    await update(session.id, (latest) => ({
+      ...latest,
+      notifications: [...latest.notifications, ...deliveries],
+    }));
+  }
+
+  /**
+   * A voicemail on a call the owner has not been told about yet (a line that is off
+   * or not loaded): tell them there is a message to listen to. One call, one alert:
+   * a call that was already announced keeps the recording on its record and nothing
+   * more is sent. Never throws.
+   */
+  async function alertOwnerOfVoicemail(sessionId: string): Promise<void> {
+    let callSid: string | undefined;
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const stored = await deps.store.getSession(sessionId);
+        if (!stored) return;
+        callSid = stored.callSid;
+        if (
+          !stored.recordingUrl ||
+          !stored.finalizedAt ||
+          stored.voicemailAlertedAt ||
+          // Already announced, or its follow-up is about to do it.
+          stored.summary ||
+          stored.followUp ||
+          isPracticeCall(stored)
+        )
+          return;
+        const config = await configForStored(stored);
+        if (!config) {
+          reportPlatformFailure("voicemail", "VOICEMAIL_NOT_DELIVERED");
+          return;
+        }
+        const summary = buildCallSummary(config, stored);
+        let claimed: CallSession;
+        try {
+          claimed = await save({ ...stored, summary, voicemailAlertedAt: nowIso() });
+        } catch (err) {
+          if (!isConflictError(err)) throw err;
+          continue;
+        }
+        await deliverAndRecord(config, claimed, summary);
+        return;
+      }
+    } catch (err) {
+      logReceptionistDiagnostic({
+        event: "call_record_failed",
+        code: "VOICEMAIL_ALERT_FAILED",
+        callSid,
+        error: err,
+      });
+      reportPlatformFailure("voicemail", "VOICEMAIL_NOT_DELIVERED");
+    }
+  }
+
+  /** A call with a recording and nothing more certain on record was a voicemail. */
+  function voicemailOutcome(session: CallSession): CallSession["outcome"] {
+    return !session.outcome ||
+      session.outcome === "caller_hung_up" ||
+      session.outcome === "failed"
+      ? "voicemail"
+      : session.outcome;
+  }
+
   /**
    * A call the receptionist did not take (switched off, outside its hours,
    * rejected by routing) still happened and is the owner's to see. Saved as a
@@ -328,7 +504,9 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       );
       // Only the request that saved the record alerts: Twilio retrying the call
       // finds it already there. The alert is sent after the caller's answer.
-      if (created) {
+      // One call, one alert: a caller invited to leave a message is announced
+      // when the message arrives, or when the call ends without one.
+      if (created && config.callRecordingEnabled === false) {
         const alert = () => alertOwnerOfUnhandledCall(session.id);
         if (defer) defer(alert);
         else await alert();
@@ -375,7 +553,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         const provider = (stored.activity?.providerStatus ?? "").toLowerCase();
         if (origin === "status_callback" && !UNANSWERED_STATUSES.has(provider))
           return;
-        config = configFor(stored);
+        config = await configForStored(stored);
         if (!config) return;
         summary = buildCallSummary(config, stored);
         try {
@@ -387,25 +565,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       }
       if (!claimed || !summary || !config) return;
 
-      const deliveries = await deps.notifier.deliverSummary(
-        config,
-        claimed,
-        summary,
-      );
-      if (deliveries.length === 0) return;
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const latest = await deps.store.getSession(sessionId);
-        if (!latest) return;
-        try {
-          await save({
-            ...latest,
-            notifications: [...latest.notifications, ...deliveries],
-          });
-          return;
-        } catch (err) {
-          if (!isConflictError(err) || attempt === 3) throw err;
-        }
-      }
+      await deliverAndRecord(config, claimed, summary);
     } catch (err) {
       logReceptionistDiagnostic({
         event: "call_record_failed",
@@ -767,17 +927,23 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
   function failSafePlan(
     config: ReceptionistConfig | null,
     sessionId: string | null,
-    lang: ReceptionistLanguage = config?.defaultLanguage ?? "fr",
+    spokenLanguage?: ReceptionistLanguage,
     opts: {
       cause?: "error" | "declined" | "deactivated";
       clientAccountId?: string;
       operation?: string;
       /** False when the caller's number is unknown (blocked/anonymous): no text can be promised. */
       canText?: boolean;
+      /** The business the message is for, when the call is not its receptionist's to handle. */
+      messageFor?: ReceptionistConfig;
+      /** Nobody would hear a message: say so instead of recording one. */
+      noMessage?: boolean;
     } = {},
   ): VoicePlan {
+    const speaker = config ?? opts.messageFor ?? null;
+    const lang = spokenLanguage ?? speaker?.defaultLanguage ?? "fr";
     const voice =
-      config?.voices[lang] ??
+      speaker?.voices[lang] ??
       (lang === "fr" ? "Polly.Gabrielle-Neural" : "Polly.Joanna-Neural");
     const verbs: VoiceVerb[] =
       opts.cause === "deactivated"
@@ -801,6 +967,21 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         console.warn("[receptionist] failure report skipped", err);
       }
     }
+    if (opts.noMessage) {
+      // Whose line this is, and so the caller's language, is not known.
+      return {
+        sessionId,
+        verbs: [
+          ...(["fr", "en"] as const).map((language) => ({
+            verb: "say" as const,
+            text: phrase("callBackLater", language),
+            language,
+            voice: DEFAULT_VOICES[language],
+          })),
+          { verb: "hangup" },
+        ],
+      };
+    }
     if (config?.fallbackTransferE164) {
       verbs.push({
         verb: "dial",
@@ -809,7 +990,13 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         timeoutSeconds: transferRingTimeoutSeconds(config),
       });
     } else {
-      verbs.push(...voicemailVerbs(config, lang, opts.canText !== false));
+      verbs.push(
+        ...voicemailVerbs(
+          speaker,
+          lang,
+          Boolean(config) && opts.canText !== false,
+        ),
+      );
     }
     return { sessionId, verbs };
   }
@@ -1406,87 +1593,135 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
     );
   }
 
+  /** Change the stored call, re-reading it when another request saved it first. */
+  async function update(
+    sessionId: string,
+    change: (latest: CallSession) => CallSession,
+  ): Promise<CallSession | null> {
+    for (let attempt = 0; ; attempt += 1) {
+      const latest = await deps.store.getSession(sessionId);
+      if (!latest) return null;
+      try {
+        return await save(change(latest));
+      } catch (err) {
+        if (!isConflictError(err) || attempt >= 4) throw err;
+      }
+    }
+  }
+
+  /**
+   * End the call and do what its owner is owed: the summary, the alerts, the CRM
+   * lead. Safe to call again at any time. The first call claims the work; a
+   * later one finds it done, or picks up what a stopped server left behind.
+   */
   async function finalizeSession(
     sessionId: string,
   ): Promise<CallSession | null> {
-    // 1) Claim finalization so concurrent callbacks never double-notify.
+    // 1) Claim the follow-up so concurrent callbacks never double-notify.
     let claimed: CallSession | null = null;
     for (let attempt = 0; attempt < 3 && !claimed; attempt += 1) {
       const current = await deps.store.getSession(sessionId);
-      if (!current || current.finalizedAt) return current;
+      if (!current) return null;
+      const at = clock.now();
+      if (current.finalizedAt && !followUpDue(current, at)) return current;
+      const attempts = current.followUp?.attempts ?? 0;
+      const givingUp = attempts >= FOLLOW_UP_BACKOFF_MS.length;
       try {
         claimed = await save({
           ...current,
           status: current.status === "failed" ? "failed" : "completed",
-          outcome: current.outcome ?? "caller_hung_up",
-          endedAt: current.endedAt ?? nowIso(),
-          finalizedAt: nowIso(),
+          outcome: current.outcome ?? abandonedOutcome(current),
+          // A call that stopped being reported ended about when it was last heard of.
+          endedAt:
+            current.endedAt ??
+            (current.activity?.origin === "agent_report"
+              ? current.updatedAt
+              : nowIso()),
+          finalizedAt: current.finalizedAt ?? nowIso(),
+          // Someone else owns a quiet call's follow-up: the contractor answered
+          // it, the LiveKit agent reports its own conversation, or the caller is
+          // a personal contact. A summary, a missed-call text or a CRM lead sent
+          // here would duplicate or invent one.
+          ...(current.routing?.quiet
+            ? {}
+            : {
+                followUp: givingUp
+                  ? { ...current.followUp!, status: "failed", nextAttemptAt: undefined }
+                  : {
+                      ...current.followUp,
+                      status: "pending",
+                      attempts: attempts + 1,
+                      nextAttemptAt: new Date(
+                        at.getTime() + FOLLOW_UP_LEASE_MS,
+                      ).toISOString(),
+                    },
+              }),
         });
       } catch (err) {
         if (!isConflictError(err)) throw err;
+        continue;
+      }
+      if (givingUp && claimed.followUp) {
+        logReceptionistDiagnostic({
+          event: "call_record_failed",
+          code: "CALL_FOLLOW_UP_FAILED",
+          callSid: claimed.callSid,
+        });
+        // No client account: this is ours to repair, and the business must not be
+        // told its receptionist is offline.
+        deps.onFailure?.({
+          operation: "call_follow_up",
+          errorCode: "CALL_FOLLOW_UP_FAILED",
+        });
+        return claimed;
       }
     }
     if (!claimed) return null;
-
-    // Someone else owns this call's follow-up: the contractor answered it,
-    // the LiveKit agent reports its own conversation, or the caller is a
-    // personal contact. Sending a summary, a missed-call text or a CRM lead
-    // here would duplicate or invent one.
     if (claimed.routing?.quiet) return claimed;
 
-    const config = configFor(claimed);
+    // 2) Do it. The call itself is saved by now, so a failure here is not the
+    // caller's or the agent's to retry: the scheduled tick starts it again.
+    try {
+      return await followUp(claimed);
+    } catch (err) {
+      logReceptionistDiagnostic({
+        event: "call_record_failed",
+        code: "CALL_FOLLOW_UP_INTERRUPTED",
+        callSid: claimed.callSid,
+        error: err,
+      });
+      const pause =
+        FOLLOW_UP_BACKOFF_MS[(claimed.followUp?.attempts ?? 1) - 1] ??
+        FOLLOW_UP_LEASE_MS;
+      try {
+        const released = await update(sessionId, (latest) =>
+          latest.followUp?.status === "pending"
+            ? {
+                ...latest,
+                followUp: {
+                  ...latest.followUp,
+                  nextAttemptAt: new Date(
+                    clock.now().getTime() + pause,
+                  ).toISOString(),
+                },
+              }
+            : latest,
+        );
+        return released ?? claimed;
+      } catch {
+        // The lease expires on its own.
+        return claimed;
+      }
+    }
+  }
+
+  /** The owner's side of a finished call, saved step by step. Throws when a step must be redone. */
+  async function followUp(claimed: CallSession): Promise<CallSession> {
+    const config = await configForStored(claimed);
     if (!config) {
-      console.error(
-        "[receptionist] finalize: config missing",
-        claimed.configId,
-      );
-      return claimed;
+      // Not loaded on this server and not readable right now.
+      throw new Error("RECEPTIONIST_CONFIG_MISSING");
     }
-
-    let session = claimed;
-    const incomplete =
-      session.outcome === "caller_hung_up" &&
-      !session.slots.issue &&
-      !session.slots.message;
-    if (incomplete && config.smsRecoveryOnIncomplete && deps.onIncompleteCall) {
-      try {
-        await deps.onIncompleteCall({
-          clientAccountId: config.clientAccountId,
-          callerE164: session.fromE164,
-          callSid: session.callSid,
-          at: new Date(session.startedAt),
-        });
-        session = { ...session, smsRecoveryTriggeredAt: nowIso() };
-      } catch (err) {
-        console.error("[receptionist] SMS recovery hand-off failed", err);
-      }
-    }
-
-    if (deps.lookupContext) {
-      try {
-        const context = await Promise.race([
-          deps.lookupContext({
-            clientAccountId: config.clientAccountId,
-            callerE164: session.fromE164,
-            callbackE164: session.slots.callbackE164,
-            excludeSessionId: session.id,
-          }),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
-        ]);
-        if (context) session = { ...session, context };
-      } catch (err) {
-        console.warn("[receptionist] context lookup failed", err);
-      }
-    }
-
-    const summary = buildCallSummary(config, session);
-    summary.aiSummary = await generateAiSummary(
-      deps.llm ?? null,
-      config,
-      session,
-    );
-    session = { ...session, summary };
-
     // Business privacy setting: without saved transcripts, the turns go now,
     // after the summary is built from them and before anything is sent or
     // stored. The summary, caller details and outcome stay.
@@ -1495,49 +1730,117 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       keepTranscript || s.turns.length === 0
         ? s
         : { ...s, turns: [], transcriptPurgedAt: s.transcriptPurgedAt ?? nowIso() };
-    session = withoutTranscript(session);
+    const mark = (
+      s: CallSession,
+      fields: Partial<NonNullable<CallSession["followUp"]>>,
+    ): CallSession["followUp"] => ({
+      status: "pending",
+      attempts: 1,
+      ...s.followUp,
+      ...fields,
+    });
 
-    try {
+    let session = claimed;
+    if (!session.followUp?.preparedAt || !session.summary) {
+      const prepared = await prepareSummary(config, session);
+      session =
+        (await update(session.id, (latest) =>
+          withoutTranscript({
+            ...latest,
+            ...prepared,
+            followUp: mark(latest, { preparedAt: nowIso() }),
+          }),
+        )) ?? session;
+    }
+    const summary = session.summary;
+    if (!summary) throw new Error("CALL_RECORD_GONE");
+
+    if (!session.followUp?.deliveredAt) {
       const deliveries = await deps.notifier.deliverSummary(
         config,
         session,
         summary,
       );
-      session = {
-        ...session,
-        notifications: [...session.notifications, ...deliveries],
-      };
-    } catch (err) {
-      console.error("[receptionist] summary delivery failed", err);
-    }
-
-    // 2) Persist results (retry against late status/recording updates).
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        session = await save(session);
-        break;
-      } catch (err) {
-        if (!isConflictError(err) || attempt === 2) throw err;
-        const latest = await deps.store.getSession(sessionId);
-        if (!latest) break;
-        session = withoutTranscript({
+      session =
+        (await update(session.id, (latest) => ({
           ...latest,
-          summary: session.summary,
-          context: session.context,
-          notifications: session.notifications,
-          smsRecoveryTriggeredAt: session.smsRecoveryTriggeredAt,
+          notifications: [...latest.notifications, ...deliveries],
+          followUp: mark(latest, { deliveredAt: nowIso() }),
+        }))) ?? session;
+    }
+
+    const firstRun = !session.followUp?.hooksStartedAt;
+    if (deps.onFinalized && firstRun) {
+      session =
+        (await update(session.id, (latest) => ({
+          ...latest,
+          followUp: mark(latest, { hooksStartedAt: nowIso() }),
+        }))) ?? session;
+    }
+    await deps.onFinalized?.(session, config, { firstRun });
+    return (
+      (await update(session.id, (latest) => ({
+        ...latest,
+        followUp: mark(latest, { status: "done", nextAttemptAt: undefined }),
+      }))) ?? session
+    );
+  }
+
+  /** What the summary needs that the call does not hold yet. Nothing here can fail the follow-up. */
+  async function prepareSummary(
+    config: ReceptionistConfig,
+    session: CallSession,
+  ): Promise<Pick<CallSession, "summary" | "context" | "smsRecoveryTriggeredAt">> {
+    let smsRecoveryTriggeredAt = session.smsRecoveryTriggeredAt;
+    const incomplete =
+      session.outcome === "caller_hung_up" &&
+      !session.slots.issue &&
+      !session.slots.message;
+    if (
+      incomplete &&
+      !smsRecoveryTriggeredAt &&
+      config.smsRecoveryOnIncomplete &&
+      deps.onIncompleteCall
+    ) {
+      try {
+        await deps.onIncompleteCall({
+          clientAccountId: config.clientAccountId,
+          callerE164: session.fromE164,
+          callSid: session.callSid,
+          at: new Date(session.startedAt),
         });
+        smsRecoveryTriggeredAt = nowIso();
+      } catch (err) {
+        console.error("[receptionist] SMS recovery hand-off failed", err);
       }
     }
 
-    if (deps.onFinalized) {
+    let context = session.context;
+    if (deps.lookupContext) {
       try {
-        await deps.onFinalized(session, config);
+        context =
+          (await Promise.race([
+            deps.lookupContext({
+              clientAccountId: config.clientAccountId,
+              callerE164: session.fromE164,
+              callbackE164: session.slots.callbackE164,
+              excludeSessionId: session.id,
+            }),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+          ])) ?? context;
       } catch (err) {
-        console.warn("[receptionist] onFinalized hook failed", err);
+        console.warn("[receptionist] context lookup failed", err);
       }
     }
-    return session;
+
+    const known = { ...session, context, smsRecoveryTriggeredAt };
+    const summary = buildCallSummary(config, known);
+    summary.aiSummary = await generateAiSummary(deps.llm ?? null, config, known);
+    return {
+      summary,
+      ...(context ? { context } : {}),
+      ...(smsRecoveryTriggeredAt ? { smsRecoveryTriggeredAt } : {}),
+    };
   }
 
   return {
@@ -1571,6 +1874,32 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
           profiles: configs.length,
           enabledProfiles: configs.filter((c) => c.enabled).length,
         });
+        const line = await lookupLine(input.toE164);
+        if (line?.kind === "found") {
+          // The business is known, so the call is kept and the owner told, and
+          // the voicemail taken now can be linked to it.
+          await recordDeclined(
+            line.config,
+            input,
+            line.off ? "RECEPTIONIST_DEACTIVATED" : "RECEPTIONIST_NOT_LOADED",
+            input.defer,
+          );
+          return failSafePlan(null, null, undefined, {
+            cause: line.off ? "deactivated" : "declined",
+            messageFor: line.config,
+          });
+        }
+        if (line) {
+          if (line.kind === "unknown") {
+            reportPlatformFailure("incoming_call", "UNKNOWN_DIALED_NUMBER");
+          }
+          return failSafePlan(null, null, undefined, {
+            cause: "declined",
+            noMessage: true,
+          });
+        }
+        // Whose number it is cannot be told right now: take the message, and
+        // link it to the business when the recording arrives.
         return failSafePlan(null, null, undefined, { cause: "declined" });
       }
 
@@ -1582,7 +1911,10 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
           dialedNumber: input.toE164,
         });
         await recordDeclined(config, input, "RECEPTIONIST_DEACTIVATED", input.defer);
-        return failSafePlan(null, null, undefined, { cause: "deactivated" });
+        return failSafePlan(null, null, undefined, {
+          cause: "deactivated",
+          messageFor: config,
+        });
       }
 
       const at = clock.now();
@@ -1594,7 +1926,10 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
           dialedNumber: input.toE164,
         });
         await recordDeclined(config, input, "CALL_HANDLING_MODE_DECLINED", input.defer);
-        return failSafePlan(null, null, undefined, { cause: "declined" });
+        return failSafePlan(null, null, undefined, {
+          cause: "declined",
+          messageFor: config,
+        });
       }
 
       // Shared with the dashboard simulation (telephony/call-routing.ts): a
@@ -2530,16 +2865,24 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       durationSeconds?: number;
       callSid?: string;
     }): Promise<VoicePlan> {
+      let late = false;
       const plan = await withSession<VoicePlan>(
         input.sessionId,
         async (session) => {
           const config = configFor(session);
           const lang = session.language;
+          // The caller hung up while recording and the call was closed first: its
+          // summary went out without the message.
+          late = Boolean(
+            session.finalizedAt && input.recordingUrl && !session.recordingUrl,
+          );
           const next: CallSession = {
             ...session,
             step: "done",
             recordingUrl: input.recordingUrl ?? session.recordingUrl,
-            outcome: session.outcome ?? "voicemail",
+            outcome: input.recordingUrl
+              ? voicemailOutcome(session)
+              : (session.outcome ?? "voicemail"),
             turns: [
               ...session.turns,
               turn("system", `voicemail ${input.durationSeconds ?? "?"}s`),
@@ -2555,7 +2898,105 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         },
         input.callSid,
       );
+      if (plan && late) await alertOwnerOfVoicemail(input.sessionId);
       return plan ?? hangupPlan(null);
+    },
+
+    /**
+     * <Record action> of a message taken without a call record: the line was off,
+     * not loaded, or the store was down when the call came in. The call id and the
+     * dialed number still say whose message it is. One that belongs to nobody we
+     * can find opens an incident; the recording stays at the provider under its
+     * call id.
+     */
+    async handleUnlinkedVoicemail(input: {
+      callSid: string;
+      fromE164: string;
+      toE164: string;
+      recordingUrl?: string;
+      durationSeconds?: number;
+      /** Runs the owner's alert after the caller's answer. */
+      defer?: DeferFn;
+    }): Promise<VoicePlan> {
+      const unlinked = (code: string, error?: unknown): VoicePlan => {
+        logReceptionistDiagnostic({
+          event: "orphan_voicemail",
+          code,
+          callSid: input.callSid,
+          dialedNumber: input.toE164,
+          ...(error === undefined ? {} : { error }),
+        });
+        reportPlatformFailure("voicemail", "VOICEMAIL_NOT_LINKED");
+        return hangupPlan(null);
+      };
+      if (!input.callSid) return unlinked("MISSING_CALL_SID");
+      if (!input.recordingUrl) return hangupPlan(null);
+      try {
+        let session = await deps.store.getSessionByCallSid(input.callSid);
+        let config = session ? await configForStored(session) : null;
+        if (!session) {
+          config = resolveConfig(input.toE164);
+          if (!config) {
+            const line = await lookupLine(input.toE164);
+            config = line?.kind === "found" ? line.config : null;
+          }
+          if (!config) return unlinked("NO_BUSINESS_FOR_NUMBER");
+          const at = clock.now();
+          const startedAt = new Date(
+            at.getTime() - (cleanDuration(input.durationSeconds) ?? 0) * 1000,
+          );
+          ({ session } = await deps.store.insertSessionIfAbsent(
+            bareSession(config, input, startedAt, {
+              status: "completed",
+              step: "done",
+              outcome: "voicemail",
+              endedAt: at.toISOString(),
+              finalizedAt: at.toISOString(),
+              activity: {
+                provider: "twilio",
+                direction: "inbound",
+                origin: "declined",
+                declinedCode: "RECEPTIONIST_UNAVAILABLE",
+              },
+            }),
+          ));
+        }
+        const saved = await update(session.id, (latest) =>
+          latest.recordingUrl
+            ? latest
+            : {
+                ...latest,
+                recordingUrl: input.recordingUrl,
+                outcome: voicemailOutcome(latest),
+                turns: [
+                  ...latest.turns,
+                  turn("system", `voicemail ${input.durationSeconds ?? "?"}s`),
+                ],
+              },
+        );
+        // Still open: its ending is on its way and carries the message to the owner.
+        if (saved?.finalizedAt) {
+          const id = saved.id;
+          const alert = () => alertOwnerOfVoicemail(id);
+          if (input.defer) input.defer(alert);
+          else await alert();
+        }
+        return config
+          ? {
+              sessionId: null,
+              verbs: [
+                say(
+                  config,
+                  session.language,
+                  phrase("voicemailThanks", session.language),
+                ),
+                { verb: "hangup" },
+              ],
+            }
+          : hangupPlan(null);
+      } catch (err) {
+        return unlinked("VOICEMAIL_SAVE_FAILED", err);
+      }
     },
 
     /**
@@ -2595,7 +3036,10 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
       if (!existing) {
         const config =
           input.createIfMissing && input.toE164
-            ? resolveConfig(input.toE164)
+            ? (resolveConfig(input.toE164) ??
+              (await lookupLine(input.toE164).then((line) =>
+                line?.kind === "found" ? line.config : null,
+              )))
             : null;
         if (!config) {
           // Not attributable to a business: nothing is recorded, nothing guessed.
@@ -2683,6 +3127,9 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         if (!isConflictError(err)) throw err;
       }
       const session = await finalizeSession(existing.id);
+      // Declined, invited to leave a message, and none came.
+      if (session?.activity?.origin === "declined" && !session.recordingUrl)
+        await alertOwnerOfUnhandledCall(existing.id);
       // A call known only from this callback was never handled: tell the owner,
       // once (only the request that saved the record gets here).
       if (createdHere) await alertOwnerOfUnhandledCall(existing.id);
@@ -2692,24 +3139,73 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
     finalizeSession,
 
     /**
-     * Maintenance: finalize calls whose status callback never arrived and purge
-     * transcripts past each profile's retention window.
+     * The call ended, but a message the caller left may still be on its way from the
+     * provider: waiting a moment puts it in the one summary the owner gets.
+     */
+    async mayStillGetVoicemail(callSid: string): Promise<boolean> {
+      const session = await deps.store.getSessionByCallSid(callSid);
+      if (!session || session.recordingUrl) return false;
+      // A declined call is saved as finished, and not yet announced.
+      const held = session.activity?.origin === "declined" && !session.summary;
+      if (session.finalizedAt && !held) return false;
+      return configFor(session)?.callRecordingEnabled !== false;
+    },
+
+    /**
+     * Maintenance: finalize calls whose status callback never arrived, finish
+     * the follow-up of calls a stopped server left behind, and purge transcripts
+     * past each profile's retention window. One bad call never blocks the rest.
      */
     async tick(input: { staleAfterMs?: number } = {}): Promise<{
       finalized: number;
+      resumed: number;
       purged: number;
     }> {
       const now = clock.now();
       const staleBefore = new Date(
         now.getTime() - (input.staleAfterMs ?? 30 * 60 * 1000),
       ).toISOString();
+      const finishQuietly = async (call: CallSession) => {
+        try {
+          return await finalizeSession(call.id);
+        } catch (err) {
+          logReceptionistDiagnostic({
+            event: "call_record_failed",
+            code: "CALL_FINALIZE_FAILED",
+            callSid: call.callSid,
+            error: err,
+          });
+          return null;
+        }
+      };
+      // Declined calls still waiting for a message or an end that never came.
+      // alertOwnerOfUnhandledCall announces each one once and never throws.
+      for (const call of await deps.store.listSessions({ limit: 200 })) {
+        const age = now.getTime() - Date.parse(call.startedAt);
+        if (
+          call.activity?.origin === "declined" &&
+          !call.summary &&
+          age > 30 * 60 * 1000 &&
+          age < 24 * 60 * 60 * 1000
+        )
+          await alertOwnerOfUnhandledCall(call.id);
+      }
       let finalized = 0;
       for (const stale of await deps.store.listStaleUnfinalized(
         staleBefore,
         50,
       )) {
-        const done = await finalizeSession(stale.id);
+        const done = await finishQuietly(stale);
         if (done?.finalizedAt) finalized += 1;
+      }
+      let resumed = 0;
+      for (const waiting of await deps.store.listPendingFollowUps(
+        new Date(now.getTime() - FOLLOW_UP_WINDOW_MS).toISOString(),
+        now.toISOString(),
+        50,
+      )) {
+        const done = await finishQuietly(waiting);
+        if (done?.followUp?.status === "done") resumed += 1;
       }
       let purged = 0;
       for (const config of deps.configs()) {
@@ -2718,7 +3214,7 @@ export function createReceptionistEngine(deps: ReceptionistEngineDeps) {
         ).toISOString();
         purged += await deps.store.purgeTranscripts(config.id, before);
       }
-      return { finalized, purged };
+      return { finalized, resumed, purged };
     },
   };
 }

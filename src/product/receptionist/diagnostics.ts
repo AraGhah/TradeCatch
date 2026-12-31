@@ -33,6 +33,7 @@ type Diagnostic = {
     | "incoming_declined"
     | "profiles_loaded"
     | "profile_skipped"
+    | "profile_degraded"
     | "profile_reload_failed"
     | "runtime_unavailable"
     | "env_config_rejected"

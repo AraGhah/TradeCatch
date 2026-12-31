@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { POST as availability } from "../../src/app/api/receptionist/agent/availability/route";
 import { POST as book } from "../../src/app/api/receptionist/agent/book/route";
 import { POST as report } from "../../src/app/api/receptionist/agent/report/route";
+import { POST as draft } from "../../src/app/api/receptionist/agent/draft/route";
 import { POST as appointments } from "../../src/app/api/receptionist/agent/appointments/route";
 import {
   getReceptionistRuntime,
@@ -58,6 +59,7 @@ describe("voice agent endpoints", () => {
     ["availability", availability],
     ["book", book],
     ["report", report],
+    ["draft", draft],
   ] as const;
 
   for (const [name, handler] of routes) {
